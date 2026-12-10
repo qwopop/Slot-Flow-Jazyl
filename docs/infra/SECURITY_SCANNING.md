@@ -7,7 +7,7 @@ What runs automatically, and how to read it. Tracked in issue #2 (`security`, `c
 | gitleaks | `ci.yml` job `secrets` | any secret in the full git history (allowlist: `.gitleaks.toml`) | keys, tokens, private keys |
 | `npm audit` | `ci.yml` job `check` | a **high** or **critical** advisory in production dependencies | npm packages we ship |
 | CodeQL | `security.yml` job `codeql` | never blocks; results appear under *Security → Code scanning* (queries: security-and-quality) | injection, XSS, SSRF, unsafe patterns in `src/` |
-| Trivy fs | `security.yml` job `trivy` | a **critical** vulnerability, secret or misconfiguration (HIGH is reported only) | lockfile, config files, IaC when it exists |
+| Trivy fs (v0.77.0, pinned binary) | `security.yml` job `trivy` | a **critical** vulnerability, secret or misconfiguration (HIGH is reported only) | lockfile, config files, IaC when it exists |
 | Image scan | added with the Dockerfile (infra work) | critical CVEs in the built image | base image + OS packages |
 
 Dependabot *version updates* are deliberately off: they open pull requests without a linked issue, which breaks the "every change goes through a tagged issue" rule. Turn on **Dependabot alerts** and **security updates** in the repo settings instead and handle each one through an issue.
@@ -22,3 +22,5 @@ Dependabot *version updates* are deliberately off: they open pull requests witho
 npm audit --omit=dev --audit-level=high
 npx gitleaks git --redact -c .gitleaks.toml .   # or the gitleaks binary
 ```
+
+The Trivy job installs a pinned release binary instead of a third-party Action (a first attempt pinned an Action tag that does not exist; the binary run is also what was verified locally: 0 vulnerabilities, 0 secrets, 0 misconfigurations on the lockfile).

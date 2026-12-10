@@ -31,25 +31,15 @@ jobs:
   trivy:
     name: Trivy (dependencies, secrets, misconfiguration)
     runs-on: ubuntu-latest
+    env:
+      TRIVY_VERSION: "0.77.0"
     steps:
       - uses: actions/checkout@v4
+      - name: Install Trivy (pinned release)
+        run: |
+          curl -sSfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" | tar -xz trivy
+          ./trivy --version
       - name: Block on CRITICAL findings
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,secret,misconfig
-          severity: CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          skip-dirs: node_modules,.next
+        run: ./trivy fs --scanners vuln,secret,misconfig --severity CRITICAL --ignore-unfixed --exit-code 1 --skip-dirs node_modules,.next .
       - name: Report HIGH findings (does not fail the build)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln
-          severity: HIGH
-          ignore-unfixed: true
-          exit-code: "0"
-          skip-dirs: node_modules,.next
+        run: ./trivy fs --scanners vuln --severity HIGH --ignore-unfixed --exit-code 0 --skip-dirs node_modules,.next .
