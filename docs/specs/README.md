@@ -4,7 +4,7 @@ Single source of truth for what the system does. Change the spec in the same PR 
 
 | File | Purpose | Status |
 |---|---|---|
-| `PRD.md` | product requirements and acceptance criteria | todo |
+| `PRD.md` | product requirements and acceptance criteria | draft (assumptions marked *to validate*) |
 | `ARCHITECTURE.md` | components, message flow, job queue, security model, failure modes, limits | done (#4) |
 | `DATA_MODEL.md` | tables, ER diagram and invariants, generated from the live schema (`npm run docs:data-model`; `tests/data-model.test.ts` fails if it drifts) | done (#4) |
 | `openapi.yaml` | OpenAPI 3.1 contract: every route; typed responses for the public, owner REST, widget, health and dashboard read endpoints | done (#1, #9); dashboard writes still loose |
