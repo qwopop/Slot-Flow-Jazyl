@@ -418,7 +418,7 @@ export const ru: Dict = {
     leads: {
       table: "Таблица",
       kanban: "Доска",
-      export: "Выгрузить CSV",
+      export: "Скачать Excel",
       empty: "Заявок пока нет. Они появляются, когда клиент оставляет номер телефона.",
       name: "Имя",
       phone: "Телефон",

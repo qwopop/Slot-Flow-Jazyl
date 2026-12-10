@@ -421,7 +421,7 @@ export const en = {
     leads: {
       table: "Table",
       kanban: "Board",
-      export: "Export CSV",
+      export: "Download Excel",
       empty: "No leads yet. They appear when a customer leaves a phone number.",
       name: "Name",
       phone: "Phone",

@@ -68,7 +68,7 @@ const messageOf = (e: unknown) => (e as Error).message || "sheets_error";
 
 // ---------- rows ----------
 
-const CHANNEL_LABELS: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp", instagram: "Instagram", messenger: "Messenger", web: "Website", email: "Email" };
+export const CHANNEL_LABELS: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp", instagram: "Instagram", messenger: "Messenger", web: "Website", email: "Email" };
 
 interface LeadRow {
   id: string;
@@ -81,14 +81,19 @@ interface LeadRow {
   channel: string | null;
 }
 
+/** The extra fields the bot collected (e.g. service, date) as one readable line. */
+export function leadDetails(fields: Record<string, unknown> | null | undefined): string {
+  return Object.entries(fields ?? {})
+    .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
+    .join("; ")
+    .slice(0, 500);
+}
+
 export function buildSheetRow(lead: LeadRow, timezone: string, locale: Locale): string[] {
   const z = zonedParts(new Date(lead.created_at), timezone);
   const p2 = (n: number) => String(n).padStart(2, "0");
   const statuses = getDict(locale).dash.leads.statuses as Record<string, string>;
-  const details = Object.entries(lead.fields ?? {})
-    .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
-    .join("; ")
-    .slice(0, 500);
+  const details = leadDetails(lead.fields);
   return [lead.id, `${z.year}-${p2(z.month)}-${p2(z.day)} ${p2(z.hour)}:${p2(z.minute)}`, lead.name ?? "", lead.phone ?? "", lead.request ?? "", statuses[lead.status] ?? lead.status, CHANNEL_LABELS[lead.channel ?? ""] ?? lead.channel ?? "", details];
 }
 

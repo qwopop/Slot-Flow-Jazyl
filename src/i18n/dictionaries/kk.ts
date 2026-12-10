@@ -418,7 +418,7 @@ export const kk: Dict = {
     leads: {
       table: "Кесте",
       kanban: "Тақта",
-      export: "CSV экспорттау",
+      export: "Excel жүктеу",
       empty: "Әзірге өтінім жоқ. Клиент телефон нөмірін қалдырғанда пайда болады.",
       name: "Аты",
       phone: "Телефон",

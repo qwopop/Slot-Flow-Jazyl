@@ -72,7 +72,7 @@ export function LeadsTab() {
               <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`rounded-full px-3 py-1 ${view === v ? "bg-brand text-white" : "text-muted"}`}>{t.dash.leads[v]}</button>
             ))}
           </div>
-          <button type="button" className="btn-secondary btn-sm" onClick={() => api.download("leads/export", "leads.csv")}>{t.dash.leads.export}</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => api.download("leads/export", "leads.xlsx")}>{t.dash.leads.export}</button>
         </div>
       }
     >

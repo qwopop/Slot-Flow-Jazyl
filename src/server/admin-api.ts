@@ -7,7 +7,11 @@ import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
 import { notifyBotUsername } from "./notify-bot";
-import { checkSheets, connectSheets, disconnectSheets, queueSheetSync, resyncSheets, sheetsInfo, startSheets } from "./integrations/google-sheets";
+import { getDict } from "@/i18n";
+import { SHEET_TEXT } from "./integrations/sheets-script";
+import { zonedParts } from "./time";
+import { buildXlsx, excelSerial } from "./xlsx";
+import { CHANNEL_LABELS, leadDetails, checkSheets, connectSheets, disconnectSheets, queueSheetSync, resyncSheets, sheetsInfo, startSheets } from "./integrations/google-sheets";
 import { disconnectWhatsappQr, startWhatsappQr, whatsappQrInfo } from "./channels/whatsapp-qr";
 import { connectMeta, connectSchema as metaConnectSchema, disconnectMeta, metaHealth, metaInfo, type MetaKind } from "./channels/meta-messaging";
 import { connectSchema as whatsappConnectSchema, connectWhatsapp, disconnectWhatsapp, whatsappHealth, whatsappInfo } from "./channels/whatsapp";
@@ -305,11 +309,26 @@ const routes: Record<string, Handler> = {
     await queueSheetSync(p.id, lead.id);
     return { ok: true };
   },
+  /** Excel file with the leads: readable headers in the owner's language, real dates in the project's time zone, status and channel as words. */
   "GET leads/export": async ({ p }) => {
-    const rows = await sql`SELECT created_at, name, phone, request, status, fields FROM leads WHERE project_id = ${p.id} ORDER BY created_at DESC`;
-    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const csv = ["created_at,name,phone,request,status,fields", ...rows.map((r) => [new Date(r.created_at).toISOString(), r.name, r.phone, r.request, r.status, JSON.stringify(r.fields)].map(esc).join(","))].join("\n");
-    return new Response("﻿" + csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="leads.csv"` } });
+    const rows = await sql`SELECT l.created_at, l.name, l.phone, l.request, l.status, l.fields, c.channel, c.is_test
+      FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC`;
+    const loc = (["ru", "kk", "en"].includes(p.ui_language) ? p.ui_language : "en") as "ru" | "kk" | "en";
+    const text = SHEET_TEXT[loc];
+    const statuses = getDict(loc).dash.leads.statuses as Record<string, string>;
+    const testWord = { ru: "тест", kk: "тест", en: "test" }[loc];
+    const tz = p.timezone || "Asia/Almaty";
+    const data = await buildXlsx({
+      sheet: text.sheet,
+      headers: text.headers.slice(1), // no technical ID column in a file for people
+      widths: [20, 24, 18, 46, 16, 16, 46],
+      rows: rows.map((r) => {
+        const z = zonedParts(new Date(r.created_at), tz);
+        const channel = CHANNEL_LABELS[r.channel ?? ""] ?? r.channel ?? "";
+        return [{ serial: excelSerial(z.year, z.month, z.day, z.hour, z.minute) }, r.name ?? "", r.phone ?? "", r.request ?? "", statuses[r.status] ?? r.status, r.is_test ? `${channel} (${testWord})` : channel, leadDetails(r.fields)];
+      }),
+    });
+    return new Response(data as BodyInit, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="leads.xlsx"` } });
   },
 
   // ---------- bookings ----------

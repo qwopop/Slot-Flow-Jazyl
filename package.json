@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "imapflow": "^2.12.2",
+    "jszip": "^3.10.2",
     "mailparser": "^3.15.4",
     "mammoth": "^1.13.1",
     "next": "16.5.1",
