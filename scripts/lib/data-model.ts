@@ -56,14 +56,14 @@ These hold for every row and are enforced by the schema (constraints below) or b
 export async function renderDataModel(sql: Sql): Promise<string> {
   const cols = await sql`
     SELECT table_name, column_name, data_type, udt_name, is_nullable, column_default, character_maximum_length
-    FROM information_schema.columns WHERE table_schema = 'public' ORDER BY table_name, ordinal_position`;
+    FROM information_schema.columns WHERE table_schema = 'public' ORDER BY table_name COLLATE "C", ordinal_position`;
   const cons = await sql`
     SELECT c.conrelid::regclass::text AS table_name, c.contype AS kind, c.conname AS name, pg_get_constraintdef(c.oid) AS def,
       (SELECT array_agg(a.attname ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)) AS columns
-    FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' ORDER BY 1, 2, 3`;
+    FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' ORDER BY c.conrelid::regclass::text COLLATE "C", c.contype, c.conname COLLATE "C"`;
   const idx = await sql`
     SELECT tablename AS table_name, indexname AS name, indexdef AS def FROM pg_indexes
-    WHERE schemaname = 'public' AND indexname NOT IN (SELECT conname FROM pg_constraint WHERE contype IN ('p', 'u')) ORDER BY 1, 2`;
+    WHERE schemaname = 'public' AND indexname NOT IN (SELECT conname FROM pg_constraint WHERE contype IN ('p', 'u')) ORDER BY tablename COLLATE "C", indexname COLLATE "C"`;
 
   const tables = [...new Set(cols.map((c) => c.table_name as string))].sort();
   const missing = tables.filter((t) => !PURPOSES[t]);
