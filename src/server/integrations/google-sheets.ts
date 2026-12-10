@@ -1,3 +1,4 @@
+import { resilientFetch } from "../resilience";
 import { decrypt, encrypt, randomSecret } from "../crypto";
 import { sql } from "../db";
 import { HttpError } from "../http";
@@ -41,7 +42,7 @@ async function callScript(url: string, payload: Record<string, unknown>): Promis
   let target = url;
   let init: RequestInit = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) };
   for (let hop = 0; hop < 4; hop++) {
-    const res = await sheetsFetch(target, { ...init, redirect: "manual", signal: AbortSignal.timeout(25_000) });
+    const res = await resilientFetch(sheetsFetch, target, { ...init, redirect: "manual" }, { timeoutMs: 25_000, idempotent: true }); // upsert is keyed by lead id, ping reads only
     const loc = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && loc) {
       const next = new URL(loc, target);

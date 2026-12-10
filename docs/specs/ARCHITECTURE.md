@@ -90,6 +90,8 @@ Adapters implement the same small interface (`channels/types.ts`): send text, se
 | Email | worker polls IMAP, replies via SMTP | mailbox credentials encrypted |
 | Website widget | `/api/widget/*` | public key per channel, CAPTCHA and rate limit |
 
+Every call to a third-party API (amoCRM, Bitrix24, Google Sheets, Meta Graph, Telegram) goes through `src/server/resilience.ts`: a fresh timeout per attempt, up to 2 retries with exponential backoff and full jitter (honouring `Retry-After`), and a per-host circuit breaker (opens after 5 consecutive failures, probes again after 30 s). Only failure paths change: a call that succeeds first time is untouched. A call that is not safe to repeat (sending a message) is retried only when the provider says it did not process it (429, 503), never after a timeout or a 500. Webhooks are signature-checked on the way in.
+
 Integrations (Sheets, amoCRM, Bitrix24) share one pattern: a table, a module, a job type, admin routes, and a `leadChanged(projectId, leadId)` hook that enqueues a sync. They are tested against injected fake HTTP clients, not live services.
 
 ## 6. Security model
@@ -109,7 +111,7 @@ Integrations (Sheets, amoCRM, Bitrix24) share one pattern: a table, a module, a 
 | LLM provider down or rate-limited | next model in the chain; if all fail the job retries with backoff and the reserved quota is refunded |
 | Two messages at once | debounce plus conversation lock, so one answer covers both |
 | Duplicate webhook | message dedupe plus job idempotency key |
-| Integration (CRM/Sheets) down | its sync job retries; replies to customers are not affected |
+| Integration (CRM/Sheets) down | calls are retried briefly, then the breaker fails fast for 30 s; the sync job retries later; replies to customers are not affected |
 | Database down | web and worker both stop serving; nothing is buffered elsewhere |
 | Two customers book the same slot at the same instant | one wins, the other gets `slot_not_available` (per-project advisory lock in `createBooking`) |
 

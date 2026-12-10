@@ -1,3 +1,4 @@
+import { resilientFetch } from "../resilience";
 import { decrypt, encrypt } from "../crypto";
 import { sql } from "../db";
 import { HttpError } from "../http";
@@ -45,13 +46,12 @@ class AmoError extends Error {}
 async function amo<T = unknown>(base: string, token: string, method: string, path: string, body?: unknown): Promise<T | null> {
   let res: Response;
   try {
-    res = await amoFetch(`${base}/api/v4${path}`, {
+    res = await resilientFetch(amoFetch, `${base}/api/v4${path}`, {
       method,
       redirect: "manual", // never follow a redirect to somewhere else with the token attached
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(20_000),
-    });
+    }, { timeoutMs: 20_000 });
   } catch (e) {
     throw new AmoError(`amo_unreachable: ${(e as Error).message}`);
   }

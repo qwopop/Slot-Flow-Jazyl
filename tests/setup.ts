@@ -5,3 +5,8 @@ process.env.DEBOUNCE_SECONDS = "0";
 process.env.NOTIFY_BOT_TOKEN = "";
 process.env.ENCRYPTION_KEY = "0".repeat(64);
 process.env.APP_URL = "https://slotflow.test";
+// External-API retries (src/server/resilience.ts) must not slow the suite down or leak circuit state between tests.
+process.env.EXTERNAL_API_BACKOFF_MS = "1";
+import { beforeEach } from "vitest";
+import { resetBreakers } from "../src/server/resilience";
+beforeEach(resetBreakers);

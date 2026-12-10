@@ -1,3 +1,4 @@
+import { resilientFetch } from "../resilience";
 import { decrypt, encrypt } from "../crypto";
 import { sql } from "../db";
 import { HttpError } from "../http";
@@ -51,13 +52,12 @@ const messageOf = (e: unknown) => (e as Error).message || "bitrix_error";
 async function bx<T = unknown>(webhook: string, method: string, params: Record<string, unknown> = {}): Promise<T> {
   let res: Response;
   try {
-    res = await bxFetch(`${webhook}${method}.json`, {
+    res = await resilientFetch(bxFetch, `${webhook}${method}.json`, {
       method: "POST",
       redirect: "manual", // never follow a redirect to somewhere else
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify(params),
-      signal: AbortSignal.timeout(20_000),
-    });
+    }, { timeoutMs: 20_000 });
   } catch (e) {
     throw new BxError(`bitrix_unreachable: ${(e as Error).message}`);
   }

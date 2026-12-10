@@ -1,4 +1,5 @@
 /** Telegram Bot API client + update normalizer. */
+import { resilientFetch } from "../resilience";
 import type { InboundMessage } from "./types";
 
 const API = process.env.TELEGRAM_API_BASE || "https://api.telegram.org";
@@ -10,11 +11,13 @@ export class TelegramError extends Error {
 }
 
 export async function tg<T = unknown>(token: string, method: string, body?: Record<string, unknown>): Promise<T> {
-  const res = await fetch(`${API}/bot${token}/${method}`, {
+  // Reading calls can be repeated after a timeout; sending a message cannot (it could arrive twice).
+  const readOnly = /^(getMe|getUpdates|getWebhookInfo|getFile|setWebhook|deleteWebhook)$/.test(method);
+  const res = await resilientFetch((u, i) => fetch(u, i), `${API}/bot${token}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body ?? {}),
-  });
+  }, { idempotent: readOnly, key: new URL(API).host });
   const data = (await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}` }))) as { ok: boolean; result?: T; description?: string; error_code?: number };
   if (!data.ok) throw new TelegramError(data.error_code ?? res.status, data.description || "telegram_error");
   return data.result as T;

@@ -1,3 +1,4 @@
+import { resilientFetch } from "../resilience";
 import { z } from "zod";
 import { decrypt, encrypt, hmacSha256, randomSecret, safeEqual } from "../crypto";
 import { sql } from "../db";
@@ -44,12 +45,11 @@ export class WhatsappError extends Error {
 
 /** Shared Graph API client for all Meta channels. */
 export async function graph<T>(token: string, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await graphFetch(`${env.metaApiBase}/${path}`, {
+  const res = await resilientFetch(graphFetch, `${env.metaApiBase}/${path}`, {
     method: init.method ?? (init.body ? "POST" : "GET"),
     headers: { authorization: `Bearer ${token}`, ...(init.body ? { "content-type": "application/json" } : {}) },
     body: init.body ? JSON.stringify(init.body) : undefined,
-    signal: AbortSignal.timeout(20000),
-  });
+  }, { timeoutMs: 20000 }); // a send is a POST: only repeated when Meta says it did not process it (429/503)
   const data = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: number; error_subcode?: number } } & T;
   if (!res.ok) {
     const code = data.error?.code;
