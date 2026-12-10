@@ -182,7 +182,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
     case "get_free_slots": {
       const from = typeof args.date_from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.date_from) ? new Date(args.date_from + "T00:00:00Z") : undefined;
       const slots = await freeSlots(p, { from: from && from > new Date() ? from : undefined, days: Number(args.days) || 3, limit: 12 });
-      return { timezone: p.timezone, slots: slots.map((s) => ({ starts_at_local: s.local.replace(" ", "T"), label: s.label })) };
+      return { timezone: p.timezone, slots: slots.map((s) => ({ date: s.local.slice(0, 10), time_range: s.range, starts_at_local: s.local.replace(" ", "T"), label: s.label })) };
     }
     case "create_booking": {
       const [cust] = await sql`SELECT name, phone FROM customers WHERE id = ${ctx.customerId}`;

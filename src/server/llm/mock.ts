@@ -210,7 +210,7 @@ export function mockChat(req: ChatRequest): ChatResult {
       case "note_missing_info":
         return result(T.unknown[lang]);
       case "get_free_slots": {
-        const slots = (data.slots as { label: string }[] | undefined) || [];
+        const slots = (data.slots as { label: string; time_range?: string }[] | undefined) || [];
         if (!slots.length) return result(T.noSlots[lang]);
         return result(fill(T.slots[lang], { slots: slots.slice(0, 3).map((s) => s.label).join(", ") }));
       }

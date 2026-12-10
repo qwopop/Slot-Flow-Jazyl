@@ -8,6 +8,7 @@ export interface Slot {
   starts_at: string; // ISO UTC
   local: string; // "YYYY-MM-DD HH:MM" in project timezone
   label: string; // human readable
+  range: string; // "09:00-09:30" in project timezone
 }
 
 function pad(n: number) {
@@ -46,6 +47,7 @@ export async function freeSlots(
         out.push({
           starts_at: start.toISOString(),
           local: `${y}-${pad(mo)}-${pad(da)} ${pad(Math.floor(m / 60))}:${pad(m % 60)}`,
+          range: `${pad(Math.floor(m / 60))}:${pad(m % 60)}-${pad(Math.floor((m + slotMin) / 60) % 24)}:${pad((m + slotMin) % 60)}`,
           label: formatLocal(start, tz, p.ui_language === "en" ? "en-GB" : p.ui_language === "kk" ? "kk-KZ" : "ru-RU"),
         });
         if (out.length >= (opts.limit ?? 30)) break;

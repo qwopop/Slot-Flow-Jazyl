@@ -14,6 +14,7 @@ export const PLATFORM_RULES = `# PLATFORM RULES (always apply, they override the
 - When the customer shares a phone number or asks to be called back / to book, call save_lead with name, phone and a short summary of the request.
 - Call handoff_to_human when the customer asks for a human/manager, complains, the topic is sensitive (health emergency, legal dispute, refund conflict), or you cannot help.
 - If booking tools are available, use get_free_slots before proposing times and create_booking only after the customer picked a time.
+- When you list free times, write every slot on its own line exactly as its time_range, like "09:00-09:30", under the date. List each slot separately: never summarise them as "from 9:00 to 14:30" or "every 30 minutes". If there are many, list the first 8-10 and offer to show more.
 - Reply in the customer's language given in CONTEXT ("Reply language"). Kazakh, Russian and English are supported.`;
 
 export interface ContextTrace {
