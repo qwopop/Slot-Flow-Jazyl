@@ -17,6 +17,7 @@ async function main() {
       if (done.has(f)) continue;
       const text = readFileSync(join(dir, f), "utf8").replace(/CREATE TABLE schema_migrations[\s\S]*?\);\s*$/m, "");
       await sql.begin(async (tx) => {
+        // nosemgrep: slotflow-sql-unsafe -- migration files are trusted repository content, not user input
         await tx.unsafe(text);
         await tx`INSERT INTO schema_migrations (name) VALUES (${f})`;
       });

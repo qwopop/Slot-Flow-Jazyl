@@ -79,8 +79,3 @@ export async function failJob(job: Job, err: unknown) {
 export async function recoverStuckJobs() {
   await sql`UPDATE jobs SET status = 'pending', locked_at = NULL WHERE status = 'running' AND locked_at < now() - interval '5 minutes'`;
 }
-
-export async function queueDepth(): Promise<number> {
-  const [r] = await sql`SELECT count(*)::int AS n FROM jobs WHERE status = 'pending' AND run_at <= now()`;
-  return r.n;
-}

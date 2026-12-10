@@ -9,7 +9,7 @@ export async function resetDb() {
   await sql`TRUNCATE projects, jobs, rate_limits, heartbeats, audit_log RESTART IDENTITY CASCADE`;
 }
 
-export interface Sent {
+interface Sent {
   chatId: string;
   text: string;
 }

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "scripts/*.{ts,mts}",
+    "tests/**/*.test.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "scripts/**/*.{ts,mts}",
+    "tests/**/*.ts"
+  ],
+  "ignore": [
+    "src/lib/api-types.ts"
+  ],
+  "ignoreDependencies": [
+    "@types/mailparser",
+    "tailwindcss"
+  ]
+}

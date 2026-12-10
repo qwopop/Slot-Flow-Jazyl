@@ -1,7 +1,7 @@
 import { parse } from "node-html-parser";
 import { safeFetch } from "../safe-fetch";
 
-export async function extractFromPdf(buf: Buffer): Promise<string> {
+async function extractFromPdf(buf: Buffer): Promise<string> {
   const { extractText, getDocumentProxy } = await import("unpdf");
   const pdf = await getDocumentProxy(new Uint8Array(buf));
   try {
@@ -12,13 +12,13 @@ export async function extractFromPdf(buf: Buffer): Promise<string> {
   }
 }
 
-export async function extractFromDocx(buf: Buffer): Promise<string> {
+async function extractFromDocx(buf: Buffer): Promise<string> {
   const mammoth = await import("mammoth");
   const r = await mammoth.extractRawText({ buffer: buf });
   return r.value;
 }
 
-export function htmlToText(html: string): { title: string; text: string } {
+function htmlToText(html: string): { title: string; text: string } {
   const root = parse(html);
   root.querySelectorAll("script,style,noscript,svg,nav,footer,header,iframe,form").forEach((n) => n.remove());
   const title = root.querySelector("title")?.text.trim() || "";

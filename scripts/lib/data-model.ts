@@ -5,7 +5,7 @@
  */
 type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Record<string, unknown>[]>;
 
-export const PURPOSES: Record<string, string> = {
+const PURPOSES: Record<string, string> = {
   projects: "One business = one bot. Settings, instruction, working hours, booking / follow-up / handoff config, model, quota flags. No user accounts: access is a secret admin token of which only the SHA-256 hash is stored.",
   channels: "A connected way for customers to reach a bot: Telegram, website chat, email, WhatsApp (Cloud API or QR), Instagram, Messenger, plus the dashboard test chat. Credentials are stored encrypted (AES-256-GCM).",
   customers: "A person who writes to a bot, identified by the channel's external id (chat id, email address, session id).",
@@ -38,7 +38,7 @@ export const PURPOSES: Record<string, string> = {
   schema_migrations: "Names of the SQL migrations already applied (forward-only).",
 };
 
-export const INVARIANTS = `
+const INVARIANTS = `
 ## Invariants
 
 These hold for every row and are enforced by the schema (constraints below) or by the code paths named here.

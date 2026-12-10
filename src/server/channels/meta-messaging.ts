@@ -43,7 +43,7 @@ interface Creds {
   appSecret: string;
 }
 const credsOf = (c: { credentials_enc: string | null }): Creds => JSON.parse(decrypt(c.credentials_enc!));
-export const metaWebhookUrl = (channelId: string) => `${env.appUrl}/api/meta/${channelId}`;
+const metaWebhookUrl = (channelId: string) => `${env.appUrl}/api/meta/${channelId}`;
 
 // ---------- connection ----------
 

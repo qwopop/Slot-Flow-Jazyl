@@ -31,7 +31,7 @@ function cleanConfig(c: WidgetConfig): WidgetConfig {
   return out;
 }
 
-export function embedSnippet(publicKey: string) {
+function embedSnippet(publicKey: string) {
   return `<script src="${env.appUrl}/widget.js" data-key="${publicKey}" async></script>`;
 }
 
@@ -105,7 +105,7 @@ export async function widgetSend(key: string, ip: string, input: z.infer<typeof 
   return { status: r.status };
 }
 
-export interface WidgetMessage {
+interface WidgetMessage {
   id: string;
   role: "visitor" | "agent";
   text: string;

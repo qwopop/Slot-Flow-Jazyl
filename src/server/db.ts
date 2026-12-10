@@ -6,7 +6,7 @@ type Sql = ReturnType<typeof postgres>;
 const g = globalThis as unknown as { __slotflowSql?: Sql };
 
 /** Shared connection pool (survives Next.js dev hot reloads). */
-export function getSql(): Sql {
+function getSql(): Sql {
   if (!g.__slotflowSql) {
     g.__slotflowSql = postgres(env.databaseUrl, {
       max: Number(process.env.DB_POOL_MAX || 10),

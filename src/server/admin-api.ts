@@ -551,7 +551,7 @@ const routes: Record<string, Handler> = {
 export const ADMIN_ROUTE_KEYS: string[] = Object.keys(routes);
 
 /** Match "METHOD a/b/:id" patterns against the path segments. */
-export function resolveRoute(method: string, segments: string[]): { handler: Handler; params: string[] } | null {
+function resolveRoute(method: string, segments: string[]): { handler: Handler; params: string[] } | null {
   for (const [key, handler] of Object.entries(routes)) {
     const [m, pattern] = key.split(" ");
     if (m !== method) continue;

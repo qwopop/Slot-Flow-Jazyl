@@ -40,6 +40,7 @@ async function main() {
   await sql`UPDATE projects SET booking = ${sql.json({ enabled: true, slot_minutes: 60, days_ahead: 14 })}::jsonb,
     business_info = ${sql.json({ address: "Demo street 1, Almaty", phone: "+7 700 000 00 00" })}::jsonb WHERE id = ${project.id}`;
   console.log(`Demo bot created: ${project.name}`);
+  // nosemgrep: slotflow-secret-in-log -- local development seed: printing the owner link is its purpose
   console.log(`Admin link: ${env.appUrl}/${locale}/bot/${token}`);
 }
 

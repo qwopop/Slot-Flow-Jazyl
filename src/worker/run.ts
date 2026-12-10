@@ -11,7 +11,7 @@ import { indexDocument } from "@/server/knowledge";
 import { reportError } from "@/server/logger";
 import { claimJobs, completeJob, failJob, recoverStuckJobs, type Job } from "@/server/queue";
 
-export async function handleJob(job: Job) {
+async function handleJob(job: Job) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = job.payload as any;
   switch (job.type) {

@@ -57,4 +57,4 @@ export async function getChannel(id: string): Promise<ChannelRow | null> {
   return (c as unknown as ChannelRow) ?? null;
 }
 
-export type { ChannelRow, InboundMessage } from "./types";
+export type { ChannelRow } from "./types";

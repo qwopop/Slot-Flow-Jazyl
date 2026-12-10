@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { env } from "./env";
 
 /**
@@ -13,7 +13,7 @@ function powKey() {
 
 export function createPowChallenge(): { challenge: string; bits: number } {
   const ts = Date.now().toString(36);
-  const rnd = Math.random().toString(36).slice(2, 10);
+  const rnd = randomBytes(6).toString("hex"); // unpredictable, so challenges cannot be guessed ahead of time
   const body = `${ts}.${rnd}`;
   const sig = createHmac("sha256", powKey()).update(body).digest("base64url").slice(0, 16);
   return { challenge: `${body}.${sig}`, bits: POW_BITS };

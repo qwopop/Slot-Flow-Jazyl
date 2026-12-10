@@ -1,6 +1,6 @@
 export const locales = ["en", "kk", "ru"] as const;
 export type Locale = (typeof locales)[number];
-export const defaultLocale: Locale = "en";
+const defaultLocale: Locale = "en";
 export const LOCALE_COOKIE = "sf_lang";
 
 export function isLocale(v: string | undefined | null): v is Locale {

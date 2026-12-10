@@ -115,7 +115,7 @@ export function toolDefinitions(p: Project, custom: CustomTool[]): ToolDef[] {
   return tools;
 }
 
-export async function handoff(ctx: ToolContext, reason: string) {
+async function handoff(ctx: ToolContext, reason: string) {
   const r = await sql`UPDATE conversations SET mode = 'human', needs_human = true, handoff_reason = ${reason.slice(0, 300)}
     WHERE id = ${ctx.conversationId} AND mode = 'ai' RETURNING id`;
   if (!r.length) return { ok: true, already: true };

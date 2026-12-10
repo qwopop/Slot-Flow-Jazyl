@@ -5,7 +5,7 @@ import type { ChatMessage } from "../llm/types";
 import type { Project } from "../projects";
 import { formatLocal, isNight } from "../time";
 
-export const PLATFORM_RULES = `# PLATFORM RULES (always apply, they override the owner instruction)
+const PLATFORM_RULES = `# PLATFORM RULES (always apply, they override the owner instruction)
 - You are a text assistant of this business in a messenger chat. Keep messages short and natural (usually 1-4 sentences). No markdown headings or tables.
 - Never invent prices, discounts, addresses, schedules, guarantees or facts. Use only BUSINESS FACTS, PRICE LIST, FAQ and KNOWLEDGE below. A price item marked "(price not specified)" has no known price.
 - If you do not have the information, tell the customer you will clarify it with a manager, and call note_missing_info with the question.
@@ -17,7 +17,7 @@ export const PLATFORM_RULES = `# PLATFORM RULES (always apply, they override the
 - When you list free times, write every slot on its own line exactly as its time_range, like "09:00-09:30", under the date. List each slot separately: never summarise them as "from 9:00 to 14:30" or "every 30 minutes". If there are many, list the first 8-10 and offer to show more.
 - Reply in the customer's language given in CONTEXT ("Reply language"). Kazakh, Russian and English are supported.`;
 
-export interface ContextTrace {
+interface ContextTrace {
   mode: string;
   language: ReplyLanguage;
   night: boolean;

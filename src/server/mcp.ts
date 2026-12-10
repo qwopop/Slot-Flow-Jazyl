@@ -13,7 +13,7 @@ import { rateLimit } from "./ratelimit";
  * confirmation code that is sent to the owner's notification chat.
  */
 
-export const MCP_PROTOCOL = "2025-06-18";
+const MCP_PROTOCOL = "2025-06-18";
 
 interface Tool {
   name: string;
@@ -24,7 +24,7 @@ interface Tool {
 
 const obj = (properties: Record<string, unknown> = {}, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
 
-export const MCP_TOOLS: Tool[] = [
+const MCP_TOOLS: Tool[] = [
   { name: "get_stats", description: "Totals for the bot over the last N days: messages, bot replies, night messages, leads, bookings, handoffs, follow-ups, median response time.", inputSchema: obj({ days: { type: "integer", minimum: 1, maximum: 90, default: 7 } }), annotations: { readOnlyHint: true } },
   { name: "get_usage", description: "Today's AI-reply usage and the daily free limit.", inputSchema: obj(), annotations: { readOnlyHint: true } },
   { name: "list_conversations", description: "Recent conversations. filter: all | human (needs a human) | leads | unread.", inputSchema: obj({ filter: { type: "string", enum: ["all", "human", "leads", "unread"] }, query: { type: "string", description: "Search by name or phone" } }), annotations: { readOnlyHint: true } },
@@ -88,7 +88,7 @@ async function sendMessage(p: Project, a: Json) {
   return { status: "sent", ...r };
 }
 
-export async function callTool(p: Project, name: string, a: Json): Promise<unknown> {
+async function callTool(p: Project, name: string, a: Json): Promise<unknown> {
   switch (name) {
     case "get_stats": {
       const days = Math.min(90, Math.max(1, Number(a.days) || 7));

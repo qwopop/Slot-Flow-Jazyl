@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 
 /** A date/time cell. `serial` is the Excel day number (local wall-clock time, no zone); `dateOnly` hides the time. */
-export interface XlsxDate {
+interface XlsxDate {
   serial: number;
   dateOnly?: boolean;
 }

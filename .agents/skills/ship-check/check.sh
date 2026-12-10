@@ -6,6 +6,7 @@ cd "$(git rev-parse --show-toplevel)"
 steps=(
   "typecheck|npm run typecheck"
   "lint|npm run lint"
+  "dead code|npm run knip"
   "api contract|npm run api:check"
   "i18n|npm run i18n:check"
   "tests|npm test"

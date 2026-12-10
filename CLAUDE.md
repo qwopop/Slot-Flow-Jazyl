@@ -9,6 +9,7 @@ AI sales assistant for messengers (Telegram, WhatsApp, Instagram, Messenger, ema
 ```bash
 npm run typecheck      # next typegen + tsc --noEmit (typegen creates the PageProps types a fresh checkout lacks)
 npm run lint           # eslint (no `any`)
+npm run knip           # dead code / unused dependencies (complexity ceiling is part of npm run lint)
 npm run api:check      # src/lib/api-types.ts must match docs/specs/openapi.yaml (npm run api:types regenerates)
 npm run docs:data-model   # regenerate docs/specs/DATA_MODEL.md after a migration (tests/data-model.test.ts fails if stale)
 npm run i18n:check     # en/kk/ru dictionaries must have identical keys

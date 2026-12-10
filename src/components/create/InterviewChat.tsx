@@ -16,7 +16,7 @@ export interface Profile {
   notes: string;
 }
 
-export const EMPTY: Profile = { business: "", name: "", services: [], hours: "", address: "", phone: "", website: "", notes: "" };
+const EMPTY: Profile = { business: "", name: "", services: [], hours: "", address: "", phone: "", website: "", notes: "" };
 
 interface Turn {
   role: "user" | "assistant";

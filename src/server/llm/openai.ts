@@ -2,7 +2,7 @@ import { env } from "../env";
 import type { ChatMessage, ChatRequest, ChatResult, LLMProvider, ToolCall } from "./types";
 import { modelInfo } from "./models";
 
-export class LLMHttpError extends Error {
+class LLMHttpError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
   }

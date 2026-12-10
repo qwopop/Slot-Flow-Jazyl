@@ -31,6 +31,7 @@ export default async function Page({ params }: PageProps<"/[lang]/for/[slug]">) 
   };
   return (
     <div className="container-x py-12">
+      {/* nosemgrep: slotflow-no-raw-html -- JSON-LD built from our own data, "<" is escaped so it cannot close the tag */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd).replace(/</g, "\\u003c") }} />
       <div className="grid items-start gap-10 lg:grid-cols-2">
         <div>

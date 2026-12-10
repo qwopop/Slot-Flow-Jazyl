@@ -4,7 +4,7 @@ import type { InboundMessage } from "./types";
 
 const API = process.env.TELEGRAM_API_BASE || "https://api.telegram.org";
 
-export class TelegramError extends Error {
+class TelegramError extends Error {
   constructor(public code: number, message: string) {
     super(message);
   }

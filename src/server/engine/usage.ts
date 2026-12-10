@@ -4,7 +4,7 @@ import { localDateKey } from "../time";
 import type { Project } from "../projects";
 import { notifyOwner } from "./notify";
 
-export function usageDay(p: Pick<Project, "timezone">, at = new Date()) {
+function usageDay(p: Pick<Project, "timezone">, at = new Date()) {
   return localDateKey(at, p.timezone || "Asia/Almaty");
 }
 

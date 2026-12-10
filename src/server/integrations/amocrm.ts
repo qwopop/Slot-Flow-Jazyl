@@ -126,7 +126,7 @@ interface LeadRow {
   is_test: boolean | null;
 }
 
-export function dealName(l: Pick<LeadRow, "name" | "phone" | "request">): string {
+function dealName(l: Pick<LeadRow, "name" | "phone" | "request">): string {
   const who = l.name || l.phone || "SlotFlow";
   return (l.request ? `${who} — ${l.request}` : who).replace(/\s+/g, " ").slice(0, 250);
 }

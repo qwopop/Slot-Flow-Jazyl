@@ -47,7 +47,3 @@ export function updateBotName(token: string, name: string) {
 export function forgetBot(token: string) {
   write(loadBots().filter((b) => b.token !== token));
 }
-
-export function adminUrl(locale: string, token: string) {
-  return `${window.location.origin}/${locale}/bot/${token}`;
-}

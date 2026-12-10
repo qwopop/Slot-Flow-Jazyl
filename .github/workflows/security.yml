@@ -43,3 +43,16 @@ jobs:
         run: ./trivy fs --scanners vuln,secret,misconfig --severity CRITICAL --ignore-unfixed --exit-code 1 --skip-dirs node_modules,.next .
       - name: Report HIGH findings (does not fail the build)
         run: ./trivy fs --scanners vuln --severity HIGH --ignore-unfixed --exit-code 0 --skip-dirs node_modules,.next .
+
+  semgrep:
+    name: Semgrep (project security rules)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Semgrep (pinned)
+        run: pip install semgrep==1.189.0
+      - name: Scan with the rules in .semgrep/ (offline, blocks on any finding)
+        run: semgrep --config .semgrep --metrics=off --disable-version-check --error src scripts

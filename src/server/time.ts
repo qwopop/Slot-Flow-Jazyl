@@ -35,7 +35,7 @@ export function zonedParts(date: Date, timeZone: string): ZonedParts {
 }
 
 /** Offset (minutes) of `timeZone` from UTC at instant `date`. */
-export function tzOffsetMinutes(date: Date, timeZone: string): number {
+function tzOffsetMinutes(date: Date, timeZone: string): number {
   const z = zonedParts(date, timeZone);
   const asUtc = Date.UTC(z.year, z.month - 1, z.day, z.hour, z.minute);
   return Math.round((asUtc - Math.floor(date.getTime() / 60000) * 60000) / 60000);

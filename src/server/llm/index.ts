@@ -5,19 +5,11 @@ import { createGeminiProvider, createGroqProvider, createOpenAIProvider, createO
 import { FALLBACK_ORDER, FREE_TIER_MODELS, MODELS, modelInfo, type ModelInfo, type ProviderId } from "./models";
 import type { ChatRequest, ChatResult, LLMProvider } from "./types";
 
-let override: LLMProvider | null = null;
-
-/** Tests can inject a provider. */
-export function setProviderOverride(p: LLMProvider | null) {
-  override = p;
-}
-
 /**
  * Provider for a project. The owner's own key (if set) is used instead of the platform key.
  * Without any OpenAI key, the offline mock provider is used (development / tests).
  */
 export function getProvider(ownApiKey?: string | null): LLMProvider {
-  if (override) return override;
   if (ownApiKey) return createOpenAIProvider(ownApiKey);
   if (env.llmProvider === "openai" && env.openaiKey) return createOpenAIProvider(env.openaiKey);
   return createMockProvider();
@@ -52,7 +44,7 @@ function createProvider(provider: ProviderId, key: string): LLMProvider {
 }
 
 /** Built-in model, or the server's own DEFAULT_MODEL when it is an id we don't list (served through OPENAI_BASE_URL, as before). */
-export function resolveModel(id: string): ModelInfo | undefined {
+function resolveModel(id: string): ModelInfo | undefined {
   const known = MODELS.find((m) => m.id === id);
   if (known) return known;
   if (id && id === env.defaultModel) return { id, provider: "openai", label: `${id} (server default)`, inPrice: 0, outPrice: 0, supportsTemperature: true, vision: false, platform: true };
@@ -60,7 +52,7 @@ export function resolveModel(id: string): ModelInfo | undefined {
 }
 
 /** Can this model be served right now? (its provider has a key, and it is free-tier or the owner brought an OpenAI key) */
-export function isModelAvailable(m: ModelInfo, ownApiKey?: string | null): boolean {
+function isModelAvailable(m: ModelInfo, ownApiKey?: string | null): boolean {
   if (env.forceMock) return false;
   if (!keyForModel(m, ownApiKey)) return false;
   return FREE_TIER_MODELS.has(m.id) || !!m.platform || (!!ownApiKey && m.provider === "openai");
@@ -94,9 +86,8 @@ export function modelChain(preferred: string, ownApiKey?: string | null): ModelI
   return out;
 }
 
-/** True when at least one real model can answer (a test provider override counts unless it is the mock). */
+/** True when at least one real model can answer. */
 export function hasRealModel(): boolean {
-  if (override) return override.name !== "mock";
   return modelChain(env.defaultModel).length > 0;
 }
 
@@ -125,7 +116,6 @@ export interface FallbackChatResult extends ChatResult {
  * Without any configured provider the offline mock is used.
  */
 export async function chatWithFallback(req: ChatRequest, ownApiKey?: string | null): Promise<FallbackChatResult> {
-  if (override) return override.chat(req);
   const chain = modelChain(req.model, ownApiKey);
   if (!chain.length) return createMockProvider().chat(req);
   const now = Date.now();

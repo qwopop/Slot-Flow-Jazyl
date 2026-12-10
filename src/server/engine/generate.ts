@@ -16,7 +16,7 @@ export interface GeneratedBot {
   source?: { url: string; title: string; text: string };
 }
 
-export const DEFAULT_HOURS: Record<string, [string, string][]> = {
+const DEFAULT_HOURS: Record<string, [string, string][]> = {
   mon: [["09:00", "19:00"]],
   tue: [["09:00", "19:00"]],
   wed: [["09:00", "19:00"]],
@@ -110,7 +110,7 @@ function parseService(s: unknown): { name: string; price: string } {
 }
 
 /** Pick the business website: the explicit field first, then a link inside the description. */
-export function findWebsite(description: string, website?: string): string | null {
+function findWebsite(description: string, website?: string): string | null {
   const raw = (website || description.match(/https?:\/\/[^\s"«»]+/i)?.[0] || "").trim();
   if (!raw) return null;
   const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;

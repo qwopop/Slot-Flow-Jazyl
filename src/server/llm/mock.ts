@@ -105,7 +105,7 @@ const STOP = new Set(
   "the a an is are of for to and or in on at how much what does do you your i me my price cost costs сколько стоит цена какая какой как у вас есть это что на в и или для по мне қанша бағасы бар ма сізде мен сіз бұл не үшін қандай".split(" "),
 );
 
-export function tokenize(s: string): string[] {
+function tokenize(s: string): string[] {
   return (s.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => w.length > 1 && !STOP.has(w));
 }
 
@@ -322,9 +322,10 @@ export function mockChat(req: ChatRequest): ChatResult {
 }
 
 /** Deterministic hashed bag-of-words embedding (stemmed tokens + character trigrams). */
-export function mockEmbed(text: string): number[] {
+function mockEmbed(text: string): number[] {
   const v = new Array(EMBEDDING_DIM).fill(0);
   const add = (feature: string, w: number) => {
+    // nosemgrep: slotflow-weak-hash -- offline mock embedding, a stable feature hash, not security
     const h = createHash("md5").update(feature).digest();
     const idx = h.readUInt32LE(0) % EMBEDDING_DIM;
     v[idx] += h[4] & 1 ? w : -w;

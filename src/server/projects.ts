@@ -52,7 +52,7 @@ export async function createProject(input: {
 }
 
 /** Resolve a project by its secret admin token (only the hash is stored). */
-export async function projectByToken(token: string | null | undefined): Promise<Project | null> {
+async function projectByToken(token: string | null | undefined): Promise<Project | null> {
   if (!token || !isWellFormedToken(token)) return null;
   const [p] = await sql`SELECT * FROM projects WHERE admin_token_hash = ${hashToken(token)}`;
   return (p as unknown as Project) ?? null;

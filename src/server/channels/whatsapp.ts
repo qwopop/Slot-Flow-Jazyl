@@ -65,7 +65,7 @@ export async function graph<T>(token: string, path: string, init: { method?: str
 // ---------- connection ----------
 
 const credsOf = (c: { credentials_enc: string | null }): Creds => JSON.parse(decrypt(c.credentials_enc!));
-export const webhookUrl = (channelId: string) => `${env.appUrl}/api/whatsapp/${channelId}`;
+const webhookUrl = (channelId: string) => `${env.appUrl}/api/whatsapp/${channelId}`;
 
 export async function connectWhatsapp(projectId: string, input: z.infer<typeof connectSchema>) {
   let phone: { display_phone_number?: string; verified_name?: string };

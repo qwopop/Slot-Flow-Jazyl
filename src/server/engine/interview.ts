@@ -23,7 +23,7 @@ export const EMPTY_PROFILE: InterviewProfile = { business: "", name: "", service
 export const INTERVIEW_MAX_MESSAGES = 16;
 
 /** The questions in the order they are asked. */
-export const STEPS = ["business", "services", "hours", "address", "phone", "notes"] as const;
+const STEPS = ["business", "services", "hours", "address", "phone", "notes"] as const;
 
 export interface InterviewTurn {
   role: "user" | "assistant";
@@ -110,7 +110,7 @@ const SUGGEST: Record<ReplyLanguage, Record<string, string[]>> = {
   en: { hours: ["Daily 09:00–21:00", "Mon–Sat 10:00–19:00"], address: ["Online only"], phone: [], notes: ["None"] },
 };
 
-export function isReady(p: InterviewProfile) {
+function isReady(p: InterviewProfile) {
   return !!p.business && p.services.length > 0;
 }
 

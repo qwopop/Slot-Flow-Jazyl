@@ -48,7 +48,7 @@ export const connectSchema = z.object({
 
 // ---------- connections (replaceable in tests) ----------
 
-export interface MailTransport {
+interface MailTransport {
   sendMail(opts: Record<string, unknown>): Promise<{ messageId?: string }>;
   verify(): Promise<unknown>;
 }
@@ -254,7 +254,7 @@ export async function processInboundMail(channel: ChannelRow, mail: ParsedMail, 
 }
 
 /** Fetch and process new mail of one channel. Returns the number of messages handled. */
-export async function pollEmailChannel(channel: ChannelRow): Promise<number> {
+async function pollEmailChannel(channel: ChannelRow): Promise<number> {
   const leaseUntil = new Date(Date.now() + 3 * 60_000);
   // Atomic lease: two workers never read the same mailbox at once.
   const got = await sql`UPDATE channels SET config = jsonb_set(config, '{lease_until}', to_jsonb(${leaseUntil.toISOString()}::text))
@@ -334,7 +334,7 @@ export async function pollEmailOnce(): Promise<number> {
 
 // ---------- outbound ----------
 
-export async function sendEmailReply(channel: ChannelRow, to: string, text: string): Promise<string | undefined> {
+async function sendEmailReply(channel: ChannelRow, to: string, text: string): Promise<string | undefined> {
   const creds = credsOf(channel);
   const [conv] = await sql`SELECT c.meta FROM customers cu JOIN conversations c ON c.customer_id = cu.id
     WHERE cu.project_id = ${channel.project_id} AND cu.channel = 'email' AND cu.external_id = ${normalizeAddress(to)}`;

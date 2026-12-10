@@ -24,7 +24,7 @@ export class HttpError extends Error {
   }
 }
 
-export function jsonError(status: number, code: string, message?: string) {
+function jsonError(status: number, code: string, message?: string) {
   return NextResponse.json({ error: code, message: message || code }, { status });
 }
 

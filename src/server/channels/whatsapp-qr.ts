@@ -110,7 +110,7 @@ export function chatJid(key: any): string | null {
 const phoneOf = (jid: string) => (jid.endsWith("@s.whatsapp.net") ? `+${jid.split("@")[0].split(":")[0]}` : undefined);
 
 /** Text of a message as the owner or customer wrote it (also for media captions). */
-export function messageText(message: any): string {
+function messageText(message: any): string {
   const m = unwrap(message) ?? {};
   return (m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || m.documentMessage?.caption || m.videoMessage?.caption || m.buttonsResponseMessage?.selectedDisplayText || m.listResponseMessage?.title || m.templateButtonReplyMessage?.selectedDisplayText || "").toString();
 }

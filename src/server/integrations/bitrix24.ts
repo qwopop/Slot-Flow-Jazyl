@@ -86,7 +86,7 @@ export interface Stage {
   id: string;
   name: string;
 }
-export interface Pipeline {
+interface Pipeline {
   id: string;
   name: string;
   stages: Stage[];
@@ -156,7 +156,7 @@ interface LeadRow {
   is_test: boolean | null;
 }
 
-export function recordTitle(l: Pick<LeadRow, "name" | "phone" | "request">): string {
+function recordTitle(l: Pick<LeadRow, "name" | "phone" | "request">): string {
   const who = l.name || l.phone || "SlotFlow";
   return (l.request ? `${who} — ${l.request}` : who).replace(/\s+/g, " ").slice(0, 250);
 }

@@ -51,6 +51,9 @@ jobs:
       - run: npm run typecheck
       - name: OpenAPI types are in sync with the spec
         run: npm run api:check
-      - run: npm run lint
+      - name: Lint (includes the complexity ceiling, see docs/infra/QUALITY_GATES.md)
+        run: npm run lint
+      - name: Dead code and unused dependencies (knip)
+        run: npm run knip
       - run: npm test
       - run: npx next build

@@ -2,8 +2,8 @@ import { sql } from "../db";
 import { cleanupRateLimits } from "../ratelimit";
 import { notifyOwner } from "./notify";
 
-export const INACTIVITY_DAYS = 90;
-export const WARNING_DAYS_BEFORE = 7;
+const INACTIVITY_DAYS = 90;
+const WARNING_DAYS_BEFORE = 7;
 
 /**
  * Abuse control for a free anonymous service: bots without activity for 90 days are deleted.

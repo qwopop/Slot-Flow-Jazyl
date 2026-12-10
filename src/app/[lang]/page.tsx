@@ -104,6 +104,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
 
   return (
     <>
+      {/* nosemgrep: slotflow-no-raw-html -- JSON-LD built from our own data, "<" is escaped so it cannot close the tag */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       {/* 1. Hero */}
