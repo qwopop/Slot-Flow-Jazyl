@@ -1,0 +1,37 @@
+# SlotFlow — agent and contributor harness
+
+Read `AGENTS.md` first: this repo uses a Next.js version with breaking changes, and its docs live in `node_modules/next/dist/docs/`.
+
+## What this is
+AI sales assistant for messengers (Telegram, WhatsApp, Instagram, Messenger, email, website chat) for small businesses in Kazakhstan/CIS. Next.js 16 web app + a separate worker process, PostgreSQL 16 (+pgvector), a Postgres-backed job queue.
+
+## Commands (run before every PR)
+```bash
+npm run typecheck      # tsc --noEmit
+npm run lint           # eslint (no `any`)
+npm run i18n:check     # en/kk/ru dictionaries must have identical keys
+npm test               # vitest, needs Postgres: slotflow_test (see tests/setup.ts)
+npx next build
+npm run db:migrate     # forward-only SQL migrations in db/migrations/
+npm run dev:all        # web :3000 + worker
+```
+
+## Layout
+- `src/app/` pages and API routes · `src/components/` UI (dashboard in `components/dashboard/`)
+- `src/server/engine/` message pipeline · `src/server/channels/` channel adapters · `src/server/integrations/` Sheets, amoCRM, Bitrix24
+- `src/server/llm/` providers (OpenAI, Gemini, OpenRouter, Groq) with automatic fallback
+- `src/worker/` job runner · `src/server/queue.ts` job types · `db/migrations/` schema
+- `src/i18n/dictionaries/` en, kk, ru (all three are required for every user-facing string)
+- `docs/` specs, product evidence, agent harness, infra, load tests · `.agents/skills/` custom skills
+
+## Rules
+1. **Issue first.** Every change starts from a labeled GitHub Issue (labels: `product`, `spec`, `feature`, `bug`, `ai-agent`, `skills`, `e2e-test`, `integration-test`, `load-test`, `infra`, `security`, `phone-triggered`, ...). Work on a branch, never push to `main` directly; the PR says `Closes #<n>`.
+2. **No secrets in git.** Never commit `.env*` (only `.env.example`), keys, tokens or passwords. CI runs gitleaks on the full history. `ENCRYPTION_KEY` must never be renamed or changed once data exists.
+3. **Tests prove it.** New behaviour needs a test; external services are tested against injected fakes (`setSheetsFetch`, `setAmoFetch`, ...), never live networks. A bug gets a failing reproducing test first.
+4. **Contract changes** update `docs/specs/` (and `openapi.yaml` once it exists) in the same PR; migrations are forward-only.
+5. **Three languages.** Add every new string to en, kk and ru.
+
+## Conventions
+- Integrations follow one pattern: table(s) + module in `src/server/integrations/` + job type + admin routes in `admin-api.ts` + panel in `IntegrationsTab.tsx` + i18n + tests; lead changes call `leadChanged(projectId, leadId)`.
+- Env precedence: `.env.local` overrides `.env`. Do not name functions `use*` unless they are React hooks (lint).
+- Commits: imperative subject, explain why in the body, reference the issue (`Refs #12`).

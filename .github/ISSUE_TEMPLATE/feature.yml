@@ -1,0 +1,28 @@
+name: Feature / task
+description: Any change to the project starts as an issue (no tagged issue = the change does not count).
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pick the right labels on the right (area + type, e.g. `product`, `spec`, `feature`, `ai-agent`, `skills`, `e2e-test`, `integration-test`, `load-test`, `infra`, `security`, `phone-triggered`).
+        The pull request must reference this issue with `Closes #<number>`.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be true when this is done? Link the validated user pain if it comes from a customer interview.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checklist that can be verified by a test or a screenshot.
+      placeholder: "- [ ] ...\n- [ ] ..."
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Out of scope / notes

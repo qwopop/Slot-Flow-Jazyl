@@ -1,0 +1,12 @@
+title = "SlotFlow gitleaks config"
+
+[extend]
+useDefault = true
+
+# Fake webhook signing constants used only by unit tests (no real service behind them).
+[allowlist]
+description = "test fixtures with fake signing secrets"
+paths = [
+  '''tests/meta-messaging\.test\.ts''',
+  '''tests/whatsapp\.test\.ts''',
+]

@@ -1,0 +1,28 @@
+name: Bug report
+description: Something is broken. The fix starts with a failing test that reproduces it.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened vs. what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Screenshot, log lines or trace id (never paste keys or personal data).
+  - type: checkboxes
+    id: tdd
+    attributes:
+      label: Fix process
+      options:
+        - label: A failing regression test is written first
+        - label: The same test passes after the fix

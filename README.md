@@ -8,6 +8,29 @@ Describe your business in one line → get a bot → test it → connect Telegra
 - Fair use: daily AI-reply quota per bot, per-IP and per-bot rate limits, CAPTCHA + daily creation limit, global kill switch, optional own API key (encrypted) that lifts the quota.
 - Bots inactive for 90 days are deleted after a warning.
 
+## Live
+
+| Environment | URL |
+|---|---|
+| Production | not deployed yet |
+| Dev | not deployed yet |
+
+Run it locally in a few minutes: see [Run locally](#run-locally).
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    C["Customer<br/>Telegram / WhatsApp / Instagram / Messenger / email / website chat"] --> A["Channel adapters<br/>(webhooks, polling, IMAP)"]
+    A --> Q[("PostgreSQL<br/>+ pgvector<br/>job queue")]
+    Q --> W["Worker<br/>reply pipeline, follow-ups, indexing, syncs"]
+    W --> L["LLM providers<br/>OpenAI / Gemini / OpenRouter / Groq<br/>(automatic fallback)"]
+    W --> K["Knowledge base<br/>(RAG over uploaded files and links)"]
+    W --> I["Integrations<br/>Google Sheets / amoCRM / Bitrix24"]
+    W --> A
+    O["Owner dashboard<br/>(Next.js, private admin link)"] <--> Q
+```
+
 ## Stack
 
 Next.js 16 (App Router) · React 19 · Tailwind 4 · PostgreSQL 16 + pgvector · a Postgres job queue and a separate worker process · OpenAI over `fetch` (or an offline mock provider when no key is set).
@@ -92,7 +115,7 @@ Tests: `createdb slotflow_test`, `npm run db:migrate -- --url postgres://postgre
 
 ## Not implemented (yet)
 
-CRM integrations (amoCRM, Bitrix24, …) and Google Calendar OAuth (an iCal feed is provided instead). Landing counters are real data from the database. SlotFlow takes no payments by design: bookings are logged and the owner is notified instead.
+Google Calendar OAuth (an iCal feed is provided instead) and other CRMs beyond amoCRM and Bitrix24. Landing counters are real data from the database. SlotFlow takes no payments by design: bookings are logged and the owner is notified instead.
 
 ## Deploy notes
 
@@ -172,3 +195,7 @@ Setup for the owner (no OAuth app on our side): in amoCRM create a **private int
 Dashboard → Integrations → "Bitrix24" (cloud Bitrix24 only). The owner creates an **inbound webhook** in Bitrix24 (Developer resources → Other → Inbound webhook) with access to **CRM** and pastes its address (`https://<account>.bitrix24.<ru|com|kz|…>/rest/<user>/<code>/`); no app registration is needed. Two modes, chosen in the dashboard: **CRM leads** (classic CRM; name, phone, title, comment with request / channel / details, source "SlotFlow") or **contact + deal** ("Simple CRM" without leads; one contact per customer, deals in a chosen pipeline). The record is updated when the lead changes; SlotFlow statuses map to Bitrix24 statuses / stages (defaults are picked from the account's own stages, the owner can change them). A changed phone replaces the stored number instead of adding a second one.
 
 The webhook address contains the secret code, so it is stored encrypted (`ENCRYPTION_KEY`) and never returned by the API; only `*.bitrix24.*` hosts are accepted and redirects are never followed. Customer text is HTML-escaped in comments. Existing (non-test) leads are sent when connecting (spread out because Bitrix24 allows about 2 requests a second); "Send all leads again" updates existing records and creates missing ones. Changes made in Bitrix24 are not copied back. Failed sends (including the rate limit) are retried by the job queue and the last error is shown in the panel. Needs `npm run db:migrate` (migration `008_bitrix24.sql`) and the worker running.
+
+## Contributing
+
+Every change starts from a labeled GitHub Issue (use the templates; labels such as `feature`, `bug`, `spec`, `infra`, `security`, `ai-agent`, `skills`, `load-test`, `phone-triggered`). Work on a branch and open a pull request that says `Closes #<issue>`; the PR template lists the evidence expected (tests, screenshots, spec/ADR updates). Run `npm run typecheck && npm run lint && npm test` before pushing. Secrets never go into git: only `.env.example` is tracked and CI scans the full history with gitleaks. See `CLAUDE.md` for the conventions and `CHANGELOG.md` for what shipped.

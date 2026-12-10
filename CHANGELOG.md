@@ -1,0 +1,24 @@
+# Changelog
+
+User-visible changes, newest first. Every entry links to the GitHub Issue it shipped under once issue tracking is in use (from 2026-12-10 onwards).
+
+## 2026-12-10
+
+### Added
+- **Channels:** website chat widget, email (IMAP + SMTP), WhatsApp Cloud API, Instagram and Messenger, WhatsApp on a personal number (QR code).
+- **Integrations:** Google Sheets, amoCRM, Bitrix24 — leads sync automatically when they are created or edited.
+- **Models:** Gemini, OpenRouter (free models) and Groq alongside OpenAI, with automatic fallback to another model when one fails or is rate-limited. The model picker shows only models that can actually be served.
+- **Exports:** leads and bookings download as formatted Excel files (real dates, translated statuses, header filter).
+- **Knowledge base:** click-or-drag upload area (several files at once).
+- **Leads:** name capture from short messages; name, phone and request are editable in the dashboard.
+- **Bookings:** free times are listed as `09:00-09:30`.
+- **Notifications:** the Telegram notification bot works on localhost (polling).
+
+### Changed
+- Redesigned bot dashboard: icon sidebar, soft cards, new Dialogs list with search and filters.
+- Dashboard loads faster (lazy tabs, background refresh); long chats scroll inside the panel.
+- Shorter sidebar labels in Russian and Kazakh so every tab fits on one line.
+- Landing page lists all connected channels and integrations.
+
+### Fixed
+- Bot creation no longer burns the daily quota when it fails.
