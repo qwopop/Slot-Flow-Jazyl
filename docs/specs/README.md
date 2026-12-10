@@ -4,11 +4,11 @@ Single source of truth for what the system does. Change the spec in the same PR 
 
 | File | Purpose | Status |
 |---|---|---|
-| `PRD.md` | product requirements and acceptance criteria | todo |
+| `PRD.md` | product requirements; every acceptance criterion names the test that proves it | done (#22) |
 | `ARCHITECTURE.md` | components, message flow, job queue, security model, failure modes, limits | done (#4) |
 | `DATA_MODEL.md` | tables, ER diagram and invariants, generated from the live schema (`npm run docs:data-model`; `tests/data-model.test.ts` fails if it drifts) | done (#4) |
 | `openapi.yaml` | OpenAPI 3.1 contract: every route; typed responses for the public, owner REST, widget, health and dashboard read endpoints | done (#1, #9); dashboard writes still loose |
-| `../adr/` | architecture decision records (copy `0000-template.md`) | started |
+| `../adr/` | architecture decision records (copy `0000-template.md`): 0001 queue, 0002 admin link, 0003 LLM fallback, 0004 pgvector, 0005 OpenAPI gate, 0006 booking lock | done (#22); add one per new decision |
 
 ## Contract gates (zero drift)
 
