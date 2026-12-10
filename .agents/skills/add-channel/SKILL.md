@@ -1,0 +1,28 @@
+---
+name: add-channel
+description: Add a new messenger or inbound channel (like Telegram, WhatsApp, Instagram, email) to SlotFlow. Use when asked to connect a new place customers write from.
+---
+
+# add-channel
+
+A channel does two things: turn what the platform sends into one `InboundMessage`, and send text back through a `ChannelAdapter`. Everything after that (reply pipeline, booking, leads, quota) is shared.
+
+## Workflow
+
+1. **Type**: add the name to `ChannelType` in `src/server/channels/types.ts` and to the label map used by the dashboard (`channelLabel` in `src/server/engine/booking.ts`, and the i18n channel names).
+2. **Adapter** in `src/server/channels/<name>.ts` implementing `sendText`, `sendTyping`, `downloadMedia` (see `types.ts`). Register it in `adapterFor` in `src/server/channels/index.ts`.
+3. **Inbound**:
+   - webhook platforms: a route under `src/app/api/...` that **verifies the platform's signature** before doing anything, builds an `InboundMessage` and calls the pipeline (`src/server/engine/pipeline.ts`). Follow `meta-messaging.ts` / `whatsapp.ts`.
+   - polling platforms: a poll function started from `src/worker/index.ts` (see `email.ts`, `telegram-service.ts`).
+   - Deduplicate on `externalMessageId` so a repeated delivery does not double-answer.
+4. **Credentials**: stored in `channels.credentials_enc` via `encrypt`. One platform identity must not attach to two projects (unique `(type, external_id)` already enforced).
+5. **Admin**: connect/disconnect/health routes in `src/server/admin-api.ts`, a card in `ChannelsTab.tsx`, strings in en, kk and ru.
+6. **Contract and docs**: routes in `docs/specs/openapi.yaml` (webhook route included), `npm run api:types`, update the channel table in `docs/specs/ARCHITECTURE.md`.
+
+## Tests
+
+- an inbound fixture becomes a reply through a **fake** platform client (inject it; never call the live API);
+- a bad signature is rejected, a duplicate delivery answers once;
+- credentials are not readable in the raw column.
+
+Then run the **ship-check** skill.
