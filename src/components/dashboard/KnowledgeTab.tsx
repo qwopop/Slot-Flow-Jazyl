@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "./icons";
 import { errorText, f, fmtDate, Panel, useDash, useLoad } from "./shared";
 
 interface Doc {
@@ -22,6 +23,7 @@ export function KnowledgeTab() {
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
   // Refresh while something is indexing.
@@ -47,6 +49,19 @@ export function KnowledgeTab() {
     }
   }
 
+  /** Upload one or several files (picked or dropped), one after another. */
+  async function uploadFiles(list: FileList | null) {
+    const files = Array.from(list ?? []);
+    if (!files.length) return;
+    await run(async () => {
+      for (const fl of files) {
+        const fd = new FormData();
+        fd.append("file", fl);
+        await api.post("knowledge", fd);
+      }
+    });
+  }
+
   return (
     <div className="space-y-6">
       <Panel title={t.dash.knowledge.title} hint={t.dash.knowledge.hint}>
@@ -56,19 +71,29 @@ export function KnowledgeTab() {
             <input
               ref={file}
               type="file"
+              multiple
               aria-label={t.dash.knowledge.upload}
               accept=".pdf,.docx,.txt,.md,.csv,.html"
-              className="block w-full text-sm"
-              onChange={async (e) => {
-                const fl = e.target.files?.[0];
-                if (!fl) return;
-                const fd = new FormData();
-                fd.append("file", fl);
-                await run(() => api.post("knowledge", fd));
-                if (file.current) file.current.value = "";
+              className="sr-only"
+              onChange={(e) => {
+                uploadFiles(e.target.files);
+                e.target.value = "";
               }}
             />
-            <p className="mt-2 text-xs text-muted">PDF, DOCX, TXT · ≤ 15 MB</p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => file.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); uploadFiles(e.dataTransfer.files); }}
+              className={`flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors disabled:cursor-wait ${dragging ? "border-brand bg-brand-soft" : "border-line bg-white hover:border-brand hover:bg-brand-soft/40"}`}
+            >
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-brand-soft text-brand"><Icon name="upload" className="h-5 w-5" /></span>
+              <span className="text-sm font-semibold">{busy ? t.dash.knowledge.uploading : dragging ? t.dash.knowledge.dropNow : t.dash.knowledge.chooseFile}</span>
+              {!busy && !dragging && <span className="text-xs text-muted">{t.dash.knowledge.dragHere}</span>}
+              <span className="text-xs text-muted">PDF, DOCX, TXT · ≤ 15 MB</span>
+            </button>
           </div>
           <form className="rounded-xl bg-slate-50 p-4" onSubmit={async (e) => { e.preventDefault(); if (await run(() => api.post("knowledge", { url }))) setUrl(""); }}>
             <label className="label" htmlFor="kb-url">{t.dash.knowledge.addUrl}</label>
