@@ -3,6 +3,7 @@ import type { Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { Logo } from "./Logo";
+import { NavLinks } from "./NavLinks";
 
 export function Header({ locale, t }: { locale: Locale; t: Dict }) {
   const home = `/${locale}`;
@@ -15,12 +16,15 @@ export function Header({ locale, t }: { locale: Locale; t: Dict }) {
         <Link href={home} aria-label={t.common.brand} className="shrink-0">
           <Logo />
         </Link>
-        <nav aria-label={t.nav.menu} className="ml-4 hidden items-center gap-5 text-sm font-medium text-muted md:flex">
-          <a href={`${home}#features`} className="hover:text-ink">{t.nav.features}</a>
-          <a href={`${home}#niches`} className="hover:text-ink">{t.nav.whoFor}</a>
-          <a href={`${home}#faq`} className="hover:text-ink">{t.nav.faq}</a>
-          <Link href={`${home}/learn`} className="hover:text-ink">{t.nav.learn}</Link>
-        </nav>
+        <NavLinks
+          label={t.nav.menu}
+          items={[
+            { href: `${home}#features`, label: t.nav.features },
+            { href: `${home}#niches`, label: t.nav.whoFor },
+            { href: `${home}#faq`, label: t.nav.faq },
+            { href: `${home}/learn`, label: t.nav.learn, route: true },
+          ]}
+        />
         <div className="ml-auto flex items-center gap-2">
           <Link href={`${home}/my-bots`} className="btn-ghost hidden sm:inline-flex">{t.common.myBots}</Link>
           <LanguageSwitcher locale={locale} label={t.common.language} />
