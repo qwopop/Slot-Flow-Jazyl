@@ -239,6 +239,7 @@ async function connectSocket(s: Session) {
   const gen = ++s.generation;
   try {
     const auth = await loadDbAuthState(s.channelId);
+    if (s.stopped || gen !== s.generation) return; // stopped (or replaced) while the saved login was loading: do not open a socket for it
     const sock = await (socketFactory ?? realSocket)(auth, s.channelId);
     if (s.stopped || gen !== s.generation) {
       sock.end(undefined);
@@ -247,7 +248,11 @@ async function connectSocket(s: Session) {
     s.sock = sock;
     s.open = false;
     sock.ev.on("creds.update", () => void auth.saveCreds().catch((e) => reportError(e, { where: "wa_qr.creds" })));
-    sock.ev.on("connection.update", (u) => void onConnectionUpdate(s, gen, u).catch((e) => reportError(e, { where: "wa_qr.connection" })));
+    // Connection events are applied one after another, in the order WhatsApp sent them: a slow QR write must never land after "open".
+    let connectionEvents: Promise<unknown> = Promise.resolve();
+    sock.ev.on("connection.update", (u) => {
+      connectionEvents = connectionEvents.then(() => onConnectionUpdate(s, gen, u)).catch((e) => reportError(e, { where: "wa_qr.connection" }));
+    });
     sock.ev.on("messages.upsert", (m) => void onUpsert(s, gen, m).catch((e) => reportError(e, { where: "wa_qr.message" })));
   } catch (e) {
     const msg = (e as Error).message;
