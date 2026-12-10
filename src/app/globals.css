@@ -45,7 +45,7 @@ body {
     @apply rounded-[var(--radius-card)] border border-line bg-white;
   }
 @utility btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50;
   }
 @utility btn-primary {
     @apply btn bg-brand text-white hover:bg-brand-dark;
@@ -66,13 +66,13 @@ body {
     @apply w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20;
   }
 @utility label {
-    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-muted;
+    @apply mb-1 block text-xs font-medium text-muted;
   }
 @utility eyebrow {
-    @apply text-xs font-bold uppercase tracking-[0.14em] text-brand;
+    @apply text-sm font-medium text-brand;
   }
 @utility h2 {
-    @apply text-3xl font-extrabold tracking-tight sm:text-4xl;
+    @apply text-balance text-3xl font-semibold tracking-[-0.03em] sm:text-4xl;
   }
 @utility chip {
     @apply inline-flex items-center rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-muted;

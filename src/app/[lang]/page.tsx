@@ -8,20 +8,30 @@ import { isLocale, type Locale } from "@/i18n/config";
 import { fmt, getDict } from "@/i18n";
 import { SITE } from "@/lib/site";
 
-function ChannelIcons() {
+const CH = "grid h-11 w-11 place-items-center rounded-full text-white shadow-sm ring-4 ring-page";
+
+function ChannelRail() {
   return (
-    <div className="flex items-center gap-2" aria-hidden>
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-[#25D366] text-white">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>
+    <div className="absolute left-0 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center gap-6 lg:flex">
+      <span className="absolute inset-y-4 left-1/2 -z-10 w-px bg-brand/30" />
+      <span className={`${CH} bg-[#25D366]`}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>
       </span>
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
+      <span className={`${CH} bg-[#d6249f]`}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
       </span>
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-[#229ED9] text-white">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M21.9 4.3 18.7 19.5c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.3 13.2l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.5 3c.9-.3 1.6.2 1.4 1.3z"/></svg>
+      <span className={`${CH} bg-[#229ED9]`}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M21.9 4.3 18.7 19.5c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.3 13.2l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.5 3c.9-.3 1.6.2 1.4 1.3z"/></svg>
       </span>
     </div>
   );
+}
+
+function StripIcon({ i }: { i: number }) {
+  const p = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  if (i === 0) return <svg {...p}><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>;
+  if (i === 1) return <svg {...p}><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M8 3v4M16 3v4M3 10h18M9 15l2 2 4-4" /></svg>;
+  return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
 }
 
 function Section({ id, eyebrow, title, subtitle, children, className = "" }: { id?: string; eyebrow?: string; title: string; subtitle?: string; children: React.ReactNode; className?: string }) {
@@ -59,37 +69,56 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       {/* 1. Hero */}
-      <section className="container-x grid items-center gap-12 pb-10 pt-12 sm:pt-20 lg:grid-cols-[1.1fr_0.9fr]">
-        <div>
-          <div className="mb-6 flex flex-wrap items-center gap-3">
-            <ChannelIcons />
-            <span className="chip">{t.hero.badge}</span>
+      <section className="container-x pb-6 pt-12 sm:pt-20">
+        <div className="grid items-center gap-14 lg:grid-cols-[1.1fr_0.9fr]">
+          <div>
+            <p className="mb-6 inline-flex items-center gap-2 text-sm text-muted">
+              <span className="h-2 w-2 rounded-full bg-brand" aria-hidden />
+              {t.hero.badge}
+            </p>
+            <h1 className="text-balance text-[2.5rem] font-semibold leading-[1.04] tracking-[-0.035em] sm:text-6xl lg:text-[4.25rem]">
+              {t.hero.title} <span className="text-brand">{t.hero.titleAccent}</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{t.hero.subtitle}</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href={h("/create")} className="btn-primary px-7 py-3.5 text-base">{t.hero.ctaCreate}</Link>
+              <a href="#demo" className="btn-secondary px-7 py-3.5 text-base">{t.hero.ctaDemo}</a>
+            </div>
+            <p className="mt-4 text-sm text-muted">{t.hero.note}</p>
           </div>
-          <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">
-            {t.hero.title} <span className="text-brand">{t.hero.titleAccent}</span>
-          </h1>
-          <p className="mt-6 max-w-xl text-lg text-muted">{t.hero.subtitle}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href={h("/create")} className="btn-primary px-7 py-3.5 text-base">{t.hero.ctaCreate}</Link>
-            <a href="#demo" className="btn-secondary px-7 py-3.5 text-base">{t.hero.ctaDemo}</a>
-          </div>
-          <p className="mt-4 text-sm text-muted">{t.hero.note}</p>
-          <a href="#chatgpt" className="mt-3 inline-block text-sm font-semibold text-brand hover:underline">{t.hero.chatgptLink}</a>
-        </div>
-        <div className="card relative mx-auto w-full max-w-md p-5 shadow-2xl shadow-slate-300/50" aria-hidden>
-          <div className="mb-4 flex items-center gap-3 border-b border-line pb-3">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand">S</span>
-            <div>
-              <p className="text-sm font-semibold">Smile Dental</p>
-              <p className="text-xs text-emerald-600">online</p>
+          <div className="relative mx-auto w-full max-w-md lg:max-w-none lg:pl-16" aria-hidden>
+            <div className="absolute inset-y-[-24px] right-[-24px] left-8 -z-10 rounded-[2.5rem] bg-brand-soft/70" />
+            <ChannelRail />
+            <div className="card relative ml-auto w-full max-w-md p-5 shadow-[0_24px_48px_-24px_rgba(15,23,42,0.18)]">
+              <div className="mb-4 flex items-center gap-3 border-b border-line pb-3">
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft text-sm font-semibold text-brand">S</span>
+                <div>
+                  <p className="text-sm font-medium">Smile Dental</p>
+                  <p className="flex items-center gap-1.5 text-xs text-muted"><span className="h-1.5 w-1.5 rounded-full bg-brand" />online</p>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-sm text-white">{t.hero.chatPreviewCustomer}</p>
+                <p className="max-w-[90%] rounded-2xl rounded-bl-md border border-line bg-page px-4 py-2.5 text-sm animate-fade-up [animation-delay:0.6s]">{t.hero.chatPreviewBot}</p>
+                <p className="text-right text-[11px] tabular-nums text-muted">{t.hero.chatPreviewTime}</p>
+              </div>
             </div>
           </div>
-          <div className="space-y-3">
-            <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-sm text-white">{t.hero.chatPreviewCustomer}</p>
-            <p className="max-w-[90%] rounded-2xl rounded-bl-md border border-line bg-slate-50 px-4 py-2.5 text-sm animate-fade-up [animation-delay:0.6s]">{t.hero.chatPreviewBot}</p>
-            <p className="text-right text-[11px] text-muted">{t.hero.chatPreviewTime}</p>
-          </div>
         </div>
+
+        <ul className="mt-16 grid divide-y divide-line border-y border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          {t.hero.strip.map((s, i) => (
+            <li key={s.title} className="flex items-start gap-4 px-0 py-6 sm:px-8 sm:first:pl-0 sm:last:pr-0">
+              <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden>
+                <StripIcon i={i} />
+              </span>
+              <div>
+                <p className="font-medium">{s.title}</p>
+                <p className="mt-1 text-sm text-muted">{s.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* 2. Live counter */}
@@ -107,8 +136,8 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
       {/* 4. Platform numbers (real data, no testimonials) */}
       <section className="container-x py-10" aria-labelledby="numbers-title">
         <div className="rounded-[2rem] bg-ink px-6 py-12 text-white sm:px-12">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">{t.proof.eyebrow}</p>
-          <h2 id="numbers-title" className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">{t.proof.title}</h2>
+          <p className="text-sm font-medium text-emerald-300">{t.proof.eyebrow}</p>
+          <h2 id="numbers-title" className="mt-2 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">{t.proof.title}</h2>
           <p className="mt-3 max-w-2xl text-slate-300">{t.proof.subtitle}</p>
           <div className="mt-8">
             <PlatformStats t={t} locale={locale} dark />
@@ -127,7 +156,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
             <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-slate-800 px-4 py-2.5 text-sm text-white animate-fade-up">{t.chatgpt.mockUser}</p>
             <p className="max-w-[85%] rounded-2xl rounded-bl-md border border-line bg-slate-50 px-4 py-2.5 text-sm animate-fade-up [animation-delay:0.8s]">{t.chatgpt.mockAssistant}</p>
             <div className="rounded-xl border border-brand/30 bg-brand-soft p-4 animate-fade-up [animation-delay:1.4s]">
-              <p className="mb-2 text-xs font-bold uppercase text-brand">{t.chatgpt.resultTitle}</p>
+              <p className="mb-2 text-sm font-medium text-brand">{t.chatgpt.resultTitle}</p>
               <ul className="space-y-1 text-sm">
                 {t.chatgpt.checklist.map((c) => (
                   <li key={c}>✓ {c}</li>

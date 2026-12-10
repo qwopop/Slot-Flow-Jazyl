@@ -96,6 +96,11 @@ export const en = {
     chatPreviewCustomer: "Hi! How much is teeth cleaning? Can I come tomorrow?",
     chatPreviewBot: "Hello! Professional cleaning is 25,000 ₸ and takes about an hour. Tomorrow I have 10:00 and 15:30 free — which suits you?",
     chatPreviewTime: "23:47 · replied in 18 s",
+    strip: [
+      { title: "Instant replies", text: "Answers in seconds, any hour" },
+      { title: "More booked appointments", text: "Slots go straight into your calendar" },
+      { title: "Always available", text: "Nights, weekends and holidays" },
+    ],
   },
   counters: {
     title: "Bots gave",
