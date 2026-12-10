@@ -640,7 +640,7 @@ export const kk: Dict = {
       hint: "Бот жасаған әр жазылу осында көрінеді және Telegram-ға келеді. Уақыт {tz} белдеуімен көрсетілген.",
       filters: { upcoming: "Алдағы", past: "Өткен", cancelled: "Бас тартылған", all: "Барлығы" },
       search: "Іздеу: аты, телефон, қызмет…",
-      export: "CSV жүктеу (Excel)",
+      export: "Excel жүктеу",
       stats: { today: "Бүгін", week: "Келесі 7 күн", upcoming: "Алдағы" },
       cols: { date: "Күні", weekday: "Апта күні", time: "Уақыты", client: "Клиент", phone: "Телефон", service: "Қызмет", channel: "Арна", status: "Күйі", booked: "Жасалды" },
       status: { confirmed: "Расталған", cancelled: "Бас тартылған" },

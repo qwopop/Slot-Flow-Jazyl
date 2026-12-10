@@ -72,7 +72,7 @@ export function BookingsTab() {
     <Panel
       title={b.title}
       hint={b.hint.replace("{tz}", tz)}
-      actions={<button type="button" className="btn-secondary btn-sm" onClick={() => api.download("bookings/export", "bookings.csv")}>{b.export}</button>}
+      actions={<button type="button" className="btn-secondary btn-sm" onClick={() => api.download("bookings/export", "bookings.xlsx")}>{b.export}</button>}
     >
       {noAlerts && (
         <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">

@@ -643,7 +643,7 @@ export const en = {
       hint: "Every booking the bot makes appears here and is sent to your Telegram. Times are in {tz}.",
       filters: { upcoming: "Upcoming", past: "Past", cancelled: "Cancelled", all: "All" },
       search: "Search name, phone, service…",
-      export: "Download CSV (Excel)",
+      export: "Download Excel",
       stats: { today: "Today", week: "Next 7 days", upcoming: "Upcoming" },
       cols: { date: "Date", weekday: "Weekday", time: "Time", client: "Client", phone: "Phone", service: "Service", channel: "Channel", status: "Status", booked: "Booked" },
       status: { confirmed: "Confirmed", cancelled: "Cancelled" },

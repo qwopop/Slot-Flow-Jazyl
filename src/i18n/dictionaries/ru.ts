@@ -640,7 +640,7 @@ export const ru: Dict = {
       hint: "Каждая запись, которую делает бот, появляется здесь и приходит вам в Telegram. Время указано в поясе {tz}.",
       filters: { upcoming: "Предстоящие", past: "Прошедшие", cancelled: "Отменённые", all: "Все" },
       search: "Поиск: имя, телефон, услуга…",
-      export: "Скачать CSV (Excel)",
+      export: "Скачать Excel",
       stats: { today: "Сегодня", week: "Ближайшие 7 дней", upcoming: "Предстоящих" },
       cols: { date: "Дата", weekday: "День недели", time: "Время", client: "Клиент", phone: "Телефон", service: "Услуга", channel: "Канал", status: "Статус", booked: "Создана" },
       status: { confirmed: "Подтверждена", cancelled: "Отменена" },

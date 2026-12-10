@@ -1,3 +1,4 @@
+import JSZip from "jszip";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { dispatchAdmin } from "@/server/admin-api";
 import { handleTelegramWebhook } from "@/server/channels/telegram-service";
@@ -64,22 +65,24 @@ describe("owner booking notification and bookings table", () => {
     expect(after.bookings[0].status).toBe("cancelled");
   });
 
-  it("exports a spreadsheet-safe CSV (BOM, semicolons, localized weekday, no formula injection)", async () => {
+  it("exports a formatted Excel file (localized headers, real dates, words for status, no formulas)", async () => {
     const { p, booking } = await bookViaTelegram();
     await sql`INSERT INTO bookings (project_id, service, customer_name, phone, starts_at, ends_at) VALUES (${p.id}, 'Cleaning', '=HYPERLINK("http://evil")', '+7 701 111 22 33', ${new Date(new Date(booking.starts_at).getTime() + 86400000)}, ${new Date(new Date(booking.ends_at).getTime() + 86400000)})`;
     const res = (await admin(p, "GET", "bookings/export")) as Response;
-    expect(res.headers.get("content-type")).toContain("text/csv");
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // BOM so Excel reads Cyrillic correctly
-    const lines = new TextDecoder("utf-8", { ignoreBOM: false }).decode(bytes).split("\r\n");
-    expect(lines[0]).toBe('"Дата";"День недели";"Начало";"Конец";"Минут";"Клиент";"Телефон";"Услуга";"Статус";"Канал";"Создана"');
-    expect(lines).toHaveLength(3);
+    expect(res.headers.get("content-type")).toContain("spreadsheetml.sheet");
+    expect(res.headers.get("content-disposition")).toContain("bookings.xlsx");
+    const zip = await JSZip.loadAsync(await res.arrayBuffer());
+    const sheet = await zip.file("xl/worksheets/sheet1.xml")!.async("string");
+    for (const h of ["Дата", "День недели", "Начало", "Конец", "Минут", "Клиент", "Телефон", "Услуга", "Статус", "Канал", "Создана"]) expect(sheet).toContain(`>${h}<`);
     const when = describeBooking(booking, p.timezone, p.ui_language);
-    const mine = lines.find((l) => l.includes('"Dana"'))!;
-    expect(mine).toContain(`"${when.date}";"${when.weekday}";"${when.time}";"${when.end}";"60"`);
-    expect(mine).toContain('"Подтверждена";"Telegram @aigerim_k"');
-    const evil = lines.find((l) => l.includes("HYPERLINK"))!;
-    expect(evil).toContain(`"'=HYPERLINK(""http://evil"")"`); // neutralised with a leading apostrophe
-    expect(evil).toContain('"+7 701 111 22 33"'); // real phone numbers are left alone
+    expect(sheet).toContain(`>${when.weekday}<`);
+    expect(sheet).toContain(`>${when.time}<`);
+    expect(sheet).toContain(`<v>${when.duration}</v>`); // minutes are a real number
+    expect(sheet).toContain(">Подтверждена<");
+    expect(sheet).toContain(">Telegram @aigerim_k<");
+    expect(sheet).toContain("=HYPERLINK(&quot;http://evil&quot;)"); // plain text, never a formula
+    expect(sheet).not.toMatch(/<f>/);
+    expect(sheet).toContain(">+7 701 111 22 33<");
+    expect(sheet.match(/<row /g)).toHaveLength(3); // header + 2 bookings
   });
 });
