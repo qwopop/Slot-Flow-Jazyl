@@ -5,8 +5,8 @@ Single source of truth for what the system does. Change the spec in the same PR 
 | File | Purpose | Status |
 |---|---|---|
 | `PRD.md` | product requirements and acceptance criteria | todo |
-| `ARCHITECTURE.md` | components, data flow, failure modes | todo |
-| `DATA_MODEL.md` | tables and invariants (see `db/migrations/`) | todo |
+| `ARCHITECTURE.md` | components, message flow, job queue, security model, failure modes, limits | done (#4) |
+| `DATA_MODEL.md` | tables, ER diagram and invariants, generated from the live schema (`npm run docs:data-model`; `tests/data-model.test.ts` fails if it drifts) | done (#4) |
 | `openapi.yaml` | OpenAPI 3.1 contract: every route; typed responses for the public, owner REST, widget and health endpoints | done (#1) |
 | `../adr/` | architecture decision records (copy `0000-template.md`) | started |
 

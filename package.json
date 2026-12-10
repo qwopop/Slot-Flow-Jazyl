@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "notify:setup": "tsx --tsconfig tsconfig.json scripts/notify-bot-setup.ts",
     "api:types": "tsx --tsconfig tsconfig.json scripts/gen-api-types.mts",
-    "api:check": "tsx --tsconfig tsconfig.json scripts/gen-api-types.mts --check"
+    "api:check": "tsx --tsconfig tsconfig.json scripts/gen-api-types.mts --check",
+    "docs:data-model": "tsx --tsconfig tsconfig.json scripts/gen-data-model.mts"
   },
   "dependencies": {
     "imapflow": "^2.12.2",
