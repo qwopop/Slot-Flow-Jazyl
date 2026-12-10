@@ -131,7 +131,7 @@ export function Dashboard({ token, locale, t }: { token: string; locale: Locale;
                     className={`flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[15px] transition-colors ${tab === k ? "bg-brand-soft font-semibold text-brand-dark" : "text-slate-600 hover:bg-white/80 hover:text-ink"}`}
                   >
                     <Icon name={k} className={`h-[1.15rem] w-[1.15rem] shrink-0 ${tab === k ? "text-brand" : "text-slate-500"}`} />
-                    <span className="min-w-0 flex-1 truncate">{t.dash.nav[k]}</span>
+                    <span className="min-w-0 flex-1 break-words leading-snug">{t.dash.nav[k]}</span>
                     {!!badge[k] && <span className="rounded-full bg-brand px-2 text-xs text-white">{badge[k]}</span>}
                   </a>
                 </li>
