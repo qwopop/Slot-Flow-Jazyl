@@ -16,6 +16,11 @@
 
 html {
   scroll-behavior: smooth;
+  /* Page scrolls as usual, the scrollbar itself is hidden. */
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
 }
 
 body {
