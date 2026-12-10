@@ -41,6 +41,13 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* The hero entrance is a one-time reveal; keep it visible even with reduced motion. */
+  .sf-word > span {
+    animation-duration: 0.95s !important;
+  }
+  .sf-soft-in {
+    animation-duration: 0.9s !important;
+  }
 }
 
 @utility container-x {
