@@ -296,6 +296,8 @@ export const en = {
     saveConfirm: "I saved the link",
     savedLocally: "The link is also remembered in this browser under “My bots”.",
     linkFileTitle: "SlotFlow — admin link for your bot",
+    servicesEmpty: "No services yet. Add the first one below.",
+    servicesCount: "{n} in the list",
     reviewTitle: "Review the instruction and services",
     reviewHint: "We drafted this from your description. Fill in prices — the bot never invents a price that isn't here.",
     promptLabel: "Bot instruction",

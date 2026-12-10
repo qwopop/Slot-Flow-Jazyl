@@ -6,7 +6,7 @@ import { groupDigits, formatTenge, priceDigits } from "@/lib/price";
 export function PriceInput({ value, onChange, label, placeholder }: { value: string; onChange: (v: string) => void; label: string; placeholder?: string }) {
   const shown = groupDigits(priceDigits(value));
   return (
-    <div className="relative max-w-48 flex-1">
+    <div className="relative w-32 shrink-0 sm:w-44">
       <input
         aria-label={label}
         className="input pr-9 tabular-nums"

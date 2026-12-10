@@ -34,6 +34,8 @@ export function CreateWizard({ locale, t, seed }: { locale: Locale; t: Dict; see
   const [confirmed, setConfirmed] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [prices, setPrices] = useState<Price[]>([]);
+  const [newName, setNewName] = useState("");
+  const [newPrice, setNewPrice] = useState("");
   const [tgUser, setTgUser] = useState<string | null>(null);
   const captchaBox = useRef<HTMLDivElement>(null);
   const api = useMemo(() => (token ? makeAdminApi(token) : null), [token]);
@@ -149,23 +151,64 @@ export function CreateWizard({ locale, t, seed }: { locale: Locale; t: Dict; see
       )}
 
       {step === 2 && (
-        <div className="card p-6">
-          <h2 className="text-xl font-bold">{c.reviewTitle}</h2>
-          <p className="mt-1 text-sm text-muted">{c.reviewHint}</p>
-          <label className="label mt-4" htmlFor="prompt">{c.promptLabel}</label>
-          <textarea id="prompt" className="input min-h-64 font-mono text-xs" maxLength={100000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-          <p className="label mt-4">{c.servicesLabel}</p>
-          <div className="space-y-2">
-            {prices.map((p, i) => (
-              <div key={i} className="flex gap-2">
-                <input aria-label={c.servicePlaceholder} className="input" placeholder={c.servicePlaceholder} value={p.name} onChange={(e) => setPrices(prices.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                <PriceInput label={c.pricePlaceholder} placeholder="10 000" value={p.price} onChange={(v) => setPrices(prices.map((x, j) => (j === i ? { ...x, price: v } : x)))} />
-                <button type="button" className="btn-ghost btn-sm" aria-label={t.common.remove} onClick={() => setPrices(prices.filter((_, j) => j !== i))}>✕</button>
-              </div>
-            ))}
+        <div className="space-y-6">
+          <div className="card p-6">
+            <h2 className="text-xl font-medium tracking-[-0.01em]">{c.reviewTitle}</h2>
+            <p className="mt-1 text-sm text-muted">{c.reviewHint}</p>
           </div>
-          <button type="button" className="btn-secondary btn-sm mt-2" onClick={() => setPrices([...prices, { name: "", price: "" }])}>+ {c.addService}</button>
-          <div className="mt-6 flex gap-2">
+
+          <section className="card overflow-hidden" aria-labelledby="prompt-title">
+            <div className="border-b border-line px-6 py-4">
+              <h3 id="prompt-title" className="font-medium">{c.promptLabel}</h3>
+            </div>
+            <div className="p-4">
+              <label className="sr-only" htmlFor="prompt">{c.promptLabel}</label>
+              <textarea id="prompt" className="input min-h-64 font-mono text-xs leading-relaxed" maxLength={100000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+            </div>
+          </section>
+
+          <section className="card overflow-hidden" aria-labelledby="services-title">
+            <div className="flex items-center justify-between border-b border-line px-6 py-4">
+              <h3 id="services-title" className="font-medium">{c.servicesLabel}</h3>
+              <span className="text-xs tabular-nums text-muted">{f(c.servicesCount, { n: prices.filter((p) => p.name.trim()).length })}</span>
+            </div>
+            {prices.length === 0 ? (
+              <p className="px-6 py-6 text-sm text-muted">{c.servicesEmpty}</p>
+            ) : (
+              <>
+              <div className="flex items-center gap-2 px-4 pt-3 text-xs text-muted" aria-hidden>
+                <span className="flex-1 px-1">{c.servicePlaceholder}</span>
+                <span className="w-32 shrink-0 px-1 sm:w-44">{c.pricePlaceholder.split(",")[0]}</span>
+                <span className="w-9 shrink-0" />
+              </div>
+              <ul className="divide-y divide-line">
+                {prices.map((p, i) => (
+                  <li key={i} className="flex items-center gap-2 px-4 py-3">
+                    <input aria-label={c.servicePlaceholder} className="input min-w-0 flex-1" placeholder={c.servicePlaceholder} value={p.name} onChange={(e) => setPrices(prices.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                    <PriceInput label={c.pricePlaceholder} placeholder="10 000" value={p.price} onChange={(v) => setPrices(prices.map((x, j) => (j === i ? { ...x, price: v } : x)))} />
+                    <button type="button" className="btn-ghost btn-sm w-9 shrink-0" aria-label={t.common.remove} onClick={() => setPrices(prices.filter((_, j) => j !== i))}>✕</button>
+                  </li>
+                ))}
+              </ul>
+              </>
+            )}
+            <form
+              className="flex flex-wrap items-center gap-2 border-t border-line bg-page px-4 py-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newName.trim()) return;
+                setPrices([...prices, { name: newName.trim(), price: newPrice }]);
+                setNewName("");
+                setNewPrice("");
+              }}
+            >
+              <input aria-label={c.servicePlaceholder} className="input min-w-48 flex-1" placeholder={c.servicePlaceholder} value={newName} maxLength={120} onChange={(e) => setNewName(e.target.value)} />
+              <PriceInput label={c.pricePlaceholder} placeholder="10 000" value={newPrice} onChange={setNewPrice} />
+              <button className="btn-secondary shrink-0" disabled={!newName.trim()}>+ {c.addService}</button>
+            </form>
+          </section>
+
+          <div className="flex gap-2">
             <button type="button" className="btn-primary" disabled={!!busy} onClick={saveReview}>{busy || t.common.next}</button>
           </div>
         </div>
