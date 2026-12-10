@@ -1,6 +1,7 @@
 import vm from "node:vm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeSql, sql } from "@/server/db";
+import { decrypt } from "@/server/crypto";
 import { buildSheetRow, checkSheets, connectSheets, disconnectSheets, isScriptUrl, resyncSheets, setSheetsFetch, sheetsInfo, startSheets, syncLeadToSheet } from "@/server/integrations/google-sheets";
 import { sheetsScript } from "@/server/integrations/sheets-script";
 import { handleTelegramWebhook } from "@/server/channels/telegram-service";
@@ -95,7 +96,7 @@ function fakeGoogle(secret: string, locale: "en" | "ru" | "kk" = "ru", opts: { h
 async function started() {
   const { project } = await makeProject();
   const info = await startSheets(project.id);
-  const secret = (await sql`SELECT secret FROM google_sheets WHERE project_id = ${project.id}`)[0].secret as string;
+  const secret = decrypt((await sql`SELECT secret FROM google_sheets WHERE project_id = ${project.id}`)[0].secret as string);
   return { project, info, secret };
 }
 
@@ -170,6 +171,36 @@ describe("connecting google sheets", () => {
     expect(g.app.sheets.get("Заявки SlotFlow")!.cells).toHaveLength(1); // header row created by the test call
   });
 
+  it("never stores the secret or the web app address in clear text (#6)", async () => {
+    const { project, secret } = await started();
+    fakeGoogle(secret);
+    await connectSheets(project.id, URL_OK);
+    const [row] = await sql`SELECT secret, url FROM google_sheets WHERE project_id = ${project.id}`;
+    expect(row.secret).toMatch(/^v1\./);
+    expect(row.url).toMatch(/^v1\./);
+    expect(row.secret).not.toContain(secret);
+    expect(row.url).not.toContain("AKfycbx");
+    expect(decrypt(row.url)).toBe(URL_OK);
+    // the dashboard still shows the matching script, and a sync still reaches the sheet
+    expect(((await sheetsInfo(project.id)) as { script: string }).script).toContain(secret);
+    const leadId = await addLead(project.id);
+    await syncLeadToSheet({ projectId: project.id, leadId });
+    expect((await sheetsInfo(project.id)) as object).toMatchObject({ connected: true, last_error: null, synced_count: 1 });
+  });
+
+  it("keeps working for rows saved in clear text before the fix, and encrypts them on first use (#6)", async () => {
+    const { project } = await makeProject();
+    await sql`INSERT INTO google_sheets (project_id, secret, url) VALUES (${project.id}, 'legacy-plain-secret', ${URL_OK})`;
+    fakeGoogle("legacy-plain-secret");
+    const leadId = await addLead(project.id);
+    await syncLeadToSheet({ projectId: project.id, leadId });
+    expect(await sheetsInfo(project.id)).toMatchObject({ connected: true, last_error: null, synced_count: 1 });
+    const [row] = await sql`SELECT secret, url FROM google_sheets WHERE project_id = ${project.id}`;
+    expect(row.secret).toMatch(/^v1\./);
+    expect(row.url).toMatch(/^v1\./);
+    expect(decrypt(row.secret)).toBe("legacy-plain-secret");
+  });
+
   it("explains the common mistakes", async () => {
     const { project, secret } = await started();
     fakeGoogle("some-other-secret");
@@ -222,7 +253,7 @@ describe("leads reach the sheet", () => {
     captureTelegram();
     const { project, channel } = await makeProject();
     await startSheets(project.id);
-    const secret = (await sql`SELECT secret FROM google_sheets WHERE project_id = ${project.id}`)[0].secret as string;
+    const secret = decrypt((await sql`SELECT secret FROM google_sheets WHERE project_id = ${project.id}`)[0].secret as string);
     const g = fakeGoogle(secret);
     await connectSheets(project.id, URL_OK);
     await handleTelegramWebhook(channel.id, "whsecret", tgUpdate(990001, "Меня зовут Айгерим, мой номер +7 701 234 56 78"));
