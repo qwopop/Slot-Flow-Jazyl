@@ -31,6 +31,7 @@ import { usageToday } from "./engine/usage";
 import { cancelFollowups } from "./engine/followups";
 import { extractFromFile } from "./knowledge/extract";
 import { MODELS } from "./llm/models";
+import { offeredModels } from "./llm";
 import { enqueue } from "./queue";
 import { rateLimit } from "./ratelimit";
 import { assertPublicUrl } from "./safe-fetch";
@@ -118,13 +119,8 @@ const routes: Record<string, Handler> = {
       channels,
       notification_destinations: dests,
       counts,
-      // Built-in models, plus the server's DEFAULT_MODEL (e.g. an OpenRouter id) and this bot's current model if they are not listed.
-      models: [
-        ...MODELS,
-        ...[...new Set([env.defaultModel, p.model])]
-          .filter((id) => id && !MODELS.some((m) => m.id === id))
-          .map((id) => ({ id, label: id === env.defaultModel ? `${id} (server default)` : id, inPrice: 0, outPrice: 0, supportsTemperature: true, vision: false })),
-      ],
+      // Models whose provider is configured, plus the server's DEFAULT_MODEL and this bot's current model if they are not built in.
+      models: offeredModels(p.model),
       default_model: env.defaultModel,
       notify_bot: notifyName ? { username: notifyName, link: `https://t.me/${notifyName}?start=${p.notify_code}` } : null,
       llm_provider: env.llmProvider,

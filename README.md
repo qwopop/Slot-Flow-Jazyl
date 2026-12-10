@@ -42,6 +42,8 @@ EMBEDDING_MODEL=gemini-embedding-001
 
 (Voice-message transcription is OpenAI-only and stays off with Gemini.)
 
+This single-provider setup still works. For several providers at once with automatic fallback, use the dedicated keys below instead.
+
 ### Telegram on your own computer
 
 On `localhost` the app uses **polling**: the worker (`npm run dev:all` starts it) asks Telegram for new messages every ~1.5 seconds, so no tunnel or public URL is needed. On a public HTTPS `APP_URL` it switches to webhooks automatically. Force one with `TELEGRAM_MODE=polling` or `TELEGRAM_MODE=webhook`.
@@ -54,6 +56,12 @@ See `.env.example`. The important ones:
 |---|---|
 | `DATABASE_URL`, `ENCRYPTION_KEY`, `APP_URL` | required; `APP_URL` must be public HTTPS for Telegram webhooks |
 | `OPENAI_API_KEY`, `DEFAULT_MODEL` | real AI replies (low-cost default model) |
+| `GEMINI_API_KEY` | enables the Gemini models (Google) in the model picker |
+| `OPENROUTER_API_KEY` | enables the OpenRouter models (free Nemotron, Gemma, Muse) in the model picker |
+| `GROQ_API_KEY` | enables the Groq models (GPT-OSS, Qwen) in the model picker |
+
+A model appears in the picker only if its provider key is set. If the chosen model fails (rate limit, timeout, outage, bad key) the next available model answers instead, and the failing model is skipped for a while; the message trace records `requestedModel` and the `model` that actually answered. Embeddings and voice transcription still use the OpenAI-style endpoint (`OPENAI_API_KEY` / `OPENAI_BASE_URL`).
+
 | `DAILY_AI_REPLY_QUOTA` | free daily AI replies per bot (default 200) |
 | `MAX_BOTS_PER_IP_PER_DAY`, `AI_KILL_SWITCH` | abuse protection |
 | `NOTIFY_BOT_TOKEN`, `NOTIFY_BOT_USERNAME`, `NOTIFY_BOT_WEBHOOK_SECRET` | platform Telegram bot for owner alerts; then run `npm run notify:setup` (on localhost only `NOTIFY_BOT_TOKEN` is needed; the worker polls it) |

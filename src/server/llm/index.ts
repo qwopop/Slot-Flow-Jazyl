@@ -1,7 +1,9 @@
 import { env } from "../env";
 import { createMockProvider } from "./mock";
-import { createOpenAIProvider } from "./openai";
-import type { LLMProvider } from "./types";
+import { log } from "../logger";
+import { createGeminiProvider, createGroqProvider, createOpenAIProvider, createOpenRouterProvider } from "./openai";
+import { FALLBACK_ORDER, FREE_TIER_MODELS, MODELS, modelInfo, type ModelInfo, type ProviderId } from "./models";
+import type { ChatRequest, ChatResult, LLMProvider } from "./types";
 
 let override: LLMProvider | null = null;
 
@@ -19,6 +21,143 @@ export function getProvider(ownApiKey?: string | null): LLMProvider {
   if (ownApiKey) return createOpenAIProvider(ownApiKey);
   if (env.llmProvider === "openai" && env.openaiKey) return createOpenAIProvider(env.openaiKey);
   return createMockProvider();
+}
+
+/** Older setups point OPENAI_BASE_URL at Gemini or OpenRouter and keep that provider's key in OPENAI_API_KEY. */
+function legacyHost(): "gemini" | "openrouter" | null {
+  const u = env.openaiBaseUrl;
+  if (u.includes("generativelanguage.googleapis.com")) return "gemini";
+  if (u.includes("openrouter.ai")) return "openrouter";
+  return null;
+}
+
+function keyFor(provider: ProviderId, ownApiKey?: string | null): string {
+  const legacy = legacyHost();
+  if (provider === "openai") return ownApiKey || (legacy ? "" : env.openaiKey);
+  if (provider === "gemini") return env.geminiKey || (legacy === "gemini" ? env.openaiKey : "");
+  if (provider === "groq") return env.groqKey;
+  return env.openrouterKey || (legacy === "openrouter" ? env.openaiKey : "");
+}
+
+/** The server's custom DEFAULT_MODEL (flagged `platform`) always goes through OPENAI_BASE_URL with OPENAI_API_KEY. */
+function keyForModel(m: ModelInfo, ownApiKey?: string | null): string {
+  return m.platform ? env.openaiKey : keyFor(m.provider, ownApiKey);
+}
+
+function createProvider(provider: ProviderId, key: string): LLMProvider {
+  if (provider === "gemini") return createGeminiProvider(key);
+  if (provider === "openrouter") return createOpenRouterProvider(key);
+  if (provider === "groq") return createGroqProvider(key);
+  return createOpenAIProvider(key);
+}
+
+/** Built-in model, or the server's own DEFAULT_MODEL when it is an id we don't list (served through OPENAI_BASE_URL, as before). */
+export function resolveModel(id: string): ModelInfo | undefined {
+  const known = MODELS.find((m) => m.id === id);
+  if (known) return known;
+  if (id && id === env.defaultModel) return { id, provider: "openai", label: `${id} (server default)`, inPrice: 0, outPrice: 0, supportsTemperature: true, vision: false, platform: true };
+  return undefined;
+}
+
+/** Can this model be served right now? (its provider has a key, and it is free-tier or the owner brought an OpenAI key) */
+export function isModelAvailable(m: ModelInfo, ownApiKey?: string | null): boolean {
+  if (env.forceMock) return false;
+  if (!keyForModel(m, ownApiKey)) return false;
+  return FREE_TIER_MODELS.has(m.id) || !!m.platform || (!!ownApiKey && m.provider === "openai");
+}
+
+/** Models shown in the dashboard: everything whose provider is configured on this server (plus the OpenAI list, which can use an owner key). */
+export function offeredModels(currentModel?: string): (ModelInfo & { free: boolean })[] {
+  const list: ModelInfo[] = MODELS.filter((m) => m.provider === "openai" || env.forceMock || !!keyForModel(m));
+  // The server's DEFAULT_MODEL and the bot's current model are always shown, even if they are not built in.
+  for (const id of new Set([env.defaultModel, currentModel])) {
+    const extra = id ? resolveModel(id) : undefined;
+    if (extra && !list.some((m) => m.id === extra.id)) list.push(extra);
+    else if (id && !extra && !list.some((m) => m.id === id)) list.push({ id, provider: "openai", label: id, inPrice: 0, outPrice: 0, supportsTemperature: true, vision: false });
+  }
+  return list.map((m) => ({ ...m, free: FREE_TIER_MODELS.has(m.id) || !!m.platform }));
+}
+
+/** Chosen model first, then the fallback order, then the default model; only models that can be served now. */
+export function modelChain(preferred: string, ownApiKey?: string | null): ModelInfo[] {
+  const ids = [preferred, ...FALLBACK_ORDER, env.defaultModel];
+  const seen = new Set<string>();
+  const out: ModelInfo[] = [];
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const m = resolveModel(id);
+    if (m && isModelAvailable(m, ownApiKey)) out.push(m);
+  }
+  return out;
+}
+
+/** True when at least one real model can answer (a test provider override counts unless it is the mock). */
+export function hasRealModel(): boolean {
+  if (override) return override.name !== "mock";
+  return modelChain(env.defaultModel).length > 0;
+}
+
+/** Models that recently failed are skipped for a while so a rate-limited model doesn't slow every reply. */
+const cooldown = new Map<string, number>();
+export function resetModelCooldowns() {
+  cooldown.clear();
+}
+
+function cooldownMs(e: unknown): number {
+  const status = (e as { status?: number }).status ?? 0;
+  if (status === 401 || status === 402 || status === 403 || status === 404) return 10 * 60_000; // bad key / no credit / unknown model
+  if (status === 400) return 0; // the request was the problem, not the model
+  if (status === 429) return 60_000;
+  if (e instanceof Error && e.name === "AbortError") return 60_000; // timed out
+  return 20_000;
+}
+
+export interface FallbackChatResult extends ChatResult {
+  /** The model that was originally requested, set when a different one answered. */
+  fallbackFrom?: string;
+}
+
+/**
+ * Chat with the project's model; if it fails (rate limit, outage, key problem), the next available model answers.
+ * Without any configured provider the offline mock is used.
+ */
+export async function chatWithFallback(req: ChatRequest, ownApiKey?: string | null): Promise<FallbackChatResult> {
+  if (override) return override.chat(req);
+  const chain = modelChain(req.model, ownApiKey);
+  if (!chain.length) return createMockProvider().chat(req);
+  const now = Date.now();
+  const ready = chain.filter((m) => (cooldown.get(m.id) ?? 0) <= now);
+  // If everything is cooling down, try the whole chain anyway rather than fail.
+  const attempts = ready.length ? ready : chain;
+  let lastError: unknown;
+  for (const m of attempts) {
+    try {
+      const r = await createProvider(m.provider, keyForModel(m, ownApiKey)).chat({ ...req, model: m.id });
+      return m.id === req.model ? r : { ...r, fallbackFrom: req.model };
+    } catch (e) {
+      lastError = e;
+      cooldown.set(m.id, Date.now() + cooldownMs(e));
+      log.warn("llm_model_failed_trying_next", { model: m.id, error: (e as Error).message.slice(0, 200) });
+    }
+  }
+  throw lastError;
+}
+
+export async function describeImageWithFallback(imageUrl: string, model: string, language: string, ownApiKey?: string | null): Promise<string> {
+  const vision = modelInfo(model).vision;
+  const r = await chatWithFallback(
+    {
+      model,
+      maxTokens: 300,
+      messages: [
+        { role: "system", content: `Describe the image briefly and factually for a customer-support assistant. Mention any visible text, product, damage or document details. Answer in ${language}.` },
+        { role: "user", content: "Describe this image.", images: vision ? [imageUrl] : [] },
+      ],
+    },
+    ownApiKey,
+  );
+  return r.content;
 }
 
 export type { LLMProvider } from "./types";

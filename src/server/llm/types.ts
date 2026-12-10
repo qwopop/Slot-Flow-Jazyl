@@ -2,6 +2,8 @@ export interface ToolCall {
   id: string;
   name: string;
   arguments: Record<string, unknown>;
+  /** Provider-specific data that must be echoed back with the call (Gemini thought signatures). */
+  extra?: unknown;
 }
 
 export type ChatMessage =

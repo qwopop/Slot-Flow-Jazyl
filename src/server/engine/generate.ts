@@ -2,7 +2,7 @@ import { detectNiche, type Niche } from "@/content/niches";
 import type { Locale } from "@/i18n/config";
 import { env } from "../env";
 import { extractFromUrl } from "../knowledge/extract";
-import { getProvider } from "../llm";
+import { chatWithFallback, hasRealModel } from "../llm";
 import { formatTenge } from "@/lib/price";
 
 export interface GeneratedBot {
@@ -142,12 +142,11 @@ export async function generateBot(description: string, locale: Locale, website?:
   const base = generateFromTemplate(description, locale);
   const source = await researchWebsite(findWebsite(description, website));
   base.source = source;
-  const provider = getProvider();
-  if (provider.name === "mock") return base;
+  if (!hasRealModel()) return base;
   try {
     const niche = detectNiche(description);
     const lang = locale === "ru" ? "Russian" : locale === "kk" ? "Kazakh" : "English";
-    const r = await provider.chat({
+    const r = await chatWithFallback({
       model: env.defaultModel,
       maxTokens: 2000,
       messages: [
