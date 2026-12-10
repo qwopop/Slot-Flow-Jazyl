@@ -8,13 +8,30 @@ import { isLocale, type Locale } from "@/i18n/config";
 import { fmt, getDict } from "@/i18n";
 import { SITE } from "@/lib/site";
 
-function RiseWords({ text, start, className }: { text: string; start: number; className?: string }) {
+/** Splits "plain **key** words" into words, remembering which ones sit inside ** ** (the keywords get the heavy weight). */
+function headlineWords(text: string, accent = false) {
+  const out: { w: string; strong: boolean }[] = [];
+  let strong = accent;
+  let prev = "";
+  for (const part of text.split("**")) {
+    const glued = out.length > 0 && !part.startsWith(" ") && !prev.endsWith(" ");
+    part.split(" ").filter(Boolean).forEach((w, i) => {
+      if (i === 0 && glued) out[out.length - 1].w += w;
+      else out.push({ w, strong });
+    });
+    prev = part;
+    if (!accent) strong = !strong;
+  }
+  return out;
+}
+
+function RiseWords({ words, start, className }: { words: { w: string; strong: boolean }[]; start: number; className?: string }) {
   return (
     <>
-      {text.split(" ").map((w, i) => (
+      {words.map(({ w, strong }, i) => (
         <span key={`${w}-${i}`} aria-hidden>
           <span className={`sf-word ${className ?? ""}`}>
-            <span style={{ "--d": `${(start + i * 0.07).toFixed(2)}s` } as React.CSSProperties}>{w}</span>
+            <span className={strong ? "font-extrabold" : "font-medium"} style={{ "--d": `${(start + i * 0.07).toFixed(2)}s` } as React.CSSProperties}>{w}</span>
           </span>{" "}
         </span>
       ))}
@@ -72,6 +89,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
   const locale = (isLocale(lang) ? lang : "en") as Locale;
   const t = getDict(locale);
   const h = (p: string) => `/${locale}${p}`;
+  const titleWords = headlineWords(t.hero.title);
   const quota = Number(process.env.DAILY_AI_REPLY_QUOTA || 200);
 
   const jsonLd = [
@@ -96,10 +114,10 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
               <span className="h-2 w-2 rounded-full bg-brand" aria-hidden />
               {t.hero.badge}
             </p>
-            <h1 className="text-balance text-[2.5rem] font-semibold leading-[1.04] tracking-[-0.035em] sm:text-6xl lg:text-[4.25rem]">
-              <span className="sr-only">{t.hero.title} {t.hero.titleAccent}</span>
-              <RiseWords text={t.hero.title} start={0.15} />
-              <RiseWords text={t.hero.titleAccent} start={0.15 + t.hero.title.split(" ").length * 0.07} className="text-brand" />
+            <h1 className="text-balance text-[2.5rem] leading-[1.06] tracking-[-0.04em] sm:text-6xl lg:text-[4.25rem]">
+              <span className="sr-only">{t.hero.title.replace(/\*\*/g, "")} {t.hero.titleAccent}</span>
+              <RiseWords words={titleWords} start={0.15} />
+              <RiseWords words={headlineWords(t.hero.titleAccent, true)} start={0.15 + titleWords.length * 0.07} className="text-brand" />
             </h1>
             <p className="sf-soft-in mt-6 max-w-xl text-lg leading-relaxed text-muted [--d:0.85s]">{t.hero.subtitle}</p>
             <div className="sf-soft-in mt-8 flex flex-wrap gap-3 [--d:1s]">

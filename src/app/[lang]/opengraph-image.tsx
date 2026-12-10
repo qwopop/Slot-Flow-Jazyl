@@ -31,7 +31,7 @@ export default async function OgImage({ params }: { params: Promise<{ lang: stri
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           <div style={{ display: "flex", flexWrap: "wrap", fontSize: 60, fontWeight: 700, lineHeight: 1.15, maxWidth: 1050 }}>
-            <span>{t.hero.title}&nbsp;</span>
+            <span>{t.hero.title.replace(/\*\*/g, "")}&nbsp;</span>
             <span style={{ color: "#0e7c66" }}>{t.hero.titleAccent}</span>
           </div>
           <div style={{ fontSize: 28, color: "#475569", maxWidth: 1000 }}>{t.meta.description}</div>

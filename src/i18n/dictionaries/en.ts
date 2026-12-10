@@ -86,7 +86,7 @@ export const en = {
   },
   hero: {
     badge: "Telegram now · WhatsApp and Instagram coming soon",
-    title: "An AI salesperson that replies in seconds —",
+    title: "An **AI salesperson** that replies in **seconds** —",
     titleAccent: "even at 3 a.m.",
     subtitle: "About a third of customers write between 20:00 and 09:00, when nobody is at work. SlotFlow answers each of them in 10–40 seconds, books them in and hands you a ready lead.",
     ctaCreate: "Create bot — it's free",
