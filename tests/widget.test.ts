@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeSql, sql } from "@/server/db";
 import { disableWebChannel, enableWebChannel, saveWebConfig, widgetMessages, widgetPublicConfig, widgetSend } from "@/server/channels/web";
 import { HttpError } from "@/server/http";
+import { dispatchAdmin } from "@/server/admin-api";
 import { drain, makeProject, resetDb } from "./helpers";
 
 afterAll(closeSql);
@@ -93,5 +94,23 @@ describe("website chat widget", () => {
     const r = await widgetMessages(ch.public_key, "1.1.1.1", A);
     expect(r.messages.filter((m) => m.role === "agent")).toHaveLength(1); // only the first greeting reply
     expect(r.waiting).toBe(false); // not "typing": a human owns the chat
+  });
+
+  it("dashboard API: reports 'not enabled' cleanly, then returns the embed snippet", async () => {
+    const { project } = await makeProject();
+    const call = async (method: string, body?: unknown) => {
+      const req = new Request("http://localhost/api/admin/channels/web", { method, body: body ? JSON.stringify(body) : undefined, headers: { "content-type": "application/json" } });
+      const res = await dispatchAdmin(req, project, ["channels", "web"]);
+      return res.json();
+    };
+    expect(await call("GET")).toEqual({ enabled: false });
+    const on = await call("POST");
+    expect(on.enabled).toBe(true);
+    expect(on.snippet).toContain(`data-key="${on.public_key}"`);
+    expect(on.snippet).toContain("/widget.js");
+    const saved = await call("PUT", { title: "Hi", color: "#ff0000" });
+    expect(saved.config).toMatchObject({ title: "Hi", color: "#ff0000" });
+    await call("DELETE");
+    expect(await call("GET")).toEqual({ enabled: false });
   });
 });

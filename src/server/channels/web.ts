@@ -57,8 +57,8 @@ export async function saveWebConfig(projectId: string, config: WidgetConfig) {
 
 export async function webChannelInfo(projectId: string) {
   const [c] = await sql`SELECT public_key, config FROM channels WHERE project_id = ${projectId} AND type = 'web'`;
-  if (!c) return null;
-  return { public_key: c.public_key as string, config: c.config as WidgetConfig, snippet: embedSnippet(c.public_key), app_url: env.appUrl };
+  if (!c) return { enabled: false as const };
+  return { enabled: true as const, public_key: c.public_key as string, config: c.config as WidgetConfig, snippet: embedSnippet(c.public_key), app_url: env.appUrl };
 }
 
 async function channelByKey(key: string) {

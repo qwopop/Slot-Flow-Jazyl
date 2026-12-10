@@ -54,6 +54,7 @@ export function TelegramConnect({ onDone }: { onDone?: (username: string) => voi
 }
 
 interface WebInfo {
+  enabled: boolean;
   public_key: string;
   snippet: string;
   app_url: string;
@@ -69,7 +70,8 @@ function WebChatPanel() {
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const apply = (d: WebInfo | null) => {
+  const apply = (raw: WebInfo | null | undefined) => {
+    const d = raw && raw.enabled && raw.public_key ? raw : null; // "not enabled yet" arrives as { enabled: false }
     setInfo(d);
     if (d) setForm({ title: d.config.title ?? "", greeting: d.config.greeting ?? "", color: d.config.color ?? "#0f7b63", position: d.config.position ?? "right" });
   };
