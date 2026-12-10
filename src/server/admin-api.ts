@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
+import { notifyBotUsername } from "./notify-bot";
 import { checkSheets, connectSheets, disconnectSheets, queueSheetSync, resyncSheets, sheetsInfo, startSheets } from "./integrations/google-sheets";
 import { disconnectWhatsappQr, startWhatsappQr, whatsappQrInfo } from "./channels/whatsapp-qr";
 import { connectMeta, connectSchema as metaConnectSchema, disconnectMeta, metaHealth, metaInfo, type MetaKind } from "./channels/meta-messaging";
@@ -94,7 +95,7 @@ const routes: Record<string, Handler> = {
   // ---------- project ----------
   "GET project": async ({ p }) => {
     // Independent queries run in parallel: with a remote database each sequential await costs a full round trip.
-    const [usage, channels, dests, [counts]] = await Promise.all([
+    const [usage, channels, dests, [counts], notifyName] = await Promise.all([
       usageToday(p),
       sql`SELECT id, type, external_name, status, last_error, last_event_at FROM channels WHERE project_id = ${p.id} AND type <> 'test'`,
       sql`SELECT id, chat_id, title, created_at FROM notification_destinations WHERE project_id = ${p.id} ORDER BY created_at`,
@@ -102,6 +103,7 @@ const routes: Record<string, Handler> = {
       (SELECT count(*)::int FROM conversations WHERE project_id = ${p.id} AND needs_human) AS needs_human,
       (SELECT count(*)::int FROM leads WHERE project_id = ${p.id} AND status = 'new') AS new_leads,
       (SELECT count(*)::int FROM unanswered_questions WHERE project_id = ${p.id} AND NOT resolved) AS unanswered`,
+      notifyBotUsername(),
     ]);
     return {
       project: publicProject(p),
@@ -117,7 +119,7 @@ const routes: Record<string, Handler> = {
           .map((id) => ({ id, label: id === env.defaultModel ? `${id} (server default)` : id, inPrice: 0, outPrice: 0, supportsTemperature: true, vision: false })),
       ],
       default_model: env.defaultModel,
-      notify_bot: env.notifyBotUsername ? { username: env.notifyBotUsername, link: `https://t.me/${env.notifyBotUsername}?start=${p.notify_code}` } : null,
+      notify_bot: notifyName ? { username: notifyName, link: `https://t.me/${notifyName}?start=${p.notify_code}` } : null,
       llm_provider: env.llmProvider,
       kill_switch: env.killSwitch,
     };

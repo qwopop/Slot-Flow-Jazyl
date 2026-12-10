@@ -12,6 +12,7 @@ import { pollEmailOnce } from "@/server/channels/email";
 import { stopAllWhatsappQrSessions, syncWhatsappQrSessions } from "@/server/channels/whatsapp-qr";
 import { pollTelegramOnce } from "@/server/channels/telegram-service";
 import { env } from "@/server/env";
+import { pollNotifyBotOnce } from "@/server/notify-bot";
 import { enqueue } from "@/server/queue";
 import { beat, recoverStuckJobs, tick } from "./run";
 
@@ -40,6 +41,7 @@ async function main() {
       if (env.telegramMode === "polling" && now - lastPoll > 1500) {
         lastPoll = now;
         polled = await pollTelegramOnce();
+        polled += await pollNotifyBotOnce();
       }
       // Mailboxes decide themselves when they are due (EMAIL_POLL_SECONDS); this only looks every few seconds.
       if (now - lastEmailCheck > 5000) {

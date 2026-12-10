@@ -56,7 +56,7 @@ See `.env.example`. The important ones:
 | `OPENAI_API_KEY`, `DEFAULT_MODEL` | real AI replies (low-cost default model) |
 | `DAILY_AI_REPLY_QUOTA` | free daily AI replies per bot (default 200) |
 | `MAX_BOTS_PER_IP_PER_DAY`, `AI_KILL_SWITCH` | abuse protection |
-| `NOTIFY_BOT_TOKEN`, `NOTIFY_BOT_USERNAME`, `NOTIFY_BOT_WEBHOOK_SECRET` | platform Telegram bot for owner alerts; then run `npm run notify:setup` |
+| `NOTIFY_BOT_TOKEN`, `NOTIFY_BOT_USERNAME`, `NOTIFY_BOT_WEBHOOK_SECRET` | platform Telegram bot for owner alerts; then run `npm run notify:setup` (on localhost only `NOTIFY_BOT_TOKEN` is needed; the worker polls it) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile; otherwise a built-in proof-of-work CAPTCHA is used |
 
 Secrets are never committed (`.env*` is git-ignored except `.env.example`).
