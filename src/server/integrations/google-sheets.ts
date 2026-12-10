@@ -1,4 +1,4 @@
-import { randomSecret } from "../crypto";
+import { decrypt, encrypt, randomSecret } from "../crypto";
 import { sql } from "../db";
 import { HttpError } from "../http";
 import { getDict } from "@/i18n";
@@ -97,9 +97,26 @@ export function buildSheetRow(lead: LeadRow, timezone: string, locale: Locale): 
   return [lead.id, `${z.year}-${p2(z.month)}-${p2(z.day)} ${p2(z.hour)}:${p2(z.minute)}`, lead.name ?? "", lead.phone ?? "", lead.request ?? "", statuses[lead.status] ?? lead.status, CHANNEL_LABELS[lead.channel ?? ""] ?? lead.channel ?? "", details];
 }
 
+// ---------- storage: secret and address are encrypted at rest (#6) ----------
+
+const isEncrypted = (v: string) => v.startsWith("v1.");
+
+/** Reads the project's Sheets settings decrypted. Rows saved in clear text before encryption existed still work and are encrypted on first read. */
+async function loadSheets(projectId: string, opts: { connectedOnly?: boolean } = {}) {
+  const [g] = await sql`SELECT secret, url, last_error, last_sync_at, synced_count FROM google_sheets WHERE project_id = ${projectId}`;
+  if (!g || (opts.connectedOnly && !g.url)) return null;
+  if (!isEncrypted(g.secret) || (g.url && !isEncrypted(g.url))) {
+    await sql`UPDATE google_sheets SET secret = ${isEncrypted(g.secret) ? g.secret : encrypt(g.secret)}, url = ${g.url && !isEncrypted(g.url) ? encrypt(g.url) : g.url}
+      WHERE project_id = ${projectId}`;
+    return { ...g, secret: g.secret as string, url: g.url as string | null } as SheetsRow;
+  }
+  return { ...g, secret: decrypt(g.secret), url: g.url ? decrypt(g.url) : null } as SheetsRow;
+}
+type SheetsRow = { secret: string; url: string | null; last_error: string | null; last_sync_at: string | null; synced_count: number };
+
 /** Worker job: send one lead's current state to the sheet. Throws on failure so the queue retries. */
 export async function syncLeadToSheet(payload: { projectId: string; leadId: string }) {
-  const [g] = await sql`SELECT secret, url FROM google_sheets WHERE project_id = ${payload.projectId} AND url IS NOT NULL`;
+  const g = await loadSheets(payload.projectId, { connectedOnly: true });
   if (!g) return;
   const [lead] = await sql`SELECT l.id, l.created_at, l.name, l.phone, l.request, l.status, l.fields, c.channel, c.is_test
     FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id WHERE l.id = ${payload.leadId} AND l.project_id = ${payload.projectId}`;
@@ -107,7 +124,7 @@ export async function syncLeadToSheet(payload: { projectId: string; leadId: stri
   const p = await getProject(payload.projectId);
   if (!p) return;
   try {
-    const r = await callScript(g.url, { secret: g.secret, action: "upsert", row: buildSheetRow(lead as unknown as LeadRow, p.timezone, p.ui_language as Locale) });
+    const r = await callScript(g.url!, { secret: g.secret, action: "upsert", row: buildSheetRow(lead as unknown as LeadRow, p.timezone, p.ui_language as Locale) });
     if (!r.ok) throw new Error(`sheets_script_${r.error ?? "error"}`);
   } catch (e) {
     await sql`UPDATE google_sheets SET last_error = ${messageOf(e)} WHERE project_id = ${payload.projectId}`;
@@ -142,7 +159,7 @@ async function queueAllLeads(projectId: string) {
 // ---------- dashboard ----------
 
 export async function sheetsInfo(projectId: string) {
-  const [g] = await sql`SELECT secret, url, last_error, last_sync_at, synced_count FROM google_sheets WHERE project_id = ${projectId}`;
+  const g = await loadSheets(projectId);
   const p = await getProject(projectId);
   if (!g || !p) return { enabled: false as const };
   return {
@@ -157,7 +174,7 @@ export async function sheetsInfo(projectId: string) {
 
 /** Step 1: create the shared secret so the owner can copy the matching script. */
 export async function startSheets(projectId: string) {
-  await sql`INSERT INTO google_sheets (project_id, secret) VALUES (${projectId}, ${randomSecret(24)}) ON CONFLICT (project_id) DO NOTHING`;
+  await sql`INSERT INTO google_sheets (project_id, secret) VALUES (${projectId}, ${encrypt(randomSecret(24))}) ON CONFLICT (project_id) DO NOTHING`;
   return sheetsInfo(projectId);
 }
 
@@ -172,7 +189,7 @@ function explain(e: unknown): HttpError {
 export async function connectSheets(projectId: string, rawUrl: string) {
   const url = rawUrl.trim();
   if (!isScriptUrl(url)) throw new HttpError(400, "sheets_bad_url");
-  const [g] = await sql`SELECT secret FROM google_sheets WHERE project_id = ${projectId}`;
+  const g = await loadSheets(projectId);
   if (!g) throw new HttpError(400, "sheets_not_started");
   try {
     const r = await callScript(url, { secret: g.secret, action: "ping" });
@@ -180,17 +197,17 @@ export async function connectSheets(projectId: string, rawUrl: string) {
   } catch (e) {
     throw explain(e);
   }
-  await sql`UPDATE google_sheets SET url = ${url}, last_error = NULL WHERE project_id = ${projectId}`;
+  await sql`UPDATE google_sheets SET url = ${encrypt(url)}, last_error = NULL WHERE project_id = ${projectId}`;
   await audit(projectId, "owner", "integration.google_sheets.connected");
   await queueAllLeads(projectId); // fill the sheet with the leads that already exist
   return sheetsInfo(projectId);
 }
 
 export async function checkSheets(projectId: string) {
-  const [g] = await sql`SELECT secret, url FROM google_sheets WHERE project_id = ${projectId} AND url IS NOT NULL`;
+  const g = await loadSheets(projectId, { connectedOnly: true });
   if (!g) throw new HttpError(404, "not_found");
   try {
-    const r = await callScript(g.url, { secret: g.secret, action: "ping" });
+    const r = await callScript(g.url!, { secret: g.secret, action: "ping" });
     if (!r.ok) throw new Error(`sheets_script_${r.error ?? "error"}`);
     await sql`UPDATE google_sheets SET last_error = NULL WHERE project_id = ${projectId}`;
     return { ok: true, error: null as string | null };

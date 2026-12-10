@@ -181,6 +181,38 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     conforms("WidgetState", await widget.json());
   });
 
+  it("every dashboard read endpoint has a typed response, and real responses match it (#9)", async () => {
+    const { p, conversationId } = await owner();
+    await sql`INSERT INTO faq_items (project_id, question, answer, sort) VALUES (${p.id}, 'Where are you?', 'Almaty', 1)`;
+    await sql`INSERT INTO knowledge_documents (project_id, kind, title, status, raw_text) VALUES (${p.id}, 'text', 'Notes', 'ready', 'hello')`;
+    await sql`INSERT INTO notifications (project_id, kind, text) VALUES (${p.id}, 'lead', 'New lead')`;
+    await sql`INSERT INTO webhooks (project_id, url, secret) VALUES (${p.id}, 'https://example.com/hook', 'sig')`;
+    await sql`INSERT INTO custom_tools (project_id, name, description, url) VALUES (${p.id}, 'stock', 'Check stock', 'https://example.com/stock')`;
+    await sql`INSERT INTO unanswered_questions (project_id, question) VALUES (${p.id}, 'Do you do weddings?')`;
+    await dispatchAdmin(new Request("http://x/api/admin/channels/web", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), p, ["channels", "web"]);
+    const [msg] = await sql`SELECT id FROM messages WHERE project_id = ${p.id} AND direction = 'out' LIMIT 1`;
+
+    const gets = ADMIN_ROUTE_KEYS.filter((k) => k.startsWith("GET ") && !k.endsWith("/export"));
+    expect(gets.length).toBeGreaterThanOrEqual(25);
+    for (const key of gets) {
+      const route = key.slice(4);
+      const specPath = "/api/admin/" + route.replace(/:id/g, "{id}");
+      const response = (spec as { paths: Record<string, { get?: { responses: Record<string, { content?: { "application/json"?: { schema?: unknown } } }> } }> }).paths[specPath]?.get?.responses?.["200"];
+      const documented = response?.content?.["application/json"]?.schema;
+      expect(documented, `${key} has no JSON response in the spec`).toBeTruthy();
+      expect(JSON.stringify(documented), `${key} is still an untyped object`).not.toBe('{"type":"object","additionalProperties":true}');
+      const id = route.startsWith("messages") ? String(msg.id) : conversationId;
+      const path = route.replace(":id", id);
+      const res = await dispatchAdmin(new Request(`http://x/api/admin/${path}`), p, path.split("/"));
+      expect(res.status, key).toBe(200);
+      const body = await res.json();
+      const pointer = "spec#/paths/" + specPath.replace(/~/g, "~0").replace(/\//g, "~1") + "/get/responses/200/content/application~1json/schema";
+      const validate = ajv.getSchema(pointer);
+      expect(validate, `cannot resolve ${pointer}`).toBeTruthy();
+      expect(validate!(body), `${key}: ${JSON.stringify(validate!.errors?.slice(0, 3))} in ${JSON.stringify(body).slice(0, 200)}`).toBe(true);
+    }
+  });
+
   it("the gate itself works: a response with a missing or renamed field fails validation", () => {
     expect(schema("ProjectResponse")({})).toBe(false);
     expect(schema("Lead")({ id: "x" })).toBe(false);

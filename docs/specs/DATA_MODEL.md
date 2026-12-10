@@ -52,19 +52,12 @@ erDiagram
 These hold for every row and are enforced by the schema (constraints below) or by the code paths named here.
 
 1. **Tenant isolation.** Every business row carries `project_id`; every owner query filters by the project resolved from the admin token. Deleting a project cascades to all its data.
-2. **Credentials are encrypted, with one exception.** Bot tokens, mailbox passwords, amoCRM tokens, Bitrix24 webhooks, WhatsApp auth and the owner's own AI key are stored with AES-256-GCM (`src/server/crypto.ts`); the admin token and IPs are stored only as hashes. The exception is the Google Sheets Apps Script URL and secret (see Known gaps).
+2. **No credentials in clear text.** Bot tokens, mailbox passwords, amoCRM tokens, Bitrix24 webhooks, the Google Sheets script URL and secret, WhatsApp auth and the owner's own AI key are stored with AES-256-GCM (`src/server/crypto.ts`); the admin token and IPs are stored only as hashes.
 3. **One answer per customer message.** `conversations.reply_lock_until` is taken before a reply is generated; `last_answered_in_at` marks the newest customer message already answered; the job queue deduplicates by `idempotency_key`.
 4. **Quota is reserved before the model is called** (`usage_counters.ai_replies`, atomic upsert) and refunded when generation fails.
-5. **Bookings are only created for free slots.** `createBooking` in `src/server/engine/booking.ts` re-computes the free slots and refuses `slot_not_available`; cancelled bookings free the slot. This is an application-level check, not a database constraint (see Known gaps).
+5. **Bookings are only created for free slots.** `createBooking` in `src/server/engine/booking.ts` takes a per-project advisory lock, re-computes the free slots and refuses `slot_not_available`, so simultaneous requests cannot both win; cancelled bookings free the slot. This is enforced in code, not by a table constraint, so any new code that inserts into `bookings` must go through `createBooking`.
 6. **A channel identity belongs to one bot** (unique external ids per channel type), so one Telegram token / mailbox / WhatsApp number cannot be attached to two projects.
 7. **Migrations are forward-only**; `schema_migrations` records what ran.
-
-## Known gaps
-
-Found while writing this document; they are facts about the current code, not plans.
-
-- **Double booking is possible under a race.** `bookings` has no exclusion constraint. Two customers confirming the same slot at the same moment can both pass the free-slot check before either row is inserted. A Postgres `EXCLUDE USING gist` constraint on `(project_id, tstzrange(starts_at, ends_at))` for confirmed rows would close it.
-- **Google Sheets URL and secret are not encrypted.** `google_sheets.url` and `google_sheets.secret` are plain text, unlike the amoCRM and Bitrix24 credentials. Anyone with database read access can write to the owner's sheet.
 
 ## Tables
 
@@ -362,7 +355,7 @@ Indexes:
 
 ### google_sheets
 
-Google Sheets integration per project: Apps Script URL and shared secret (both stored in clear text, see Known gaps), state and last sync.
+Google Sheets integration per project: Apps Script URL and shared secret (both encrypted), state and last sync.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|

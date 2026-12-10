@@ -1589,6 +1589,249 @@ export interface components {
             used: number;
             quota: number;
         };
+        PriceItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Free text, e.g. 5000 or from 5000 */
+            price: string;
+            duration_minutes: number | null;
+            description: string;
+            category: string;
+            sort: number;
+        };
+        FaqItem: {
+            /** Format: uuid */
+            id: string;
+            question: string;
+            answer: string;
+        };
+        KnowledgeDocument: {
+            /** Format: uuid */
+            id: string;
+            /** @description text, file or link */
+            kind: string;
+            title: string;
+            /** @description Original address for links */
+            source: string | null;
+            /** @description pending, processing, ready or error */
+            status: string;
+            error: string | null;
+            chunk_count: number;
+            /** Format: date-time */
+            created_at: string;
+            chars: number;
+        };
+        /** @description Why the bot answered this way: model, prompt parts, retrieved knowledge, tool calls. */
+        MessageTrace: {
+            /** Format: uuid */
+            id: string;
+            content: string;
+            trace: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            created_at: string;
+            tokens_in: number | null;
+            tokens_out: number | null;
+            /** @description Decimal as text */
+            cost_usd: string | null;
+        };
+        BookingLogEntry: {
+            /** Format: uuid */
+            id: string;
+            service: string | null;
+            customer_name: string | null;
+            phone: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @enum {string} */
+            status: "confirmed" | "cancelled";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            conversation_id: string | null;
+            channel: string | null;
+            username: string | null;
+        };
+        BookingLogResponse: {
+            bookings: components["schemas"]["BookingLogEntry"][];
+            timezone: string;
+        };
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            text: string;
+            delivered: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        UnansweredQuestion: {
+            /** Format: uuid */
+            id: string;
+            question: string;
+            resolved: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            conversation_id: string | null;
+        };
+        ChannelDisabled: {
+            /** @constant */
+            enabled: false;
+            /** @description WhatsApp QR only: false when the server has it switched off */
+            available?: boolean;
+        };
+        WebChannelInfo: components["schemas"]["ChannelDisabled"] | {
+            /** @constant */
+            enabled: true;
+            public_key: string;
+            /** @description Widget title, greeting, color, position */
+            config: {
+                [key: string]: unknown;
+            };
+            /** @description HTML to paste into the website */
+            snippet: string;
+            app_url: string;
+        };
+        EmailChannelInfo: components["schemas"]["ChannelDisabled"] | {
+            /** @constant */
+            enabled: true;
+            address: string;
+            status: string;
+            last_error: string | null;
+            /** Format: date-time */
+            last_event_at: string | null;
+            imapHost: string;
+            smtpHost: string;
+            poll_seconds: number;
+        };
+        WhatsappChannelInfo: components["schemas"]["ChannelDisabled"] | {
+            /** @constant */
+            enabled: true;
+            number: string;
+            status: string;
+            last_error: string | null;
+            /** Format: date-time */
+            last_event_at: string | null;
+            webhook_url: string;
+            verify_token: string;
+        };
+        WhatsappQrChannelInfo: components["schemas"]["ChannelDisabled"] | {
+            /** @constant */
+            enabled: true;
+            available: boolean;
+            /** @description pairing, connecting, linked, qr_expired, logged_out or error */
+            state: string;
+            number: string | null;
+            last_error: string | null;
+            /** @description QR code as a data: URL while pairing */
+            qr: string | null;
+            /** @description Whether the background worker is running */
+            worker_ok: boolean;
+        };
+        MetaChannelInfo: components["schemas"]["ChannelDisabled"] | {
+            /** @constant */
+            enabled: true;
+            name: string;
+            status: string;
+            last_error: string | null;
+            /** Format: date-time */
+            last_event_at: string | null;
+            webhook_url: string;
+            verify_token: string;
+        };
+        TelegramHealth: {
+            /** Format: uuid */
+            id: string;
+            type: string;
+            ok: boolean;
+            /** @description Updates Telegram is still holding */
+            pending: number;
+            lastError: string | null;
+        };
+        CustomTool: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            url: string;
+            method: string;
+            enabled: boolean;
+            has_secret: boolean;
+        };
+        OutboundWebhook: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            events: string[];
+            enabled: boolean;
+            /** @description Signing secret for the X-SlotFlow-Signature header, shown to the owner */
+            secret: string;
+        };
+        IntegrationsOverview: {
+            tools: components["schemas"]["CustomTool"][];
+            webhooks: components["schemas"]["OutboundWebhook"][];
+            ical_url: string | null;
+            mcp_url: string;
+            api_base: string;
+        };
+        SheetsInfo: components["schemas"]["ChannelDisabled"] | {
+            /** @constant */
+            enabled: true;
+            connected: boolean;
+            /** @description Apps Script text to paste into the owner's spreadsheet */
+            script: string;
+            last_error: string | null;
+            /** Format: date-time */
+            last_sync_at: string | null;
+            synced_count: number;
+        };
+        CrmStage: {
+            id: string | number;
+            name: string;
+        };
+        CrmPipeline: {
+            id: string | number;
+            name: string;
+            stages: components["schemas"]["CrmStage"][];
+        };
+        BitrixInfo: components["schemas"]["ChannelDisabled"] | {
+            /** @constant */
+            enabled: true;
+            host: string;
+            /** @enum {string} */
+            entity: "lead" | "deal";
+            pipeline_id: string;
+            /** @description new, in_progress, won, lost to Bitrix24 stage ids */
+            status_map: {
+                [key: string]: string | null;
+            };
+            pipelines: components["schemas"]["CrmPipeline"][];
+            last_error: string | null;
+            /** Format: date-time */
+            last_sync_at: string | null;
+            synced_count: number;
+        };
+        AmoInfo: components["schemas"]["ChannelDisabled"] | {
+            /** @constant */
+            enabled: true;
+            base_url: string;
+            account_name: string | null;
+            pipeline_id: number | null;
+            /** @description new, in_progress, won, lost to amoCRM stage ids */
+            status_map: {
+                [key: string]: number | null;
+            };
+            pipelines: components["schemas"]["CrmPipeline"][];
+            last_error: string | null;
+            /** Format: date-time */
+            last_sync_at: string | null;
+            synced_count: number;
+        };
         ProjectResponse: {
             project: components["schemas"]["Project"];
             usage: components["schemas"]["UsageToday"];
@@ -2710,7 +2953,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analytics"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -2758,7 +3009,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingsResponse"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -2794,7 +3053,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingLogResponse"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -2830,7 +3097,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailChannelInfo"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -2898,7 +3173,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramHealth"][];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -2912,7 +3195,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaChannelInfo"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -2980,7 +3271,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaChannelInfo"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3082,7 +3381,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebChannelInfo"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3150,7 +3457,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsappChannelInfo"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3198,7 +3513,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsappQrChannelInfo"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3266,7 +3589,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSummary"][];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3282,7 +3613,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3362,7 +3701,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqItem"][];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3396,7 +3743,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationsOverview"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3410,7 +3765,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmoInfo"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3518,7 +3881,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BitrixInfo"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3626,7 +3997,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetsInfo"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3806,7 +4185,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeDocument"][];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3881,7 +4268,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lead"][];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3941,7 +4336,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTrace"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3955,7 +4358,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notification"][];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3985,7 +4396,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceItem"][];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -4019,7 +4438,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectResponse"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -4113,7 +4540,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnansweredQuestion"][];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -4149,7 +4584,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageResponse"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };

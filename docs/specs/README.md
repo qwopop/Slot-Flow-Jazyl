@@ -7,7 +7,7 @@ Single source of truth for what the system does. Change the spec in the same PR 
 | `PRD.md` | product requirements and acceptance criteria | todo |
 | `ARCHITECTURE.md` | components, message flow, job queue, security model, failure modes, limits | done (#4) |
 | `DATA_MODEL.md` | tables, ER diagram and invariants, generated from the live schema (`npm run docs:data-model`; `tests/data-model.test.ts` fails if it drifts) | done (#4) |
-| `openapi.yaml` | OpenAPI 3.1 contract: every route; typed responses for the public, owner REST, widget and health endpoints | done (#1) |
+| `openapi.yaml` | OpenAPI 3.1 contract: every route; typed responses for the public, owner REST, widget, health and dashboard read endpoints | done (#1, #9); dashboard writes still loose |
 | `../adr/` | architecture decision records (copy `0000-template.md`) | started |
 
 ## Contract gates (zero drift)
@@ -18,4 +18,4 @@ Single source of truth for what the system does. Change the spec in the same PR 
 - a real response (run against the test database after a real customer flow) no longer matches its schema;
 - `src/lib/api-types.ts` (generated with `npm run api:types`) is stale (`npm run api:check`).
 
-Workflow for an API change: edit `openapi.yaml` in the same PR, run `npm run api:types`, run `npm test`. Dashboard (`/api/admin/*`) bodies are still permissive objects; tighten them endpoint by endpoint.
+Workflow for an API change: edit `openapi.yaml` in the same PR, run `npm run api:types`, run `npm test`. Dashboard (`/api/admin/*`) read endpoints are typed and checked against real responses; the write endpoints' request and response bodies are still permissive objects, tighten them endpoint by endpoint.

@@ -95,7 +95,7 @@ Integrations (Sheets, amoCRM, Bitrix24) share one pattern: a table, a module, a 
 ## 6. Security model
 
 - **Tenancy**: every row has `project_id`; the owner is identified by an admin token and only its SHA-256 hash is stored.
-- **Secrets at rest**: AES-256-GCM (`crypto.ts`), key from `ENCRYPTION_KEY`, which must never change once data exists. Known exception: Google Sheets URL/secret (see `DATA_MODEL.md`, Known gaps).
+- **Secrets at rest**: AES-256-GCM (`crypto.ts`), key from `ENCRYPTION_KEY`, which must never change once data exists.  This includes the Google Sheets script URL and secret; rows saved before encryption was added are encrypted on first use.
 - **Outbound fetches** of user-supplied URLs go through `safe-fetch.ts` (blocks private/internal addresses).
 - **Abuse control**: Postgres fixed-window rate limiter (`ratelimit.ts`), proof-of-work or Turnstile CAPTCHA on public forms (`captcha.ts`), IPs stored hashed, a kill switch that stops all replies.
 - **Headers/routing**: security headers in `next.config.ts`, locale routing in `proxy.ts`.
@@ -111,7 +111,7 @@ Integrations (Sheets, amoCRM, Bitrix24) share one pattern: a table, a module, a 
 | Duplicate webhook | message dedupe plus job idempotency key |
 | Integration (CRM/Sheets) down | its sync job retries; replies to customers are not affected |
 | Database down | web and worker both stop serving; nothing is buffered elsewhere |
-| Two customers book the same slot at the same instant | possible: the check is in code, not a DB constraint (see `DATA_MODEL.md`, Known gaps) |
+| Two customers book the same slot at the same instant | one wins, the other gets `slot_not_available` (per-project advisory lock in `createBooking`) |
 
 ## 8. Scaling limits
 

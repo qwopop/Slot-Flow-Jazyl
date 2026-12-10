@@ -90,6 +90,18 @@ describe("booking", () => {
     expect(after.find((s) => s.starts_at === first.starts_at)).toBeUndefined();
   });
 
+  it("only one of several simultaneous bookings for the same slot succeeds (#5)", async () => {
+    const { project } = await makeProject({ booking: true });
+    const p = (await getProject(project.id))!;
+    const [slot] = await freeSlots(p, { days: 7, limit: 1 });
+    const local = slot.local.replace(" ", "T");
+    const results = await Promise.all(Array.from({ length: 6 }, (_, i) => createBooking(p, { startsLocal: local, customerName: `Client ${i}` })));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok).every((r) => !r.ok && r.error === "slot_not_available")).toBe(true);
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM bookings WHERE project_id = ${project.id} AND status = 'confirmed'`;
+    expect(n).toBe(1);
+  });
+
   it("the bot books through tools in the test chat", async () => {
     const { project } = await makeProject({ booking: true });
     const p = (await getProject(project.id))!;
