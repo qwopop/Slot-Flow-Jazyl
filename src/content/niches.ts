@@ -14,6 +14,16 @@ export interface Niche {
 
 export const NICHES: Niche[] = [
   {
+    slug: "exam-prep",
+    name: { en: "Exam preparation schools", kk: "Емтиханға дайындық мектептері", ru: "Школы подготовки к экзаменам" },
+    keywords: [],
+    services: {
+      en: ["Trial lesson", "UNT preparation: Mathematics", "UNT: Mathematical literacy", "UNT: Reading literacy", "UNT: History of Kazakhstan", "UNT: Physics", "UNT: Chemistry", "UNT: Biology", "UNT: Geography", "Mock UNT test", "Individual lessons with a tutor", "Group course (per month)"],
+      kk: ["Сынақ сабақ", "ҰБТ-ға дайындық: Математика", "ҰБТ: Математикалық сауаттылық", "ҰБТ: Оқу сауаттылығы", "ҰБТ: Қазақстан тарихы", "ҰБТ: Физика", "ҰБТ: Химия", "ҰБТ: Биология", "ҰБТ: География", "Сынақ ҰБТ тестілеу", "Тьютормен жеке сабақтар", "Топтық курс (айына)"],
+      ru: ["Пробный урок", "Подготовка к ЕНТ: Математика", "ЕНТ: Математическая грамотность", "ЕНТ: Грамотность чтения", "ЕНТ: История Казахстана", "ЕНТ: Физика", "ЕНТ: Химия", "ЕНТ: Биология", "ЕНТ: География", "Пробное ЕНТ (тестирование)", "Индивидуальные занятия с куратором", "Групповой курс (в месяц)"],
+    },
+  },
+  {
     slug: "dentistry",
     featured: true,
     name: { en: "Dentistry", kk: "Стоматология", ru: "Стоматология" },
@@ -225,8 +235,12 @@ export function nicheBySlug(slug: string) {
 }
 
 /** Guess the niche from a free-text business description: the keyword that appears first wins (the head noun usually comes first), longer keyword on ties. */
+/** Whole-word match for national exams (ЕНТ/ҰБТ/UNT/ЕГЭ): a plain substring would also hit "клиент", "центр", etc. */
+const EXAM_RE = /(^|[^\p{L}])(ент|унт|убт|ұбт|unt|егэ|ент-?\d*)($|[^\p{L}])/iu;
+
 export function detectNiche(description: string): Niche | undefined {
   const d = description.toLowerCase();
+  if (EXAM_RE.test(description)) return NICHES.find((n) => n.slug === "exam-prep");
   let best: Niche | undefined;
   let bestPos = Infinity;
   let bestLen = 0;

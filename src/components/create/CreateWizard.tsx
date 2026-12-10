@@ -13,6 +13,7 @@ import { downloadLink } from "@/components/dashboard/LinkTab";
 import { NotifySetup } from "@/components/dashboard/NotificationsTab";
 import { CopyButton, DashCtx, errorText, f, type ProjectInfo } from "@/components/dashboard/shared";
 import { TestChat } from "@/components/dashboard/TestChat";
+import { PriceInput } from "@/components/PriceInput";
 
 type Price = { name: string; price: string };
 
@@ -20,6 +21,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
   const c = t.create;
   const [step, setStep] = useState(0);
   const [desc, setDesc] = useState("");
+  const [website, setWebsite] = useState("");
   const detectedTz = useBrowserValue(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Almaty", "Asia/Almaty");
   const [tzInput, setTz] = useState<string | null>(null);
   const tz = tzInput ?? detectedTz;
@@ -51,7 +53,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
       const res = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description: desc, locale, timezone: tz, captcha }),
+        body: JSON.stringify({ description: desc, locale, timezone: tz, captcha, website: website.trim() || undefined }),
       });
       const data = await res.json();
       if (!res.ok) throw new ApiError(res.status, data.error || "error", data.message || "");
@@ -108,6 +110,9 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
               <button key={x} type="button" className="chip hover:bg-brand-soft" onClick={() => setDesc(x)}>{x}</button>
             ))}
           </div>
+          <label className="label mt-4" htmlFor="website">{c.websiteLabel}</label>
+          <input id="website" className="input max-w-md" type="text" inputMode="url" autoComplete="url" maxLength={300} placeholder={c.websitePlaceholder} value={website} onChange={(e) => setWebsite(e.target.value)} />
+          <p className="mt-1 text-xs text-muted">{c.websiteHint}</p>
           <label className="label mt-4" htmlFor="tz">{c.timezone}</label>
           <input id="tz" className="input max-w-xs" value={tz} onChange={(e) => setTz(e.target.value)} />
           <div ref={captchaBox} className="mt-4" />
@@ -144,7 +149,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
             {prices.map((p, i) => (
               <div key={i} className="flex gap-2">
                 <input aria-label={c.servicePlaceholder} className="input" placeholder={c.servicePlaceholder} value={p.name} onChange={(e) => setPrices(prices.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                <input aria-label={c.pricePlaceholder} className="input max-w-48" placeholder={c.pricePlaceholder} value={p.price} onChange={(e) => setPrices(prices.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} />
+                <PriceInput label={c.pricePlaceholder} placeholder="10 000" value={p.price} onChange={(v) => setPrices(prices.map((x, j) => (j === i ? { ...x, price: v } : x)))} />
                 <button type="button" className="btn-ghost btn-sm" aria-label={t.common.remove} onClick={() => setPrices(prices.filter((_, j) => j !== i))}>✕</button>
               </div>
             ))}

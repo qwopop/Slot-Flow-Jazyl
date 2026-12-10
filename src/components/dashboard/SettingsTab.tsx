@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PriceInput } from "@/components/PriceInput";
 import { FREE_TIER_IDS } from "./models-client";
 import { f, Panel, SaveBar, Toggle, useDash, useLoad, useSaver } from "./shared";
 
@@ -155,7 +156,7 @@ export function SettingsTab() {
           {rows.map((r, i) => (
             <div key={i} className="grid grid-cols-[1fr_9rem_5rem_auto] gap-2">
               <input aria-label={t.create.servicePlaceholder} className="input" placeholder={t.create.servicePlaceholder} value={r.name} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-              <input aria-label={t.create.pricePlaceholder} className="input" placeholder={t.create.pricePlaceholder} value={r.price} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} />
+              <PriceInput label={t.create.pricePlaceholder} placeholder="10 000" value={r.price} onChange={(v) => setRows(rows.map((x, j) => (j === i ? { ...x, price: v } : x)))} />
               <input aria-label={t.dash.settings.duration} className="input" type="number" min={0} placeholder={t.dash.settings.duration} value={r.duration_minutes ?? ""} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, duration_minutes: e.target.value ? Number(e.target.value) : null } : x)))} />
               <button type="button" className="btn-ghost btn-sm" aria-label={t.common.remove} onClick={() => setRows(rows.filter((_, j) => j !== i))}>✕</button>
             </div>

@@ -5,6 +5,7 @@ import { sql } from "./db";
 import { env } from "./env";
 import { HttpError } from "./http";
 import { generateBot } from "./engine/generate";
+import { enqueue } from "./queue";
 import { createProject, publicProject } from "./projects";
 import { rateLimit } from "./ratelimit";
 
@@ -12,6 +13,7 @@ export const createSchema = z.object({
   description: z.string().trim().min(3).max(500),
   locale: z.enum(["en", "kk", "ru"]),
   timezone: z.string().max(64).optional(),
+  website: z.string().trim().max(300).optional(),
   captcha: z.string().min(1).max(4000),
 });
 
@@ -30,7 +32,7 @@ export async function createProjectFromRequest(input: z.infer<typeof createSchem
       /* keep default */
     }
   }
-  const gen = await generateBot(input.description, input.locale);
+  const gen = await generateBot(input.description, input.locale, input.website);
   const { project, token } = await createProject({
     name: gen.name,
     description: input.description,
@@ -47,6 +49,11 @@ export async function createProjectFromRequest(input: z.infer<typeof createSchem
   }
   for (const [i, f] of gen.faq.entries()) {
     await sql`INSERT INTO faq_items (project_id, question, answer, sort) VALUES (${project.id}, ${f.question}, ${f.answer}, ${i})`;
+  }
+  if (gen.source) {
+    // The page the bot was built from also becomes its knowledge base, so replies are grounded in it.
+    const [doc] = await sql`INSERT INTO knowledge_documents (project_id, kind, title, source, raw_text) VALUES (${project.id}, 'url', ${gen.source.title.slice(0, 200)}, ${gen.source.url}, ${gen.source.text.slice(0, 2_000_000)}) RETURNING id`;
+    await enqueue("index_document", { documentId: doc.id });
   }
   return { token, project: publicProject(project) };
 }
