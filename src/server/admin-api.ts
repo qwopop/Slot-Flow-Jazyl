@@ -120,7 +120,7 @@ const routes: Record<string, Handler> = {
       notification_destinations: dests,
       counts,
       // Models whose provider is configured, plus the server's DEFAULT_MODEL and this bot's current model if they are not built in.
-      models: offeredModels(p.model),
+      models: offeredModels(p.model, !!p.own_api_key_enc),
       default_model: env.defaultModel,
       notify_bot: notifyName ? { username: notifyName, link: `https://t.me/${notifyName}?start=${p.notify_code}` } : null,
       llm_provider: env.llmProvider,

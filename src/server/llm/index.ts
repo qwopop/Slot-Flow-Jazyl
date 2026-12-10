@@ -66,16 +66,18 @@ export function isModelAvailable(m: ModelInfo, ownApiKey?: string | null): boole
   return FREE_TIER_MODELS.has(m.id) || !!m.platform || (!!ownApiKey && m.provider === "openai");
 }
 
-/** Models shown in the dashboard: everything whose provider is configured on this server (plus the OpenAI list, which can use an owner key). */
-export function offeredModels(currentModel?: string): (ModelInfo & { free: boolean })[] {
-  const list: ModelInfo[] = MODELS.filter((m) => m.provider === "openai" || env.forceMock || !!keyForModel(m));
+/** Models shown in the dashboard: everything whose provider has a key on this server (OpenAI models also with the bot owner's own key). */
+export function offeredModels(currentModel?: string, hasOwnKey = false): (ModelInfo & { free: boolean })[] {
+  // OpenAI models are listed only when an OpenAI key exists: the server's, or the bot owner's own.
+  const list: ModelInfo[] = MODELS.filter((m) => env.forceMock || !!keyForModel(m, hasOwnKey ? "own" : null));
   // The server's DEFAULT_MODEL and the bot's current model are always shown, even if they are not built in.
   for (const id of new Set([env.defaultModel, currentModel])) {
     const extra = id ? resolveModel(id) : undefined;
     if (extra && !list.some((m) => m.id === extra.id)) list.push(extra);
     else if (id && !extra && !list.some((m) => m.id === id)) list.push({ id, provider: "openai", label: id, inPrice: 0, outPrice: 0, supportsTemperature: true, vision: false });
   }
-  return list.map((m) => ({ ...m, free: FREE_TIER_MODELS.has(m.id) || !!m.platform }));
+  // "free" = the platform itself can serve it right now (the dashboard marks the others as needing the owner's own key).
+  return list.map((m) => ({ ...m, free: (FREE_TIER_MODELS.has(m.id) || !!m.platform) && !!keyForModel(m) }));
 }
 
 /** Chosen model first, then the fallback order, then the default model; only models that can be served now. */

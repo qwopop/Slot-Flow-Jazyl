@@ -115,6 +115,16 @@ describe("multi-provider models with automatic fallback", () => {
       }
     });
 
+    it("hides OpenAI models without an OpenAI key, and shows them (marked) once the bot has its own key", () => {
+      expect(offeredModels().map((m) => m.id)).not.toContain("gpt-4.1");
+      expect(offeredModels().map((m) => m.id)).not.toContain("gpt-4.1-mini");
+      const withOwn = offeredModels(undefined, true);
+      expect(withOwn.find((m) => m.id === "gpt-4.1")?.free).toBe(false);
+      // an existing bot still sees its stored model, marked as not served by the platform
+      const stored = offeredModels("gpt-4.1-mini").find((m) => m.id === "gpt-4.1-mini");
+      expect(stored?.free).toBe(false);
+    });
+
     it("sends each requested model to OpenRouter under its exact id with the OpenRouter key", async () => {
       for (const id of FREE) {
         const f = vi.fn().mockResolvedValue(ok("hi from " + id));
