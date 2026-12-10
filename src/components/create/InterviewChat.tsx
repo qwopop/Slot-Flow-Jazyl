@@ -29,7 +29,7 @@ const MAX = 16;
  * Onboarding as a conversation: the assistant asks, the owner answers, and the card on the side fills in live.
  * "Create bot" becomes active once the business and at least one service are known.
  */
-export function InterviewChat({ locale, t, busy, onCreate, onManual }: { locale: Locale; t: Dict; busy: string | null; onCreate: (p: Profile) => void; onManual: () => void }) {
+export function InterviewChat({ seed, locale, t, busy, onCreate, onManual }: { seed?: string; locale: Locale; t: Dict; busy: string | null; onCreate: (p: Profile) => void; onManual: () => void }) {
   const c = t.create.interview;
   const [turns, setTurns] = useState<Turn[]>([{ role: "assistant", content: c.greeting }]);
   const [profile, setProfile] = useState<Profile>(EMPTY);
@@ -45,11 +45,21 @@ export function InterviewChat({ locale, t, busy, onCreate, onManual }: { locale:
 
   const used = turns.filter((x) => x.role === "user").length;
   const left = Math.max(0, MAX - used);
+  const seeded = useRef(false);
   const canCreate = !!profile.business && profile.services.length > 0;
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [turns, thinking]);
+
+  useEffect(() => {
+    // Coming from the landing demo: the business the visitor typed there is the answer to the first question.
+    if (seed && !seeded.current) {
+      seeded.current = true;
+      void send(seed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed]);
 
   async function send(text: string) {
     const msg = text.trim();

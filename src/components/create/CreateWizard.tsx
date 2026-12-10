@@ -18,7 +18,7 @@ import { InterviewChat, type Profile } from "./InterviewChat";
 
 type Price = { name: string; price: string };
 
-export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
+export function CreateWizard({ locale, t, seed }: { locale: Locale; t: Dict; seed?: string }) {
   const c = t.create;
   const [step, setStep] = useState(0);
   const [manual, setManual] = useState(false);
@@ -103,7 +103,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
 
       {step === 0 && !manual && (
         <>
-          <InterviewChat locale={locale} t={t} busy={busy} onCreate={(p) => create(null, p)} onManual={() => setManual(true)} />
+          <InterviewChat seed={seed} locale={locale} t={t} busy={busy} onCreate={(p) => create(null, p)} onManual={() => setManual(true)} />
           <div ref={captchaBox} className="mt-4" />
         </>
       )}
