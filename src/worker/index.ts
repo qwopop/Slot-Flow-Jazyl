@@ -5,15 +5,18 @@
 import "dotenv/config";
 import { closeSql } from "@/server/db";
 import { log, reportError } from "@/server/logger";
+import { pollTelegramOnce } from "@/server/channels/telegram-service";
+import { env } from "@/server/env";
 import { enqueue } from "@/server/queue";
 import { beat, recoverStuckJobs, tick } from "./run";
 
 let running = true;
 
 async function main() {
-  log.info("worker started");
+  log.info("worker started", { telegram: env.telegramMode });
   let lastBeat = 0;
   let lastMaintenance = 0;
+  let lastPoll = 0;
   while (running) {
     try {
       const now = Date.now();
@@ -26,7 +29,12 @@ async function main() {
         await enqueue("maintenance.inactive", {}, { idempotencyKey: "maintenance.inactive" });
         lastMaintenance = now;
       }
-      const n = await tick();
+      let polled = 0;
+      if (env.telegramMode === "polling" && now - lastPoll > 1500) {
+        lastPoll = now;
+        polled = await pollTelegramOnce();
+      }
+      const n = (await tick()) + polled;
       if (n === 0) await new Promise((r) => setTimeout(r, 1000));
     } catch (e) {
       await reportError(e, { where: "worker.loop" });

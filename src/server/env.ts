@@ -13,6 +13,15 @@ export const env = {
   get appUrl() {
     return (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
   },
+  /**
+   * How Telegram messages reach the app. "webhook" needs a public HTTPS APP_URL. "polling" has the worker ask Telegram
+   * for new messages, so it works on localhost. Default: polling unless APP_URL is public HTTPS.
+   */
+  get telegramMode(): "webhook" | "polling" {
+    const m = process.env.TELEGRAM_MODE;
+    if (m === "webhook" || m === "polling") return m;
+    return /^https:\/\//i.test(this.appUrl) && !/^https:\/\/(localhost|127\.)/i.test(this.appUrl) ? "webhook" : "polling";
+  },
   get encryptionKey() {
     return process.env.ENCRYPTION_KEY || "";
   },

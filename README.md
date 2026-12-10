@@ -42,6 +42,10 @@ EMBEDDING_MODEL=gemini-embedding-001
 
 (Voice-message transcription is OpenAI-only and stays off with Gemini.)
 
+### Telegram on your own computer
+
+On `localhost` the app uses **polling**: the worker (`npm run dev:all` starts it) asks Telegram for new messages every ~1.5 seconds, so no tunnel or public URL is needed. On a public HTTPS `APP_URL` it switches to webhooks automatically. Force one with `TELEGRAM_MODE=polling` or `TELEGRAM_MODE=webhook`.
+
 ## Configuration
 
 See `.env.example`. The important ones:
