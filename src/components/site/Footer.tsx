@@ -9,7 +9,7 @@ import { Logo } from "./Logo";
 export function Footer({ locale, t }: { locale: Locale; t: Dict }) {
   const h = (p: string) => `/${locale}${p}`;
   const col = "space-y-2 text-sm text-muted";
-  const head = "mb-3 text-sm font-bold text-ink";
+  const head = "mb-3 text-sm font-medium text-ink";
   return (
     <footer className="mt-24 border-t border-line bg-white">
       <div className="container-x grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-5">
@@ -59,7 +59,7 @@ export function Footer({ locale, t }: { locale: Locale; t: Dict }) {
             {SITE.telegram && <li><a href={SITE.telegram} rel="noopener" className="hover:text-ink">Telegram</a></li>}
             {SITE.email && <li><a href={`mailto:${SITE.email}`} className="hover:text-ink">{SITE.email}</a></li>}
             {SITE.github && <li><a href={SITE.github} rel="noopener" className="hover:text-ink">GitHub</a></li>}
-            <li className="pt-2 font-bold text-ink">{t.footer.legal}</li>
+            <li className="pt-2 font-medium text-ink">{t.footer.legal}</li>
             <li><Link href={h("/terms")} className="hover:text-ink">{t.footer.terms}</Link></li>
             <li><Link href={h("/privacy")} className="hover:text-ink">{t.footer.privacy}</Link></li>
             <li><Link href={h("/security")} className="hover:text-ink">{t.footer.security}</Link></li>

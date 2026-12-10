@@ -75,7 +75,7 @@ export function DemoWidget({ locale, t, preset }: { locale: Locale; t: Dict; pre
   }
 
   return (
-    <div className="card flex h-[34rem] flex-col overflow-hidden shadow-xl shadow-slate-200/60">
+    <div className="card flex h-[34rem] flex-col overflow-hidden shadow-[0_24px_48px_-24px_rgba(15,23,42,0.16)]">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden />

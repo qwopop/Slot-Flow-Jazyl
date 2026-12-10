@@ -27,6 +27,12 @@ function ChannelRail() {
   );
 }
 
+function Tick() {
+  return (
+    <svg className="mt-0.5 shrink-0 text-brand" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+  );
+}
+
 function StripIcon({ i }: { i: number }) {
   const p = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   if (i === 0) return <svg {...p}><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>;
@@ -36,8 +42,8 @@ function StripIcon({ i }: { i: number }) {
 
 function Section({ id, eyebrow, title, subtitle, children, className = "" }: { id?: string; eyebrow?: string; title: string; subtitle?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section id={id} className={`container-x scroll-mt-20 py-16 sm:py-20 ${className}`} aria-labelledby={id ? `${id}-title` : undefined}>
-      <div className="mb-10 max-w-3xl">
+    <section id={id} className={`container-x scroll-mt-20 py-16 sm:py-24 ${className}`} aria-labelledby={id ? `${id}-title` : undefined}>
+      <div className="mb-12 max-w-3xl">
         {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
         <h2 id={id ? `${id}-title` : undefined} className="h2">{title}</h2>
         {subtitle && <p className="mt-4 text-lg text-muted">{subtitle}</p>}
@@ -135,7 +141,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
 
       {/* 4. Platform numbers (real data, no testimonials) */}
       <section className="container-x py-10" aria-labelledby="numbers-title">
-        <div className="rounded-[2rem] bg-ink px-6 py-12 text-white sm:px-12">
+        <div className="rounded-3xl bg-ink px-6 py-12 text-white sm:px-12">
           <p className="text-sm font-medium text-emerald-300">{t.proof.eyebrow}</p>
           <h2 id="numbers-title" className="mt-2 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">{t.proof.title}</h2>
           <p className="mt-3 max-w-2xl text-slate-300">{t.proof.subtitle}</p>
@@ -154,12 +160,12 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
         <div className="grid gap-8 lg:grid-cols-2">
           <div className="card space-y-3 p-5" aria-hidden>
             <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-slate-800 px-4 py-2.5 text-sm text-white animate-fade-up">{t.chatgpt.mockUser}</p>
-            <p className="max-w-[85%] rounded-2xl rounded-bl-md border border-line bg-slate-50 px-4 py-2.5 text-sm animate-fade-up [animation-delay:0.8s]">{t.chatgpt.mockAssistant}</p>
+            <p className="max-w-[85%] rounded-2xl rounded-bl-md border border-line bg-page px-4 py-2.5 text-sm animate-fade-up [animation-delay:0.8s]">{t.chatgpt.mockAssistant}</p>
             <div className="rounded-xl border border-brand/30 bg-brand-soft p-4 animate-fade-up [animation-delay:1.4s]">
               <p className="mb-2 text-sm font-medium text-brand">{t.chatgpt.resultTitle}</p>
               <ul className="space-y-1 text-sm">
                 {t.chatgpt.checklist.map((c) => (
-                  <li key={c}>✓ {c}</li>
+                  <li key={c} className="flex gap-2"><Tick />{c}</li>
                 ))}
               </ul>
             </div>
@@ -170,7 +176,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
             </div>
           </div>
           <div>
-            <h3 className="mb-3 font-bold">{t.chatgpt.commandsTitle}</h3>
+            <h3 className="mb-3 font-medium">{t.chatgpt.commandsTitle}</h3>
             <ul className="mb-6 grid gap-2 sm:grid-cols-2">
               {t.chatgpt.commands.map((c) => (
                 <li key={c} className="card px-4 py-3 text-sm">“{c}”</li>
@@ -178,7 +184,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
             </ul>
             <ul className="mb-6 space-y-2 text-sm">
               {t.chatgpt.bullets.map((b) => (
-                <li key={b} className="flex gap-2"><span className="text-brand">●</span>{b}</li>
+                <li key={b} className="flex gap-2"><Tick />{b}</li>
               ))}
             </ul>
             <div className="flex flex-wrap gap-3">
@@ -205,8 +211,8 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURED_NICHES.map((n) => (
             <li key={n.slug}>
-              <Link href={h(`/for/${n.slug}`)} className="card block h-full p-5 transition hover:-translate-y-0.5 hover:border-brand">
-                <h3 className="font-bold">{n.name[locale]}</h3>
+              <Link href={h(`/for/${n.slug}`)} className="card block h-full p-5 transition-colors hover:border-brand">
+                <h3 className="font-medium">{n.name[locale]}</h3>
                 <p className="mt-2 line-clamp-3 text-sm text-muted">{n.tagline?.[locale]}</p>
               </Link>
             </li>
@@ -222,16 +228,16 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
       <Section id="free" eyebrow={t.free.eyebrow} title={t.free.title} subtitle={t.free.subtitle}>
         <div className="card grid gap-8 p-8 md:grid-cols-2">
           <div>
-            <h3 className="mb-4 font-bold">{t.free.includedTitle}</h3>
+            <h3 className="mb-4 font-medium">{t.free.includedTitle}</h3>
             <ul className="space-y-2 text-sm">
               {t.free.included.map((i) => (
-                <li key={i} className="flex gap-2"><span className="text-brand">✓</span>{i}</li>
+                <li key={i} className="flex gap-2"><Tick />{i}</li>
               ))}
             </ul>
           </div>
-          <div className="rounded-2xl bg-slate-50 p-6">
-            <p className="text-5xl font-extrabold text-brand">0 ₸</p>
-            <h3 className="mt-4 font-bold">{t.free.fairTitle}</h3>
+          <div className="rounded-2xl bg-page p-6">
+            <p className="text-5xl font-semibold tracking-[-0.03em] text-brand">0 ₸</p>
+            <h3 className="mt-4 font-medium">{t.free.fairTitle}</h3>
             <p className="mt-2 text-sm text-muted">{fmt(t.free.fairText, { quota })}</p>
             <Link href={h("/create")} className="btn-primary mt-6">{t.free.cta}</Link>
           </div>
@@ -243,9 +249,9 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
         <div className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-white">
           {t.faq.items.map((f) => (
             <details key={f.q} className="group px-6 py-4">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold focus-visible:outline-2 focus-visible:outline-brand">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium focus-visible:outline-2 focus-visible:outline-brand">
                 {f.q}
-                <span className="text-xl text-brand transition group-open:rotate-45" aria-hidden>+</span>
+                <span className="text-xl text-brand transition-transform group-open:rotate-45" aria-hidden>+</span>
               </summary>
               <p className="mt-3 text-sm leading-relaxed text-muted">{f.a}</p>
             </details>
@@ -255,15 +261,15 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
 
       {/* 12. Final CTA */}
       <section className="container-x py-12">
-        <div className="grid items-center gap-8 overflow-hidden rounded-[2rem] bg-ink p-8 text-white sm:p-12 lg:grid-cols-2">
+        <div className="grid items-center gap-8 overflow-hidden rounded-3xl bg-ink p-8 text-white sm:p-12 lg:grid-cols-2">
           <div>
-            <h2 className="text-3xl font-extrabold sm:text-4xl">{t.finalCta.title}</h2>
+            <h2 className="text-balance text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">{t.finalCta.title}</h2>
             <p className="mt-4 text-slate-300">{t.finalCta.subtitle}</p>
             <Link href={h("/create")} className="btn mt-8 bg-white px-7 py-3.5 text-base text-ink hover:bg-brand-soft">{t.finalCta.cta}</Link>
           </div>
           <div role="img" aria-label={t.finalCta.screenshotAlt} className="rounded-2xl bg-white p-3 text-ink shadow-2xl">
             <div className="grid grid-cols-[7rem_1fr] gap-3 text-[11px]">
-              <div className="space-y-1.5 rounded-xl bg-slate-50 p-2">
+              <div className="space-y-1.5 rounded-xl bg-page p-2">
                 {[t.dash.nav.dialogs, t.dash.nav.leads, t.dash.nav.settings, t.dash.nav.knowledge, t.dash.nav.test, t.dash.nav.analytics].map((n, i) => (
                   <div key={n} className={`truncate rounded-md px-2 py-1 ${i === 0 ? "bg-brand text-white" : "text-muted"}`}>{n}</div>
                 ))}
@@ -272,10 +278,10 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
                 {["Aigerim · +7 701…", "Daniyar", "Олег · запись 17:30"].map((n, i) => (
                   <div key={n} className="flex items-center justify-between rounded-lg border border-line px-2 py-1.5">
                     <span className="truncate">{n}</span>
-                    {i === 0 && <span className="rounded-full bg-brand-soft px-1.5 text-[9px] font-bold text-brand">lead</span>}
+                    {i === 0 && <span className="rounded-full bg-brand-soft px-1.5 text-[9px] font-medium text-brand">lead</span>}
                   </div>
                 ))}
-                <div className="rounded-lg bg-slate-50 p-2 text-muted">{t.hero.chatPreviewBot}</div>
+                <div className="rounded-lg bg-page p-2 text-muted">{t.hero.chatPreviewBot}</div>
               </div>
             </div>
           </div>

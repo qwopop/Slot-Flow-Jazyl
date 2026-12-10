@@ -134,7 +134,7 @@ export function ThreeSteps({ steps, messages, items, labels }: { steps: Step[]; 
               className="block w-full rounded-xl px-1 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
             >
               <span className={`text-xs font-semibold tabular-nums ${active ? "text-brand" : "text-slate-300"}`}>0{i + 1}</span>
-              <span className={`block text-xl font-bold transition-colors ${active ? "text-ink" : "text-slate-300"}`}>{s.title}</span>
+              <span className={`block text-xl font-medium tracking-[-0.02em] transition-colors ${active ? "text-ink" : "text-slate-300"}`}>{s.title}</span>
               <span className={`mt-1 block text-sm leading-relaxed transition-colors ${active ? "text-muted" : "text-slate-300"}`}>{s.text}</span>
               <span className="mt-3 block h-0.5 w-full overflow-hidden rounded-full bg-line">
                 {active && (
@@ -187,7 +187,7 @@ export function ThreeSteps({ steps, messages, items, labels }: { steps: Step[]; 
                 {/* chat header */}
                 <div className="flex items-center gap-2 bg-brand px-3 pb-2.5 pt-3.5 text-white">
                   <svg viewBox="0 0 24 24" width="18" height="18" {...icon} aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
-                  <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-sm font-bold">{labels.phoneName.charAt(0)}</span>
+                  <span className="grid h-9 w-9 place-items-center rounded-full bg-amber-500 text-sm font-medium">{labels.phoneName.charAt(0)}</span>
                   <div className="min-w-0 flex-1 leading-tight">
                     <p className="truncate text-[14px] font-semibold">{labels.phoneName}</p>
                     <p className="text-[11px] text-white/85">{botTyping ? labels.typing : "online"}</p>
