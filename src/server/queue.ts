@@ -7,7 +7,8 @@ export type JobType =
   | "notify"
   | "webhook.deliver"
   | "maintenance.inactive"
-  | "wa_qr.send";
+  | "wa_qr.send"
+  | "sheets.sync";
 
 export interface EnqueueOptions {
   runAt?: Date;

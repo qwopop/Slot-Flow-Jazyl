@@ -4,6 +4,7 @@ import { housekeeping, processInactiveProjects } from "@/server/engine/maintenan
 import { deliverNotification, deliverWebhook } from "@/server/engine/notify";
 import { processReplyJob } from "@/server/engine/reply";
 import { sendQueuedWaMessage } from "@/server/channels/whatsapp-qr";
+import { syncLeadToSheet } from "@/server/integrations/google-sheets";
 import { indexDocument } from "@/server/knowledge";
 import { reportError } from "@/server/logger";
 import { claimJobs, completeJob, failJob, recoverStuckJobs, type Job } from "@/server/queue";
@@ -23,6 +24,9 @@ export async function handleJob(job: Job) {
       return;
     case "webhook.deliver":
       await deliverWebhook(p);
+      return;
+    case "sheets.sync":
+      await syncLeadToSheet(p);
       return;
     case "wa_qr.send":
       await sendQueuedWaMessage(p);

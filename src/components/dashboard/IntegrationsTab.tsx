@@ -1,7 +1,84 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CopyButton, errorText, Panel, useDash, useLoad } from "./shared";
+
+type SheetsInfo = { enabled: false } | { enabled: true; connected: boolean; script: string; last_error: string | null; last_sync_at: string | null; synced_count: number };
+
+function SheetsPanel() {
+  const { api, t } = useDash();
+  const s = t.dash.integrations.sheets;
+  const [info, setInfo] = useState<SheetsInfo | undefined>(undefined);
+  const [url, setUrl] = useState("");
+  const [showScript, setShowScript] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api.get<SheetsInfo>("integrations/google-sheets").then((d) => alive && setInfo(d), () => alive && setInfo({ enabled: false }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function act(fn: () => Promise<SheetsInfo | { ok: boolean; error?: string | null } | void>, okText?: string) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fn();
+      if (r && "enabled" in r) setInfo(r);
+      if (r && "ok" in r && !r.ok) setMsg({ ok: false, text: r.error || t.common.error });
+      else if (okText) setMsg({ ok: true, text: okText });
+      if (!r || !("enabled" in r)) setInfo(await api.get<SheetsInfo>("integrations/google-sheets"));
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(t, e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={s.title} hint={s.hint}>
+      {info === undefined && <p className="text-sm text-muted">…</p>}
+      {info && !info.enabled && <button type="button" className="btn-secondary btn-sm w-fit" disabled={busy} onClick={() => act(() => api.post<SheetsInfo>("integrations/google-sheets"))}>{s.start}</button>}
+      {info && info.enabled && (
+        <div className="space-y-3">
+          {info.connected ? (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">✓ {s.connected}</p>
+              <p className="text-sm text-muted">{s.lastSync}: {info.last_sync_at ? new Date(info.last_sync_at).toLocaleString() : s.never} · {s.rows}: {info.synced_count}</p>
+              {info.last_error && <p className="text-sm text-danger">{s.lastError}: {info.last_error}</p>}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => act(async () => { const r = await api.post<{ ok: boolean; error: string | null }>("integrations/google-sheets/check"); return r; }, s.checkOk)}>{s.check}</button>
+                <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => act(async () => { await api.post("integrations/google-sheets/resync"); }, s.resyncDone)}>{s.resync}</button>
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setShowScript(!showScript)}>{s.showScript}</button>
+                <button type="button" className="btn-danger btn-sm ml-auto" disabled={busy} onClick={() => act(() => api.del<SheetsInfo>("integrations/google-sheets"))}>{s.disconnect}</button>
+              </div>
+            </div>
+          ) : (
+            <ol className="list-decimal space-y-1 pl-5 text-sm">{s.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+          )}
+          {(!info.connected || showScript) && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-sm font-medium">{s.script}<CopyButton text={info.script} label={t.common.copy} copied={t.common.copied} /></div>
+              <textarea readOnly aria-label={s.script} className="input h-40 w-full font-mono text-xs" value={info.script} onFocus={(e) => e.currentTarget.select()} />
+            </div>
+          )}
+          {!info.connected && (
+            <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); act(() => api.post<SheetsInfo>("integrations/google-sheets/connect", { url })); }}>
+              <input aria-label={s.urlLabel} className="input min-w-0 flex-1" required type="url" placeholder="https://script.google.com/macros/s/…/exec" value={url} onChange={(e) => setUrl(e.target.value)} />
+              <button className="btn-primary btn-sm" disabled={busy}>{s.connect}</button>
+            </form>
+          )}
+          <p className="text-xs text-muted">{s.note}</p>
+        </div>
+      )}
+      {msg && <p className={`mt-2 text-sm ${msg.ok ? "" : "text-danger"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+    </Panel>
+  );
+}
 
 interface Data {
   tools: { id: string; name: string; description: string; url: string; method: string; enabled: boolean }[];
@@ -81,6 +158,7 @@ export function IntegrationsTab() {
           <button className="btn-secondary btn-sm">+ {t.dash.integrations.addWebhook}</button>
         </form>
       </Panel>
+      <SheetsPanel />
       <p className="text-sm text-muted">{t.dash.integrations.soon}</p>
     </div>
   );

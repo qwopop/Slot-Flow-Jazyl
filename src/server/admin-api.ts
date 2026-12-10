@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
+import { checkSheets, connectSheets, disconnectSheets, queueSheetSync, resyncSheets, sheetsInfo, startSheets } from "./integrations/google-sheets";
 import { disconnectWhatsappQr, startWhatsappQr, whatsappQrInfo } from "./channels/whatsapp-qr";
 import { connectMeta, connectSchema as metaConnectSchema, disconnectMeta, metaHealth, metaInfo, type MetaKind } from "./channels/meta-messaging";
 import { connectSchema as whatsappConnectSchema, connectWhatsapp, disconnectWhatsapp, whatsappHealth, whatsappInfo } from "./channels/whatsapp";
@@ -299,6 +300,7 @@ const routes: Record<string, Handler> = {
         phone = CASE WHEN ${data.phone !== undefined} THEN NULLIF(${data.phone ?? ""}, '') ELSE phone END
         WHERE id = ${lead.customer_id}`;
     }
+    await queueSheetSync(p.id, lead.id);
     return { ok: true };
   },
   "GET leads/export": async ({ p }) => {
@@ -456,6 +458,15 @@ const routes: Record<string, Handler> = {
     mcp_url: `${env.appUrl}/api/mcp`,
     api_base: `${env.appUrl}/api/v1`,
   }),
+  "GET integrations/google-sheets": async ({ p }) => sheetsInfo(p.id),
+  "POST integrations/google-sheets": async ({ p }) => startSheets(p.id),
+  "POST integrations/google-sheets/connect": async ({ req, p }) => connectSheets(p.id, (await body(req, z.object({ url: z.string().trim().max(500) }))).url),
+  "POST integrations/google-sheets/check": async ({ p }) => checkSheets(p.id),
+  "POST integrations/google-sheets/resync": async ({ p }) => resyncSheets(p.id),
+  "DELETE integrations/google-sheets": async ({ p }) => {
+    await disconnectSheets(p.id);
+    return { enabled: false };
+  },
   "POST integrations/tools": async ({ req, p }) => {
     const t = await body(req, z.object({ name: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), description: z.string().trim().min(5).max(500), url: z.string().url().max(1000), method: z.enum(["GET", "POST"]), secret: z.string().max(200).optional() }));
     try {

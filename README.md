@@ -77,14 +77,14 @@ Tests: `createdb slotflow_test`, `npm run db:migrate -- --url postgres://postgre
 ## Architecture
 
 - `src/server/engine/` – message pipeline: ingest → debounce → context building (rules, instruction, facts, hours, prices, FAQ, RAG) → LLM tool loop (save lead, handoff, schedule follow-up, booking, custom tools) → send. Every answer stores a trace shown as "Why this answer?".
-- `src/server/channels/` – channel adapters (Telegram implemented; WhatsApp/Instagram are shown as "soon").
+- `src/server/channels/` – channel adapters (Telegram, WhatsApp, Instagram, Messenger, email and the website widget).
 - `src/server/admin-api.ts` – the owner API behind the dashboard; `/api/v1/*` exposes a documented subset; `/api/mcp` is an MCP server for ChatGPT/Claude (no deletion, customer messages need a code sent to the owner's Telegram).
 - `src/worker/` – job runner: replies, follow-ups, knowledge indexing, notifications, webhooks, 90-day maintenance.
 - `src/i18n/` – typed dictionaries; `src/content/` – niche pages, docs, blog, legal texts in all three languages.
 
 ## Not implemented (yet)
 
-WhatsApp and Instagram channels, CRM integrations (amoCRM, Bitrix24, …) and Google Calendar OAuth (an iCal feed is provided instead). Landing counters are real data from the database. SlotFlow takes no payments by design: bookings are logged and the owner is notified instead.
+CRM integrations (amoCRM, Bitrix24, …) and Google Calendar OAuth (an iCal feed is provided instead). Landing counters are real data from the database. SlotFlow takes no payments by design: bookings are logged and the owner is notified instead.
 
 ## Deploy notes
 
@@ -147,3 +147,8 @@ Safety rules built in: only people who wrote first are answered; no follow-up re
 
 Settings: `WHATSAPP_QR_ENABLED=0` switches the feature off (for a public server you may prefer this), `WHATSAPP_QR_MAX_SESSIONS` (default 20) limits how many numbers one worker holds. Needs `npm install` and `npm run db:migrate` (migration `005_whatsapp_qr.sql`). The library's signal dependency (`libsignal`) is installed from GitHub over https and is GPL-3.0 licensed; keep that in mind if you distribute the software.
 
+## Google Sheets
+
+Dashboard → Integrations → "Google Sheets". Every lead is written as a row into the owner's own Google spreadsheet and the same row is updated when the lead changes (created by the bot, edited or re-statused in the dashboard). No Google Cloud project or OAuth is needed: SlotFlow generates a small Google Apps Script (with a per-project secret) that the owner pastes into Extensions → Apps Script and deploys as a Web app (Execute as: Me, access: Anyone). The owner pastes the resulting `…/exec` URL; SlotFlow sends a test call, stores the URL, and sends all existing leads.
+
+Details: rows are matched by lead ID (column A), so re-sending never duplicates; cells are written as plain text (a phone starting with `+` or text starting with `=` stays literal); the header row and sheet name follow the project's language; leads from the dashboard test chat are skipped; failed sends are retried by the job queue and the last error is shown in the panel. Only the URL host `script.google.com` is accepted and redirects are followed only to Google domains. Only leads are sent (not bookings or chats). Needs `npm run db:migrate` (migration `006_google_sheets.sql`) and the worker running.
