@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorText, fmtDate, useDash, useLoad } from "./shared";
 import { TraceModal } from "./TraceModal";
 
@@ -72,11 +72,27 @@ export function DialogsTab({ initial }: { initial?: string }) {
   }
 
   const c = detail.data?.conversation;
+
+  // The message list scrolls on its own; stay pinned to the newest message unless the owner scrolled up to read history.
+  const logRef = useRef<HTMLDivElement>(null);
+  const pinned = useRef(true);
+  const onLogScroll = () => {
+    const el = logRef.current;
+    if (el) pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
+  useEffect(() => {
+    pinned.current = true; // opening another conversation starts at the bottom
+  }, [selected]);
+  const messageCount = detail.data?.messages.length ?? 0;
+  useEffect(() => {
+    const el = logRef.current;
+    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+  }, [messageCount, selected, detail.data?.conversation.id]);
   const label = (r: { name: string | null; username: string | null; phone: string | null }) => r.name || (r.username ? `@${r.username}` : r.phone || "—");
 
   return (
-    <div className="grid min-h-[36rem] gap-4 lg:grid-cols-[20rem_1fr]">
-      <div className={`card flex flex-col overflow-hidden ${selected ? "hidden lg:flex" : "flex"}`}>
+    <div className="grid h-[calc(100dvh-14rem)] min-h-[32rem] grid-rows-1 gap-4 lg:grid-cols-[20rem_1fr]">
+      <div className={`card flex min-h-0 flex-col overflow-hidden ${selected ? "hidden lg:flex" : "flex"}`}>
         <div className="space-y-2 border-b border-line p-3">
           <div className="flex flex-wrap gap-1" role="tablist">
             {FILTERS.map((x) => (
@@ -110,7 +126,7 @@ export function DialogsTab({ initial }: { initial?: string }) {
         </ul>
       </div>
 
-      <div className={`card flex flex-col overflow-hidden ${selected ? "flex" : "hidden lg:flex"}`}>
+      <div className={`card flex min-h-0 flex-col overflow-hidden ${selected ? "flex" : "hidden lg:flex"}`}>
         {!selected || !c ? (
           <p className="m-auto text-sm text-muted">{selected ? t.common.loading : t.dash.dialogs.select}</p>
         ) : (
@@ -129,9 +145,9 @@ export function DialogsTab({ initial }: { initial?: string }) {
                 )}
               </div>
             </div>
-            <div className="grid flex-1 overflow-hidden xl:grid-cols-[1fr_16rem]">
+            <div className="grid min-h-0 flex-1 overflow-hidden xl:grid-cols-[1fr_16rem]">
               <div className="flex min-h-0 flex-col">
-                <div className="flex-1 space-y-2 overflow-y-auto bg-slate-50 p-4" role="log">
+                <div ref={logRef} onScroll={onLogScroll} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-slate-50 p-4" role="log">
                   {detail.data!.messages.map((m) => (
                     <div key={m.id} className={`flex flex-col ${m.direction === "in" ? "items-start" : "items-end"}`}>
                       <p className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm ${m.direction === "in" ? "border border-line bg-white" : m.sender === "owner" ? "bg-slate-800 text-white" : "bg-brand text-white"}`}>
