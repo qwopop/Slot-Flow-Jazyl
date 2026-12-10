@@ -7,6 +7,7 @@ import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
 import { leadChanged } from "./integrations";
+import { checkBitrix, connectBitrix, disconnectBitrix, resyncBitrix, saveBitrixSettings, bitrixInfo } from "./integrations/bitrix24";
 import { checkAmo, connectAmo, disconnectAmo, resyncAmo, saveAmoSettings, amoInfo } from "./integrations/amocrm";
 import { notifyBotUsername } from "./notify-bot";
 import { getDict } from "@/i18n";
@@ -485,6 +486,22 @@ const routes: Record<string, Handler> = {
   "POST integrations/google-sheets/resync": async ({ p }) => resyncSheets(p.id),
   "DELETE integrations/google-sheets": async ({ p }) => {
     await disconnectSheets(p.id);
+    return { enabled: false };
+  },
+  "GET integrations/bitrix24": async ({ p }) => bitrixInfo(p.id),
+  "POST integrations/bitrix24/connect": async ({ req, p }) => {
+    const b = await body(req, z.object({ webhook: z.string().trim().max(300), entity: z.enum(["lead", "deal"]).default("lead") }));
+    return connectBitrix(p.id, b.webhook, b.entity);
+  },
+  "PUT integrations/bitrix24": async ({ req, p }) => {
+    const s = z.string().max(100).nullable().optional();
+    const b = await body(req, z.object({ entity: z.enum(["lead", "deal"]), pipeline_id: z.string().max(20), status_map: z.object({ new: s, in_progress: s, won: s, lost: s }) }));
+    return saveBitrixSettings(p.id, b);
+  },
+  "POST integrations/bitrix24/check": async ({ p }) => checkBitrix(p.id),
+  "POST integrations/bitrix24/resync": async ({ p }) => resyncBitrix(p.id),
+  "DELETE integrations/bitrix24": async ({ p }) => {
+    await disconnectBitrix(p.id);
     return { enabled: false };
   },
   "GET integrations/amocrm": async ({ p }) => amoInfo(p.id),

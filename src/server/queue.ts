@@ -9,7 +9,8 @@ export type JobType =
   | "maintenance.inactive"
   | "wa_qr.send"
   | "sheets.sync"
-  | "amo.sync";
+  | "amo.sync"
+  | "bitrix.sync";
 
 export interface EnqueueOptions {
   runAt?: Date;
