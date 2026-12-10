@@ -242,12 +242,16 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
 
       {/* 9. Niches */}
       <Section id="niches" eyebrow={t.nichesSection.eyebrow} title={t.nichesSection.title} subtitle={t.nichesSection.subtitle}>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURED_NICHES.map((n) => (
             <li key={n.slug}>
-              <Link href={h(`/for/${n.slug}`)} className="card block h-full p-5 transition-colors hover:border-brand">
-                <h3 className="font-medium">{n.name[locale]}</h3>
-                <p className="mt-2 line-clamp-3 text-sm text-muted">{n.tagline?.[locale]}</p>
+              <Link href={h(`/for/${n.slug}`)} className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand">
+                <span className="block aspect-[4/3] overflow-hidden rounded-2xl bg-line">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/niches/${n.slug}.jpg`} alt="" loading="lazy" width={614} height={454} className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]" />
+                </span>
+                <h3 className="mt-4 text-lg font-medium tracking-[-0.01em] transition-colors group-hover:text-brand">{n.name[locale]}</h3>
+                <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted">{n.tagline?.[locale]}</p>
               </Link>
             </li>
           ))}
