@@ -21,11 +21,27 @@ export const env = {
     if (p === "openai" || p === "mock") return p;
     return process.env.OPENAI_API_KEY ? "openai" : "mock";
   },
+  /** LLM_PROVIDER=mock forces the offline provider even if keys are present (dev / tests). */
+  get forceMock() {
+    return process.env.LLM_PROVIDER === "mock";
+  },
   get openaiKey() {
     return process.env.OPENAI_API_KEY || "";
   },
   get openaiBaseUrl() {
     return (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
+  },
+  get geminiKey() {
+    return process.env.GEMINI_API_KEY || "";
+  },
+  get geminiBaseUrl() {
+    return (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/$/, "");
+  },
+  get openrouterKey() {
+    return process.env.OPENROUTER_API_KEY || "";
+  },
+  get openrouterBaseUrl() {
+    return (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, "");
   },
   get defaultModel() {
     return process.env.DEFAULT_MODEL || "gpt-4.1-mini";

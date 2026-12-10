@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { FREE_TIER_IDS } from "./models-client";
 import { f, Panel, SaveBar, Toggle, useDash, useLoad, useSaver } from "./shared";
 
 interface PriceRow {
@@ -114,7 +113,7 @@ export function SettingsTab() {
             <label className="label" htmlFor="s-model">{t.dash.settings.model}</label>
             <select id="s-model" className="input" value={form.model} onChange={(e) => set("model", e.target.value)}>
               {info.models.map((m) => (
-                <option key={m.id} value={m.id}>{m.label}{!FREE_TIER_IDS.has(m.id) && !p.has_own_api_key ? ` — ${t.dash.settings.modelOwnKeyOnly}` : ""}</option>
+                <option key={m.id} value={m.id}>{m.label}{!m.free && !p.has_own_api_key ? ` — ${t.dash.settings.modelOwnKeyOnly}` : ""}</option>
               ))}
             </select>
           </div>

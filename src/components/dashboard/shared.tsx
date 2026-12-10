@@ -35,7 +35,7 @@ export interface ProjectInfo {
   channels: { id: string; type: string; external_name: string | null; status: string; last_error: string | null; last_event_at: string | null }[];
   notification_destinations: { id: string; chat_id: string; title: string | null; created_at: string }[];
   counts: { needs_human: number; new_leads: number; unanswered: number };
-  models: { id: string; label: string }[];
+  models: { id: string; label: string; free: boolean }[];
   notify_bot: { username: string; link: string } | null;
   llm_provider: string;
   kill_switch: boolean;

@@ -4,8 +4,8 @@ import { sql } from "../db";
 import { env } from "../env";
 import { detectLanguage, LANGUAGE_NAMES, type ReplyLanguage } from "../lang";
 import { extractFromFile } from "../knowledge/extract";
-import { getProvider } from "../llm";
-import { estimateCost, FREE_TIER_MODELS, modelInfo } from "../llm/models";
+import { chatWithFallback, describeImageWithFallback, getProvider } from "../llm";
+import { estimateCost, modelInfo } from "../llm/models";
 import type { ChatMessage, ToolCall } from "../llm/types";
 import { log } from "../logger";
 import { getProject, ownApiKey, type Project } from "../projects";
@@ -60,7 +60,7 @@ async function preprocessMedia(p: Project, channel: ChannelRow | null, msgs: { i
         const { buf } = await adapter.downloadMedia(channel, m.media_ref);
         const dataUrl = `data:image/jpeg;base64,${buf.toString("base64")}`;
         if (modelInfo(p.model).vision) out.images.push(dataUrl);
-        const desc = await provider.describeImage(dataUrl, p.model, language);
+        const desc = await describeImageWithFallback(dataUrl, p.model, language, ownApiKey(p));
         const content = `${m.content ? m.content + "\n" : ""}[image: ${desc}]`;
         await sql`UPDATE messages SET content = ${content} WHERE id = ${m.id}`;
         m.content = content;
@@ -149,8 +149,8 @@ export async function generateAndSend(conversationId: string, opts: GenerateOpti
     const custom = (await sql`SELECT * FROM custom_tools WHERE project_id = ${p.id} AND enabled`) as unknown as CustomTool[];
     const tools = mode === "followup" ? [] : toolDefinitions(p, custom);
     const key = ownApiKey(p);
-    const model = key || FREE_TIER_MODELS.has(p.model) ? p.model : env.defaultModel;
-    const provider = getProvider(key);
+    let model = p.model;
+    let providerName = "";
 
     const messages: ChatMessage[] = [...ctx.messages];
     const toolTrace: { name: string; arguments: Record<string, unknown>; result: unknown }[] = [];
@@ -158,7 +158,10 @@ export async function generateAndSend(conversationId: string, opts: GenerateOpti
     let tokensOut = 0;
     let finalText = "";
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-      const r = await provider.chat({ model, messages, tools: round < MAX_TOOL_ROUNDS ? tools : [] });
+      const r = await chatWithFallback({ model, messages, tools: round < MAX_TOOL_ROUNDS ? tools : [] }, key);
+      if (r.model !== model) log.warn("llm_fallback_model_used", { wanted: model, used: r.model });
+      model = r.model;
+      providerName = modelInfo(model).provider;
       tokensIn += r.usage.tokensIn;
       tokensOut += r.usage.tokensOut;
       if (!r.toolCalls.length) {
@@ -208,7 +211,7 @@ export async function generateAndSend(conversationId: string, opts: GenerateOpti
     if (channel && !isLocal) {
       externalId = await adapterFor(channel.type).sendText(channel, (await customerExternalId(conv.customer_id))!, finalText);
     }
-    const trace = { ...ctx.trace, model, provider: provider.name, toolCalls: toolTrace, tokensIn, tokensOut, costUsd: cost };
+    const trace = { ...ctx.trace, model, requestedModel: p.model, provider: providerName, toolCalls: toolTrace, tokensIn, tokensOut, costUsd: cost };
     const [saved] = await sql`
       INSERT INTO messages (project_id, conversation_id, direction, sender, type, content, external_id, language, is_followup, tokens_in, tokens_out, cost_usd, trace)
       VALUES (${p.id}, ${conversationId}, 'out', 'bot', 'text', ${finalText}, ${externalId ? `out:${externalId}` : null}, ${language},

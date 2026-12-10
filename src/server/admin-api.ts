@@ -17,6 +17,7 @@ import { usageToday } from "./engine/usage";
 import { cancelFollowups } from "./engine/followups";
 import { extractFromFile } from "./knowledge/extract";
 import { MODELS } from "./llm/models";
+import { offeredModels } from "./llm";
 import { enqueue } from "./queue";
 import { rateLimit } from "./ratelimit";
 import { assertPublicUrl } from "./safe-fetch";
@@ -86,7 +87,7 @@ const routes: Record<string, Handler> = {
       channels,
       notification_destinations: dests,
       counts,
-      models: MODELS,
+      models: offeredModels(),
       notify_bot: env.notifyBotUsername ? { username: env.notifyBotUsername, link: `https://t.me/${env.notifyBotUsername}?start=${p.notify_code}` } : null,
       llm_provider: env.llmProvider,
       kill_switch: env.killSwitch,
