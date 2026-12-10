@@ -16,9 +16,9 @@ export default async function CreatePage({ params }: PageProps<"/[lang]/create">
   if (!isLocale(lang)) notFound();
   const t = getDict(lang);
   return (
-    <div className="container-x max-w-3xl py-12">
-      <h1 className="h2">{t.create.title}</h1>
-      <p className="mb-8 mt-2 text-muted">{t.create.subtitle}</p>
+    <div className="container-x py-12">
+      <h1 className="h2 max-w-3xl">{t.create.title}</h1>
+      <p className="mb-8 mt-2 max-w-3xl text-muted">{t.create.subtitle}</p>
       <CreateWizard locale={lang} t={t} />
     </div>
   );

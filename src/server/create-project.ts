@@ -5,6 +5,7 @@ import { sql } from "./db";
 import { env } from "./env";
 import { HttpError } from "./http";
 import { generateBot } from "./engine/generate";
+import { parseHours, profileFacts, profileSchema } from "./engine/interview";
 import { enqueue } from "./queue";
 import { createProject, publicProject } from "./projects";
 import { rateLimit } from "./ratelimit";
@@ -14,6 +15,8 @@ export const createSchema = z.object({
   locale: z.enum(["en", "kk", "ru"]),
   timezone: z.string().max(64).optional(),
   website: z.string().trim().max(300).optional(),
+  /** Answers collected by the onboarding chat. When present they override what the generator would guess. */
+  profile: profileSchema.optional(),
   captcha: z.string().min(1).max(4000),
 });
 
@@ -32,10 +35,19 @@ export async function createProjectFromRequest(input: z.infer<typeof createSchem
       /* keep default */
     }
   }
-  const gen = await generateBot(input.description, input.locale, input.website);
+  const prof = input.profile;
+  const gen = await generateBot(prof?.business || input.description, input.locale, prof?.website || input.website);
+  if (prof) {
+    if (prof.name) gen.name = prof.name;
+    else if (!/[«"“']/.test(prof.business) && prof.business.length <= 60) gen.name = prof.business;
+    if (prof.services.length) gen.priceItems = prof.services.filter((s) => s.name).map((s) => ({ name: s.name, price: s.price }));
+    const hrs = parseHours(prof.hours);
+    if (hrs) gen.workingHours = hrs;
+    gen.prompt += profileFacts(prof, input.locale);
+  }
   const { project, token } = await createProject({
     name: gen.name,
-    description: input.description,
+    description: prof?.business || input.description,
     niche: gen.niche,
     uiLanguage: input.locale,
     timezone: tz,

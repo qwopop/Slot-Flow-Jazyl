@@ -26,6 +26,22 @@ npm run dev:all                   # web on :3000 + worker
 
 Without `OPENAI_API_KEY` the app runs with a deterministic offline provider (simple rules over your price list, FAQ and knowledge base), so everything can be tried without any external service.
 
+The "Create bot" page is a chat: the assistant asks about the business, services and prices, hours, address and phone, fills a card live, and builds the bot from the answers. With an AI key the model chooses the questions; without one a fixed set of questions is used.
+
+### Using Google Gemini instead of OpenAI
+
+Get a key at https://aistudio.google.com/apikey and put this in `.env`:
+
+```
+LLM_PROVIDER=openai
+OPENAI_API_KEY=<your Gemini key>
+OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+DEFAULT_MODEL=gemini-2.5-flash
+EMBEDDING_MODEL=gemini-embedding-001
+```
+
+(Voice-message transcription is OpenAI-only and stays off with Gemini.)
+
 ## Configuration
 
 See `.env.example`. The important ones:

@@ -14,12 +14,14 @@ import { NotifySetup } from "@/components/dashboard/NotificationsTab";
 import { CopyButton, DashCtx, errorText, f, type ProjectInfo } from "@/components/dashboard/shared";
 import { TestChat } from "@/components/dashboard/TestChat";
 import { PriceInput } from "@/components/PriceInput";
+import { InterviewChat, type Profile } from "./InterviewChat";
 
 type Price = { name: string; price: string };
 
 export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
   const c = t.create;
   const [step, setStep] = useState(0);
+  const [manual, setManual] = useState(false);
   const [desc, setDesc] = useState("");
   const [website, setWebsite] = useState("");
   const detectedTz = useBrowserValue(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Almaty", "Asia/Almaty");
@@ -43,8 +45,8 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
     setInfo(await api.get<ProjectInfo>("project"));
   }
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
+  async function create(e: React.FormEvent | null, profile?: Profile) {
+    e?.preventDefault();
     setErr(null);
     try {
       setBusy(c.captchaWorking);
@@ -53,7 +55,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
       const res = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description: desc, locale, timezone: tz, captcha, website: website.trim() || undefined }),
+        body: JSON.stringify({ description: profile?.business || desc, locale, timezone: tz, captcha, website: profile?.website || website.trim() || undefined, profile }),
       });
       const data = await res.json();
       if (!res.ok) throw new ApiError(res.status, data.error || "error", data.message || "");
@@ -90,7 +92,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
 
   const steps = c.steps;
   const body = (
-    <>
+    <div className={step === 0 && !manual ? "" : "max-w-3xl"}>
       <ol className="mb-8 flex flex-wrap gap-2" aria-label="steps">
         {steps.map((s, i) => (
           <li key={s} aria-current={i === step ? "step" : undefined} className={`chip ${i === step ? "bg-brand text-white" : i < step ? "bg-brand-soft text-brand" : ""}`}>
@@ -99,8 +101,15 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
         ))}
       </ol>
 
-      {step === 0 && (
-        <form onSubmit={create} className="card p-6">
+      {step === 0 && !manual && (
+        <>
+          <InterviewChat locale={locale} t={t} busy={busy} onCreate={(p) => create(null, p)} onManual={() => setManual(true)} />
+          <div ref={captchaBox} className="mt-4" />
+        </>
+      )}
+
+      {step === 0 && manual && (
+        <form onSubmit={(e) => create(e)} className="card p-6">
           <h2 className="text-xl font-bold">{c.describeTitle}</h2>
           <p className="mt-1 text-sm text-muted">{c.describeHint}</p>
           <label htmlFor="desc" className="sr-only">{c.describeTitle}</label>
@@ -117,6 +126,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
           <input id="tz" className="input max-w-xs" value={tz} onChange={(e) => setTz(e.target.value)} />
           <div ref={captchaBox} className="mt-4" />
           <button className="btn-primary mt-4" disabled={!!busy || desc.trim().length < 3}>{busy || c.generate}</button>
+          <button type="button" className="ml-3 mt-4 text-sm text-muted underline-offset-2 hover:text-brand hover:underline" onClick={() => setManual(false)}>{c.interview.chat}</button>
         </form>
       )}
 
@@ -197,7 +207,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
       )}
 
       {err && <p className="mt-4 text-sm text-danger" role="alert">{err}</p>}
-    </>
+    </div>
   );
 
   if (!api || !info || !token) return body;
