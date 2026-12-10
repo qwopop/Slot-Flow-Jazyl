@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
+import { disableWebChannel, enableWebChannel, saveWebConfig, webChannelInfo, widgetConfigSchema } from "./channels/web";
 import { encrypt, randomSecret } from "./crypto";
 import { sql } from "./db";
 import { env } from "./env";
@@ -233,7 +234,7 @@ const routes: Record<string, Handler> = {
     if (!c) throw new HttpError(404, "not_found");
     const ch = c.channel_id ? await getChannel(c.channel_id) : null;
     let externalId: string | undefined;
-    if (ch && ch.type !== "test" && ch.type !== "demo") {
+    if (ch && ch.type !== "test" && ch.type !== "demo" && ch.type !== "web") {
       try {
         externalId = await adapterFor(ch.type).sendText(ch, c.external_id, text);
       } catch (e) {
@@ -354,6 +355,20 @@ const routes: Record<string, Handler> = {
   },
   "DELETE channels/telegram": async ({ p }) => {
     await disconnectTelegram(p.id);
+    return { ok: true };
+  },
+  "GET channels/web": async ({ p }) => webChannelInfo(p.id),
+  "POST channels/web": async ({ p }) => {
+    await enableWebChannel(p.id);
+    return webChannelInfo(p.id);
+  },
+  "PUT channels/web": async ({ req, p }) => {
+    const config = await body(req, widgetConfigSchema);
+    await saveWebConfig(p.id, config);
+    return webChannelInfo(p.id);
+  },
+  "DELETE channels/web": async ({ p }) => {
+    await disableWebChannel(p.id);
     return { ok: true };
   },
   "GET channels/health": async ({ p }) => {

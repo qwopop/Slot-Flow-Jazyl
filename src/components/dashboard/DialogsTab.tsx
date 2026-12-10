@@ -88,7 +88,7 @@ export function DialogsTab({ initial }: { initial?: string }) {
     const el = logRef.current;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
   }, [messageCount, selected, detail.data?.conversation.id]);
-  const label = (r: { name: string | null; username: string | null; phone: string | null }) => r.name || (r.username ? `@${r.username}` : r.phone || "—");
+  const label = (r: { name: string | null; username: string | null; phone: string | null; channel?: string }) => r.name || (r.username ? `@${r.username}` : r.phone || (r.channel === "web" ? t.dash.dialogs.webVisitor : "—"));
 
   return (
     <div className="grid h-[calc(100dvh-14rem)] min-h-[32rem] grid-rows-1 gap-4 lg:grid-cols-[20rem_1fr]">

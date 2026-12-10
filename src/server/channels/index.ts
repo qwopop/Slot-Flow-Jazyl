@@ -16,7 +16,7 @@ const telegramAdapter: ChannelAdapter = {
   },
 };
 
-/** Test chat (dashboard) and landing demo: replies are only stored in the database and read by the UI. */
+/** Test chat, landing demo and the website widget: replies are only stored in the database and read by the UI (the widget polls). */
 const localAdapter: ChannelAdapter = {
   async sendText() {
     return undefined;
@@ -39,7 +39,7 @@ export function adapterFor(type: ChannelType): ChannelAdapter {
   const o = overrides.get(type);
   if (o) return o;
   if (type === "telegram") return telegramAdapter;
-  if (type === "test" || type === "demo") return localAdapter;
+  if (type === "test" || type === "demo" || type === "web") return localAdapter;
   throw new Error(`channel_not_supported:${type}`);
 }
 

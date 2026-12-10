@@ -89,3 +89,14 @@ WhatsApp and Instagram channels, CRM integrations (amoCRM, Bitrix24, …) and Go
 ## Deploy notes
 
 Run the web process and the worker (`npm run worker`) against the same database, behind HTTPS. Set `APP_URL`, run `npm run db:migrate` on each release, and `npm run notify:setup` once for the notification bot.
+
+## Website chat widget
+
+Dashboard → Channels → "Website chat" creates a public key and an embed snippet:
+
+```html
+<script src="https://YOUR-APP/widget.js" data-key="PUBLIC_KEY" async></script>
+```
+
+The script (`public/widget.js`) adds a chat button; the chat itself is the page `/widget/<key>` shown in an iframe (the only page allowed to be framed). Visitors are identified by a random session id kept in their browser; replies are read by polling `/api/widget/<key>`. Needs `npm run db:migrate` (migration `002_web_channel.sql`) and the worker running, like any other channel.
+

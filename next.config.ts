@@ -20,7 +20,17 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      // Everything except the embeddable chat may not be framed by other sites.
+      { source: "/:path((?!widget/).*)", headers: securityHeaders },
+      // The website chat is meant to be embedded in customers' websites.
+      {
+        source: "/widget/:key",
+        headers: [
+          ...securityHeaders.filter((h) => h.key !== "X-Frame-Options" && h.key !== "Referrer-Policy"),
+          { key: "Content-Security-Policy", value: "frame-ancestors *" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
       // The admin dashboard URL contains the secret token: never leak it via Referer.
       { source: "/:lang/bot/:token*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];

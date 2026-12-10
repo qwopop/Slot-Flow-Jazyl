@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { errorText, f, Panel, useDash } from "./shared";
+import { useEffect, useState } from "react";
+import { CopyButton, errorText, f, Panel, useDash } from "./shared";
 
 export function TelegramConnect({ onDone }: { onDone?: (username: string) => void }) {
   const { api, t, info, reload } = useDash();
@@ -53,6 +53,100 @@ export function TelegramConnect({ onDone }: { onDone?: (username: string) => voi
   );
 }
 
+interface WebInfo {
+  public_key: string;
+  snippet: string;
+  app_url: string;
+  config: { title?: string; greeting?: string; color?: string; position?: "left" | "right" };
+}
+
+function WebChatPanel() {
+  const { api, t, reload } = useDash();
+  const w = t.dash.channels.web;
+  const [info, setInfo] = useState<WebInfo | null | undefined>(undefined);
+  const [form, setForm] = useState({ title: "", greeting: "", color: "#0f7b63", position: "right" as "left" | "right" });
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const apply = (d: WebInfo | null) => {
+    setInfo(d);
+    if (d) setForm({ title: d.config.title ?? "", greeting: d.config.greeting ?? "", color: d.config.color ?? "#0f7b63", position: d.config.position ?? "right" });
+  };
+  useEffect(() => {
+    api.get<WebInfo | null>("channels/web").then(apply, () => setInfo(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function run(fn: () => Promise<WebInfo | null | void>, ok?: () => void) {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await fn();
+      if (r !== undefined) apply(r);
+      await reload();
+      ok?.();
+    } catch (e) {
+      setErr(errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={w.title} hint={w.hint}>
+      {info === undefined ? (
+        <p className="text-sm text-muted">{t.common.loading}</p>
+      ) : !info ? (
+        <button type="button" className="btn-primary" disabled={busy} onClick={() => run(() => api.post<WebInfo>("channels/web"))}>{w.enable}</button>
+      ) : (
+        <div className="space-y-6">
+          <div>
+            <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-muted">{w.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+            <p className="label">{w.code}</p>
+            <pre className="mb-2 overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs text-slate-100"><code>{info.snippet}</code></pre>
+            <div className="flex flex-wrap gap-2">
+              <CopyButton text={info.snippet} label={w.copy} copied={w.copied} />
+              <a className="btn-secondary btn-sm" href={`${info.app_url}/widget/${info.public_key}`} target="_blank" rel="noreferrer">{w.preview}</a>
+            </div>
+            <p className="mt-2 text-xs text-muted">{w.hostHint}</p>
+          </div>
+
+          <form className="grid gap-4 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run(() => api.put<WebInfo>("channels/web", { title: form.title, greeting: form.greeting, color: form.color, position: form.position }), () => { setSaved(true); setTimeout(() => setSaved(false), 2000); }); }}>
+            <h3 className="font-semibold md:col-span-2">{w.settings}</h3>
+            <div>
+              <label className="label" htmlFor="wc-title">{w.name}</label>
+              <input id="wc-title" className="input" maxLength={60} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              <p className="mt-1 text-xs text-muted">{w.nameHint}</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="wc-color">{w.color}</label>
+              <div className="flex items-center gap-3">
+                <input id="wc-color" type="color" className="h-10 w-14 cursor-pointer rounded border border-line bg-white p-1" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
+                <select aria-label={w.position} className="input max-w-40" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value as "left" | "right" })}>
+                  <option value="right">{w.right}</option>
+                  <option value="left">{w.left}</option>
+                </select>
+              </div>
+            </div>
+            <div className="md:col-span-2">
+              <label className="label" htmlFor="wc-greeting">{w.greeting}</label>
+              <input id="wc-greeting" className="input" maxLength={300} value={form.greeting} onChange={(e) => setForm({ ...form, greeting: e.target.value })} />
+              <p className="mt-1 text-xs text-muted">{w.greetingHint}</p>
+            </div>
+            <div className="flex items-center gap-3 md:col-span-2">
+              <button className="btn-primary" disabled={busy}>{w.save}</button>
+              {saved && <span className="text-sm text-brand" role="status">✓ {w.saved}</span>}
+              <button type="button" className="btn-danger btn-sm ml-auto" disabled={busy} onClick={() => run(async () => { await api.del("channels/web"); return null; })}>{w.disable}</button>
+            </div>
+          </form>
+        </div>
+      )}
+      {err && <p className="mt-2 text-sm text-danger" role="alert">{err}</p>}
+    </Panel>
+  );
+}
+
 export function ChannelsTab() {
   const { t } = useDash();
   return (
@@ -60,6 +154,7 @@ export function ChannelsTab() {
       <Panel title={t.dash.channels.telegram} hint={t.dash.channels.telegramHint}>
         <TelegramConnect />
       </Panel>
+      <WebChatPanel />
       {[t.dash.channels.whatsapp, t.dash.channels.instagram].map((n) => (
         <Panel key={n} title={n}>
           <p className="text-sm text-muted">{t.dash.channels.soon}</p>
