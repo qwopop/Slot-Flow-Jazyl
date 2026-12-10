@@ -7,7 +7,7 @@ import { enqueue } from "../queue";
 import { safeFetch } from "../safe-fetch";
 import * as telegram from "../channels/telegram";
 
-export type NotificationKind = "lead" | "booking" | "handoff" | "limit" | "payment" | "inactive" | "confirm" | "linked" | "info";
+export type NotificationKind = "lead" | "booking" | "handoff" | "limit" | "inactive" | "confirm" | "linked" | "info";
 
 type Vars = Record<string, string | number | undefined | null>;
 
@@ -18,9 +18,9 @@ const TEXTS: Record<NotificationKind, Record<Locale, string>> = {
     kk: "🟢 Жаңа өтінім — {project}\nАты: {name}\nТелефон: {phone}\nСұраныс: {request}\n\nДиалогты ашу: {link}",
   },
   booking: {
-    en: "📅 New booking — {project}\n{service}\nWhen: {time}\nCustomer: {name} {phone}",
-    ru: "📅 Новая запись — {project}\n{service}\nКогда: {time}\nКлиент: {name} {phone}",
-    kk: "📅 Жаңа жазылу — {project}\n{service}\nҚашан: {time}\nКлиент: {name} {phone}",
+    en: "📅 New booking — {project}\n\n👤 {name}\n📞 {phone}\n💼 {service}\n🗓 {weekday}, {date}\n🕐 {time}–{end} ({duration} min)\n💬 {channel}\n\nAll bookings: {link}",
+    ru: "📅 Новая запись — {project}\n\n👤 {name}\n📞 {phone}\n💼 {service}\n🗓 {weekday}, {date}\n🕐 {time}–{end} ({duration} мин)\n💬 {channel}\n\nВсе записи: {link}",
+    kk: "📅 Жаңа жазылу — {project}\n\n👤 {name}\n📞 {phone}\n💼 {service}\n🗓 {weekday}, {date}\n🕐 {time}–{end} ({duration} мин)\n💬 {channel}\n\nБарлық жазылулар: {link}",
   },
   handoff: {
     en: "🙋 A customer needs a human — {project}\nReason: {reason}\nThe bot is silent until you press “Return to bot”.\n\nOpen dialog: {link}",
@@ -31,11 +31,6 @@ const TEXTS: Record<NotificationKind, Record<Locale, string>> = {
     en: "⚠️ {project}: today's free limit of {limit} AI replies is reached. AI replies are paused until tomorrow. Add your own API key in Usage to remove the limit.",
     ru: "⚠️ {project}: дневной бесплатный лимит в {limit} ответов ИИ исчерпан. Ответы ИИ на паузе до завтра. Добавьте свой API-ключ в разделе «Использование», чтобы снять лимит.",
     kk: "⚠️ {project}: бүгінгі {limit} AI-жауаптың тегін лимиті таусылды. AI-жауаптар ертеңге дейін тоқтатылды. Лимитті алып тастау үшін «Пайдалану» бөлімінде өз API-кілтіңізді қосыңыз.",
-  },
-  payment: {
-    en: "💳 Payment received — {project}: {amount}",
-    ru: "💳 Оплата получена — {project}: {amount}",
-    kk: "💳 Төлем алынды — {project}: {amount}",
   },
   inactive: {
     en: "⏳ {project} has had no activity for a long time. Open the dashboard within 7 days or the bot and its data will be deleted.",
@@ -62,6 +57,7 @@ export function renderNotification(kind: NotificationKind, locale: Locale, vars:
   });
 }
 
+/** Where the owner opens their saved bots (the secret admin link is never put in a message). */
 export function dashboardLink(locale: string, conversationId?: string) {
   // The admin token is never put in notifications (Telegram chats can be shared); the owner opens their saved link.
   return `${env.appUrl}/${locale}/my-bots${conversationId ? `?c=${conversationId}` : ""}`;

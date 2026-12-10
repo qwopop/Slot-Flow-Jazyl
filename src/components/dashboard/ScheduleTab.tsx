@@ -12,7 +12,7 @@ interface BookingsData {
 }
 
 export function ScheduleTab() {
-  const { api, t, info, locale, reload } = useDash();
+  const { api, t, info, locale, reload, go } = useDash();
   const [hours, setHours] = useState(info.project.working_hours);
   const [booking, setBooking] = useState(info.project.booking);
   const saver = useSaver();
@@ -61,7 +61,7 @@ export function ScheduleTab() {
         </div>
         <SaveBar t={t} onSave={save} {...saver} />
       </Panel>
-      <Panel title={t.dash.schedule.upcoming}>
+      <Panel title={t.dash.schedule.upcoming} actions={<button type="button" className="btn-secondary btn-sm" onClick={() => go("bookings")}>{t.dash.nav.bookings}</button>}>
         {!data.data?.bookings.length ? <p className="text-sm text-muted">{t.dash.schedule.noBookings}</p> : (
           <ul className="divide-y divide-line">
             {data.data.bookings.map((b) => (

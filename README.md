@@ -64,7 +64,7 @@ Tests: `createdb slotflow_test`, `npm run db:migrate -- --url postgres://postgre
 
 ## Not implemented (yet)
 
-WhatsApp and Instagram channels, Kaspi invoices, CRM integrations (amoCRM, Bitrix24, …) and Google Calendar OAuth (an iCal feed is provided instead). Landing counters are real data from the database; sample cases are labelled as demo.
+WhatsApp and Instagram channels, CRM integrations (amoCRM, Bitrix24, …) and Google Calendar OAuth (an iCal feed is provided instead). Landing counters are real data from the database. SlotFlow takes no payments by design: bookings are logged and the owner is notified instead.
 
 ## Deploy notes
 

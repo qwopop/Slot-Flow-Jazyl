@@ -11,7 +11,7 @@ import { sql } from "./db";
 import { env } from "./env";
 import { HttpError } from "./http";
 import { projectAnalytics, usageByConversation, usageHistory } from "./engine/analytics";
-import { freeSlots } from "./engine/booking";
+import { channelLabel, describeBooking, freeSlots } from "./engine/booking";
 import { testChatReset, testChatSend } from "./engine/testchat";
 import { usageToday } from "./engine/usage";
 import { cancelFollowups } from "./engine/followups";
@@ -265,6 +265,38 @@ const routes: Record<string, Handler> = {
     const bookings = await sql`SELECT * FROM bookings WHERE project_id = ${p.id} AND starts_at > now() - interval '30 days' ORDER BY starts_at LIMIT 500`;
     const slots = p.booking?.enabled ? await freeSlots(p, { days: 7, limit: 40 }) : [];
     return { bookings, slots, ical_url: p.calendar_feed_token ? `${env.appUrl}/api/ical/${p.calendar_feed_token}` : null };
+  },
+  /** The bookings table: every booking with the customer's channel, newest first. */
+  "GET bookings/log": async ({ p }) => {
+    const rows = await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
+      FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
+      WHERE b.project_id = ${p.id} ORDER BY b.starts_at DESC LIMIT 2000`;
+    return { bookings: rows, timezone: p.timezone };
+  },
+  /** CSV for Excel / Google Sheets: semicolon-separated with a BOM, one row per booking. */
+  "GET bookings/export": async ({ p }) => {
+    const rows = await sql`SELECT b.service, b.customer_name, b.phone, b.starts_at, b.ends_at, b.status, b.created_at, c.channel, c.username
+      FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
+      WHERE b.project_id = ${p.id} ORDER BY b.starts_at DESC`;
+    const tz = p.timezone || "Asia/Almaty";
+    const H = {
+      ru: ["Дата", "День недели", "Начало", "Конец", "Минут", "Клиент", "Телефон", "Услуга", "Статус", "Канал", "Создана"],
+      en: ["Date", "Weekday", "Start", "End", "Minutes", "Client", "Phone", "Service", "Status", "Channel", "Created"],
+      kk: ["Күні", "Апта күні", "Басталуы", "Аяқталуы", "Минут", "Клиент", "Телефон", "Қызмет", "Күйі", "Арна", "Жасалды"],
+    }[p.ui_language as "ru" | "en" | "kk"] ?? [];
+    const STATUS = { ru: { confirmed: "Подтверждена", cancelled: "Отменена" }, en: { confirmed: "Confirmed", cancelled: "Cancelled" }, kk: { confirmed: "Расталған", cancelled: "Бас тартылған" } }[p.ui_language as "ru" | "en" | "kk"] ?? {};
+    // Customer-controlled text must not become a spreadsheet formula.
+    const esc = (v: unknown) => {
+      let t = String(v ?? "");
+      if (/^[=+\-@\t\r]/.test(t) && !/^\+?[\d\s()-]+$/.test(t)) t = `'${t}`;
+      return `"${t.replace(/"/g, '""')}"`;
+    };
+    const lines = rows.map((r) => {
+      const d = describeBooking(r, tz, p.ui_language);
+      const created = new Intl.DateTimeFormat("ru-RU", { timeZone: tz, dateStyle: "short", timeStyle: "short" }).format(new Date(r.created_at));
+      return [d.date, d.weekday, d.time, d.end, d.duration, r.customer_name, r.phone, r.service, (STATUS as Record<string, string>)[r.status] ?? r.status, channelLabel(r.channel, r.username), created].map(esc).join(";");
+    });
+    return new Response("\ufeff" + [H.map(esc).join(";"), ...lines].join("\r\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="bookings.csv"` } });
   },
   "PATCH bookings/:id": async ({ req, p, params }) => {
     const data = await body(req, z.object({ status: z.enum(["confirmed", "cancelled"]) }));

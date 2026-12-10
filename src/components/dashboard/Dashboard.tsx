@@ -9,6 +9,7 @@ import { loadBots, saveBot, updateBotName } from "@/lib/bots-storage";
 import { useHash } from "@/lib/browser-hooks";
 import { AnalyticsTab } from "./AnalyticsTab";
 import { AutomationTab } from "./AutomationTab";
+import { BookingsTab } from "./BookingsTab";
 import { ChannelsTab } from "./ChannelsTab";
 import { DialogsTab } from "./DialogsTab";
 import { IntegrationsTab } from "./IntegrationsTab";
@@ -23,7 +24,7 @@ import { DashCtx, type ProjectInfo } from "./shared";
 import { TestChat } from "./TestChat";
 import { UsageMeter, UsageTab } from "./UsageTab";
 
-const TABS = ["dialogs", "leads", "settings", "knowledge", "channels", "automation", "schedule", "integrations", "test", "analytics", "usage", "missing", "notifications", "link"] as const;
+const TABS = ["dialogs", "leads", "bookings", "settings", "knowledge", "channels", "automation", "schedule", "integrations", "test", "analytics", "usage", "missing", "notifications", "link"] as const;
 type Tab = (typeof TABS)[number];
 
 function parseHash(hash: string): { tab: Tab; extra?: string } {
@@ -125,6 +126,7 @@ export function Dashboard({ token, locale, t }: { token: string; locale: Locale;
           <div className="min-w-0">
             {tab === "dialogs" && <DialogsTab key={view.extra} initial={view.extra} />}
             {tab === "leads" && <LeadsTab />}
+            {tab === "bookings" && <BookingsTab />}
             {tab === "settings" && <SettingsTab />}
             {tab === "knowledge" && <KnowledgeTab />}
             {tab === "channels" && <ChannelsTab />}
