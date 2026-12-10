@@ -49,7 +49,7 @@ export const env = {
     return num("DAILY_AI_REPLY_QUOTA", 200);
   },
   get maxBotsPerIpPerDay() {
-    return num("MAX_BOTS_PER_IP_PER_DAY", 5);
+    return num("MAX_BOTS_PER_IP_PER_DAY", 20);
   },
   get demoPerIpPerHour() {
     return num("DEMO_MESSAGES_PER_IP_PER_HOUR", 40);

@@ -24,8 +24,22 @@ export const createSchema = z.object({
 export async function createProjectFromRequest(input: z.infer<typeof createSchema>, ip: string) {
   if (!(await verifyCaptcha(input.captcha, ip))) throw new HttpError(400, "captcha_failed");
   const ipHash = hashIp(ip);
-  const rl = await rateLimit(`create:${ipHash}`, env.maxBotsPerIpPerDay, 86400);
-  if (!rl.ok) throw new HttpError(429, "daily_creation_limit");
+  // The daily cap protects the public site; it is not applied while developing locally.
+  const limited = process.env.NODE_ENV === "production";
+  if (limited) {
+    const rl = await rateLimit(`create:${ipHash}`, env.maxBotsPerIpPerDay, 86400);
+    if (!rl.ok) throw new HttpError(429, "daily_creation_limit");
+  }
+  try {
+    return await build(input, ipHash);
+  } catch (err) {
+    // A failed creation must not use up the visitor's daily quota.
+    if (limited) await refundCreation(ipHash);
+    throw err;
+  }
+}
+
+async function build(input: z.infer<typeof createSchema>, ipHash: string) {
   let tz = "Asia/Almaty";
   if (input.timezone) {
     try {
@@ -68,4 +82,9 @@ export async function createProjectFromRequest(input: z.infer<typeof createSchem
     await enqueue("index_document", { documentId: doc.id });
   }
   return { token, project: publicProject(project) };
+}
+
+async function refundCreation(ipHash: string) {
+  const windowStart = new Date(Math.floor(Date.now() / 86400000) * 86400000);
+  await sql`UPDATE rate_limits SET count = GREATEST(count - 1, 0) WHERE key = ${`create:${ipHash}`} AND window_start = ${windowStart}`.catch(() => {});
 }
