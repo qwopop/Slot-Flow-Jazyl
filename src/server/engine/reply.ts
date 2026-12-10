@@ -191,7 +191,7 @@ export async function generateAndSend(conversationId: string, opts: GenerateOpti
 
     // Step 8: natural pacing + typing indicator (never in the dashboard test chat).
     const isLocal = !channel || channel.type === "test" || channel.type === "demo" || channel.type === "web";
-    if (env.pacing && !opts.noPacing && !isLocal && mode === "reply" && pending.length) {
+    if (env.pacing && !opts.noPacing && !isLocal && channel!.type !== "email" && mode === "reply" && pending.length) {
       const sleep = opts.sleep ?? defaultSleep;
       let wait = pacingDelayMs(new Date(pending[0].created_at), finalText.length);
       const adapter = adapterFor(channel!.type);

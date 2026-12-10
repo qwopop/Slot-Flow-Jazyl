@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
+import { connectEmail, connectSchema as emailConnectSchema, disconnectEmail, emailHealth, emailInfo } from "./channels/email";
 import { disableWebChannel, enableWebChannel, saveWebConfig, webChannelInfo, widgetConfigSchema } from "./channels/web";
 import { encrypt, randomSecret } from "./crypto";
 import { sql } from "./db";
@@ -196,7 +197,7 @@ const routes: Record<string, Handler> = {
     const q = (url.searchParams.get("q") || "").trim();
     const rows = await sql`
       SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
-        cu.name, cu.username, cu.phone,
+        cu.name, cu.username, cu.phone, cu.external_id,
         (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
       FROM conversations c JOIN customers cu ON cu.id = c.customer_id
       WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
@@ -370,6 +371,13 @@ const routes: Record<string, Handler> = {
   "DELETE channels/web": async ({ p }) => {
     await disableWebChannel(p.id);
     return { ok: true };
+  },
+  "GET channels/email": async ({ p }) => emailInfo(p.id),
+  "POST channels/email": async ({ req, p }) => connectEmail(p.id, await body(req, emailConnectSchema)),
+  "POST channels/email/check": async ({ p }) => emailHealth(p.id),
+  "DELETE channels/email": async ({ p }) => {
+    await disconnectEmail(p.id);
+    return { enabled: false };
   },
   "GET channels/health": async ({ p }) => {
     const chans = await sql`SELECT * FROM channels WHERE project_id = ${p.id} AND type = 'telegram'`;

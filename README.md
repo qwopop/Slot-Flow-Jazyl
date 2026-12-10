@@ -100,3 +100,17 @@ Dashboard → Channels → "Website chat" creates a public key and an embed snip
 
 The script (`public/widget.js`) adds a chat button; the chat itself is the page `/widget/<key>` shown in an iframe (the only page allowed to be framed). Visitors are identified by a random session id kept in their browser; replies are read by polling `/api/widget/<key>`. Needs `npm run db:migrate` (migration `002_web_channel.sql`) and the worker running, like any other channel.
 
+## Email channel
+
+Dashboard → Channels → "Email": enter the business mailbox address and its password (Gmail, Yandex, Mail.ru, iCloud, Outlook/Hotmail, Yahoo are autofilled; for your own domain open "Advanced" and set the IMAP/SMTP hosts). Gmail, Yandex, iCloud and Mail.ru need an *app password* (not the normal login password) and IMAP enabled in the mailbox settings.
+
+How it works: the worker checks the inbox over IMAP every `EMAIL_POLL_SECONDS` (default 30) and answers through SMTP in the same thread (`Re:` subject, `In-Reply-To`/`References`). Rules:
+
+- Only mail that arrives **after** connecting is answered; the existing inbox is never read or touched.
+- Newsletters, bounces, auto-replies, mailing lists and the mailbox's own mail are ignored; replies carry `Auto-Submitted: auto-replied`.
+- Quoted history is stripped; attachments are not read; at most 30 mails per sender per day.
+- No reminder / follow-up emails are sent. The mailbox password is stored encrypted (`ENCRYPTION_KEY`).
+- On a login failure the dashboard shows the error and polling backs off for 5 minutes.
+
+Needs `npm install` (imapflow, mailparser, nodemailer), `npm run db:migrate` (migration `003_email_channel.sql`) and the worker running. Mail hosts on private/loopback addresses are refused in production unless `EMAIL_ALLOW_PRIVATE_HOSTS=1`.
+

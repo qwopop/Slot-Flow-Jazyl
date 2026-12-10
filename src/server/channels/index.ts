@@ -1,5 +1,6 @@
 import { decrypt } from "../crypto";
 import { sql } from "../db";
+import { emailAdapter } from "./email";
 import * as telegram from "./telegram";
 import type { ChannelAdapter, ChannelRow, ChannelType } from "./types";
 
@@ -39,6 +40,7 @@ export function adapterFor(type: ChannelType): ChannelAdapter {
   const o = overrides.get(type);
   if (o) return o;
   if (type === "telegram") return telegramAdapter;
+  if (type === "email") return emailAdapter;
   if (type === "test" || type === "demo" || type === "web") return localAdapter;
   throw new Error(`channel_not_supported:${type}`);
 }

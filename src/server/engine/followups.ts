@@ -14,7 +14,9 @@ export async function scheduleFollowups(projectId: string, conversationId: strin
   if (!p || !p.followups?.enabled) return;
   const delays = (p.followups.delays_minutes || []).filter((d) => d > 0);
   if (step >= delays.length) return;
-  const [c] = await sql`SELECT last_customer_message_at, is_test, mode, booked, opted_out FROM conversations WHERE id = ${conversationId}`;
+  const [c] = await sql`SELECT last_customer_message_at, is_test, mode, booked, opted_out, channel FROM conversations WHERE id = ${conversationId}`;
+  // Unsolicited reminder emails would be spam: follow-ups are for chat channels only.
+  if (c?.channel === "email") return;
   if (!c || c.is_test || c.mode !== "ai" || c.booked || c.opted_out || !c.last_customer_message_at) return;
   await cancelFollowups(conversationId);
   const base = new Date(c.last_customer_message_at).getTime();
@@ -23,6 +25,8 @@ export async function scheduleFollowups(projectId: string, conversationId: strin
 }
 
 export async function scheduleCustomFollowup(conversationId: string, projectId: string, delayMinutes: number, hint: string) {
+  const [conv] = await sql`SELECT channel FROM conversations WHERE id = ${conversationId}`;
+  if (conv?.channel === "email") return;
   await cancelFollowups(conversationId);
   await sql`INSERT INTO followup_jobs (project_id, conversation_id, step, hint, run_at)
     VALUES (${projectId}, ${conversationId}, 0, ${hint || null}, ${new Date(Date.now() + delayMinutes * 60000)})`;

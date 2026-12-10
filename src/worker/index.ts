@@ -8,6 +8,7 @@ config({ path: ".env.local", quiet: true });
 config({ quiet: true });
 import { closeSql } from "@/server/db";
 import { log, reportError } from "@/server/logger";
+import { pollEmailOnce } from "@/server/channels/email";
 import { pollTelegramOnce } from "@/server/channels/telegram-service";
 import { env } from "@/server/env";
 import { enqueue } from "@/server/queue";
@@ -20,6 +21,7 @@ async function main() {
   let lastBeat = 0;
   let lastMaintenance = 0;
   let lastPoll = 0;
+  let lastEmailCheck = 0;
   while (running) {
     try {
       const now = Date.now();
@@ -36,6 +38,11 @@ async function main() {
       if (env.telegramMode === "polling" && now - lastPoll > 1500) {
         lastPoll = now;
         polled = await pollTelegramOnce();
+      }
+      // Mailboxes decide themselves when they are due (EMAIL_POLL_SECONDS); this only looks every few seconds.
+      if (now - lastEmailCheck > 5000) {
+        lastEmailCheck = now;
+        polled += await pollEmailOnce();
       }
       const n = (await tick()) + polled;
       if (n === 0) await new Promise((r) => setTimeout(r, 1000));

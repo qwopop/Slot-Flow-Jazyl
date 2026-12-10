@@ -75,6 +75,14 @@ export const env = {
   get debounceSeconds() {
     return num("DEBOUNCE_SECONDS", 4);
   },
+  /** How often the worker checks connected mailboxes (seconds). */
+  get emailPollSeconds() {
+    return Math.max(10, num("EMAIL_POLL_SECONDS", 30));
+  },
+  /** Allow mail servers on private addresses (local testing). Always allowed outside production. */
+  get emailAllowPrivateHosts() {
+    return process.env.EMAIL_ALLOW_PRIVATE_HOSTS === "1" || process.env.NODE_ENV !== "production";
+  },
   get sentryDsn() {
     return process.env.SENTRY_DSN || "";
   },

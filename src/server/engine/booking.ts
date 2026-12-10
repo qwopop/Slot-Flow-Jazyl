@@ -78,7 +78,7 @@ export async function createBooking(
 }
 
 const LOCALE_TAG = { en: "en-GB", kk: "kk-KZ", ru: "ru-RU" } as const;
-const CHANNEL_NAMES: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", instagram: "Instagram", web: "Website", test: "Test chat", demo: "Demo" };
+const CHANNEL_NAMES: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", instagram: "Instagram", web: "Website", email: "Email", test: "Test chat", demo: "Demo" };
 
 export function channelLabel(channel?: string | null, username?: string | null) {
   const name = CHANNEL_NAMES[channel ?? ""] ?? channel ?? "";

@@ -16,6 +16,7 @@ interface ConvRow {
   name: string | null;
   username: string | null;
   phone: string | null;
+  external_id?: string;
   last_text: string | null;
 }
 interface ConvDetail {
@@ -88,7 +89,7 @@ export function DialogsTab({ initial }: { initial?: string }) {
     const el = logRef.current;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
   }, [messageCount, selected, detail.data?.conversation.id]);
-  const label = (r: { name: string | null; username: string | null; phone: string | null; channel?: string }) => r.name || (r.username ? `@${r.username}` : r.phone || (r.channel === "web" ? t.dash.dialogs.webVisitor : "—"));
+  const label = (r: { name: string | null; username: string | null; phone: string | null; channel?: string; external_id?: string }) => r.name || (r.username ? `@${r.username}` : r.phone || (r.channel === "web" ? t.dash.dialogs.webVisitor : r.channel === "email" && r.external_id ? r.external_id : "—"));
 
   return (
     <div className="grid h-[calc(100dvh-14rem)] min-h-[32rem] grid-rows-1 gap-4 lg:grid-cols-[20rem_1fr]">

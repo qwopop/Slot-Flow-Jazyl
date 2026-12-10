@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { mailPreset } from "@/lib/email-presets";
+import { ApiError } from "@/lib/admin-client";
 import { CopyButton, errorText, f, Panel, useDash } from "./shared";
 
 export function TelegramConnect({ onDone }: { onDone?: (username: string) => void }) {
@@ -149,6 +151,122 @@ function WebChatPanel() {
   );
 }
 
+interface EmailInfo {
+  enabled: boolean;
+  address?: string;
+  status?: string;
+  last_error?: string | null;
+  imapHost?: string;
+  smtpHost?: string;
+  poll_seconds?: number;
+}
+
+function EmailPanel() {
+  const { api, t, reload } = useDash();
+  const w = t.dash.channels.email;
+  const [info, setInfo] = useState<EmailInfo | undefined>(undefined);
+  const [form, setForm] = useState({ address: "", password: "", imapHost: "", imapPort: "993", smtpHost: "", smtpPort: "465" });
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.get<EmailInfo>("channels/email").then(setInfo, () => setInfo({ enabled: false }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const fail = (e: unknown) => setErr(e instanceof ApiError && e.code.startsWith("email_") && e.message && e.message !== e.code ? `${errorText(t, e)} (${e.message})` : errorText(t, e));
+
+  function setAddress(address: string) {
+    const preset = mailPreset(address);
+    // Fill in the servers of well-known providers, unless the user already edited them.
+    setForm((x) => (preset && !open ? { ...x, address, imapHost: preset.imapHost, imapPort: String(preset.imapPort), smtpHost: preset.smtpHost, smtpPort: String(preset.smtpPort) } : { ...x, address }));
+  }
+
+  async function connect() {
+    setBusy(true);
+    setErr(null);
+    setStatus(null);
+    try {
+      const d = await api.post<EmailInfo>("channels/email", {
+        address: form.address,
+        password: form.password,
+        ...(form.imapHost ? { imapHost: form.imapHost, imapPort: Number(form.imapPort) || 993 } : {}),
+        ...(form.smtpHost ? { smtpHost: form.smtpHost, smtpPort: Number(form.smtpPort) || 465 } : {}),
+      });
+      setInfo(d);
+      setForm((x) => ({ ...x, password: "" }));
+      await reload();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function check() {
+    setBusy(true);
+    setErr(null);
+    setStatus(w.working);
+    try {
+      const r = await api.post<{ ok: boolean; lastError: string | null }>("channels/email/check");
+      setStatus(r.ok ? w.checkOk : f(w.checkBad, { error: r.lastError || "?" }));
+      setInfo(await api.get<EmailInfo>("channels/email"));
+    } catch (e) {
+      setStatus(null);
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={w.title} hint={w.hint}>
+      {info === undefined ? (
+        <p className="text-sm text-muted">{t.common.loading}</p>
+      ) : info.enabled ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-soft p-3 text-sm">
+            <span>✓ {f(w.connected, { address: info.address ?? "" })}</span>
+            {info.status === "error" && <span className="text-danger">{info.last_error}</span>}
+            <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={check}>{w.check}</button>
+            <button type="button" className="btn-danger btn-sm" disabled={busy} onClick={async () => { await api.del("channels/email"); setInfo({ enabled: false }); await reload(); }}>{t.dash.channels.disconnect}</button>
+            {status && <span role="status">{status}</span>}
+          </div>
+          <p className="text-xs text-muted">{f(w.note, { seconds: info.poll_seconds ?? 30 })}</p>
+        </div>
+      ) : (
+        <form className="grid gap-4 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); connect(); }}>
+          <div>
+            <label className="label" htmlFor="em-addr">{w.address}</label>
+            <input id="em-addr" type="email" className="input" autoComplete="off" placeholder="info@yourbusiness.com" value={form.address} onChange={(e) => setAddress(e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="em-pass">{w.password}</label>
+            <input id="em-pass" type="password" className="input" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          </div>
+          <p className="text-xs text-muted md:col-span-2">{w.passwordHint}</p>
+          <details className="md:col-span-2" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+            <summary className="cursor-pointer text-sm font-semibold">{w.advanced}</summary>
+            <div className="mt-3 grid gap-3 md:grid-cols-[1fr_6rem_1fr_6rem]">
+              <div><label className="label" htmlFor="em-ih">{w.imapHost}</label><input id="em-ih" className="input" value={form.imapHost} onChange={(e) => setForm({ ...form, imapHost: e.target.value })} placeholder="imap.example.com" /></div>
+              <div><label className="label" htmlFor="em-ip">{w.port}</label><input id="em-ip" className="input" inputMode="numeric" value={form.imapPort} onChange={(e) => setForm({ ...form, imapPort: e.target.value })} /></div>
+              <div><label className="label" htmlFor="em-sh">{w.smtpHost}</label><input id="em-sh" className="input" value={form.smtpHost} onChange={(e) => setForm({ ...form, smtpHost: e.target.value })} placeholder="smtp.example.com" /></div>
+              <div><label className="label" htmlFor="em-sp">{w.port}</label><input id="em-sp" className="input" inputMode="numeric" value={form.smtpPort} onChange={(e) => setForm({ ...form, smtpPort: e.target.value })} /></div>
+            </div>
+          </details>
+          <div className="md:col-span-2">
+            <button className="btn-primary" disabled={busy || !form.address.includes("@") || !form.password}>{busy ? t.common.loading : w.connect}</button>
+          </div>
+          <p className="text-xs text-muted md:col-span-2">{f(w.note, { seconds: 30 })}</p>
+        </form>
+      )}
+      {err && <p className="mt-2 text-sm text-danger" role="alert">{err}</p>}
+    </Panel>
+  );
+}
+
 export function ChannelsTab() {
   const { t } = useDash();
   return (
@@ -157,6 +275,7 @@ export function ChannelsTab() {
         <TelegramConnect />
       </Panel>
       <WebChatPanel />
+      <EmailPanel />
       {[t.dash.channels.whatsapp, t.dash.channels.instagram].map((n) => (
         <Panel key={n} title={n}>
           <p className="text-sm text-muted">{t.dash.channels.soon}</p>
