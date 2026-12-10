@@ -36,7 +36,7 @@ Get a key at https://aistudio.google.com/apikey and put this in `.env`:
 LLM_PROVIDER=openai
 OPENAI_API_KEY=<your Gemini key>
 OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
-DEFAULT_MODEL=gemini-2.5-flash
+DEFAULT_MODEL=gemini-3.5-flash-lite
 EMBEDDING_MODEL=gemini-embedding-001
 ```
 

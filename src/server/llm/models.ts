@@ -14,8 +14,8 @@ export const MODELS: ModelInfo[] = [
   { id: "gpt-4o-mini", label: "GPT-4o mini", inPrice: 0.15, outPrice: 0.6, supportsTemperature: true, vision: true },
   { id: "gpt-5-nano", label: "GPT-5 nano", inPrice: 0.05, outPrice: 0.4, supportsTemperature: false, vision: true },
   { id: "gpt-5-mini", label: "GPT-5 mini", inPrice: 0.25, outPrice: 2, supportsTemperature: false, vision: true },
-  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Google)", inPrice: 0.3, outPrice: 2.5, supportsTemperature: true, vision: true },
-  { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite (Google)", inPrice: 0.1, outPrice: 0.4, supportsTemperature: true, vision: true },
+  { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash (Google)", inPrice: 0.3, outPrice: 2.5, supportsTemperature: true, vision: true },
+  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Google)", inPrice: 0.1, outPrice: 0.4, supportsTemperature: true, vision: true },
   { id: "gpt-4.1", label: "GPT-4.1", inPrice: 2, outPrice: 8, supportsTemperature: true, vision: true },
   { id: "gpt-4o", label: "GPT-4o", inPrice: 2.5, outPrice: 10, supportsTemperature: true, vision: true },
   { id: "gpt-5", label: "GPT-5", inPrice: 1.25, outPrice: 10, supportsTemperature: false, vision: true },
@@ -24,7 +24,7 @@ export const MODELS: ModelInfo[] = [
 ];
 
 /** Expensive models need the owner's own API key; on the free quota the platform serves only low-cost ones. */
-export const FREE_TIER_MODELS = new Set(["gpt-4.1-mini", "gpt-4.1-nano", "gpt-4o-mini", "gpt-5-nano", "gpt-5-mini", "gemini-2.5-flash", "gemini-2.5-flash-lite"]);
+export const FREE_TIER_MODELS = new Set(["gpt-4.1-mini", "gpt-4.1-nano", "gpt-4o-mini", "gpt-5-nano", "gpt-5-mini", "gemini-3.5-flash", "gemini-3.5-flash-lite"]);
 
 export function modelInfo(id: string): ModelInfo {
   return MODELS.find((m) => m.id === id) ?? MODELS[0];
