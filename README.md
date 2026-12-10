@@ -114,3 +114,16 @@ How it works: the worker checks the inbox over IMAP every `EMAIL_POLL_SECONDS` (
 
 Needs `npm install` (imapflow, mailparser, nodemailer), `npm run db:migrate` (migration `003_email_channel.sql`) and the worker running. Mail hosts on private/loopback addresses are refused in production unless `EMAIL_ALLOW_PRIVATE_HOSTS=1`.
 
+## WhatsApp channel (official Cloud API)
+
+Dashboard → Channels → "WhatsApp". Uses Meta's WhatsApp Business Cloud API (free to set up; Meta charges only for messages the business starts, which this bot never does).
+
+1. At developers.facebook.com create an app of type "Business" and add the WhatsApp product.
+2. WhatsApp → API Setup: copy the **Phone number ID**. Create a permanent token (Business settings → System users → Generate token, permission `whatsapp_business_messaging`). App settings → Basic: copy the **App secret**.
+3. Paste the three values in the dashboard and press Connect (the token is checked with Meta right away; token and secret are stored encrypted).
+4. WhatsApp → Configuration → Webhook: paste the **Callback URL** and **Verify token** shown in the dashboard and subscribe to the `messages` field.
+
+The webhook (`/api/whatsapp/<channelId>`) must be reachable from the internet over https, so `APP_URL` has to be a public address (for local testing use a tunnel such as ngrok or cloudflared). Every call is checked against the app secret (`X-Hub-Signature-256`).
+
+Rules the bot follows: it only answers people who wrote first, and only within 24 hours of their last message (WhatsApp's customer-service window) — follow-up reminders that would fall outside the window are not scheduled. Voice messages, photos and documents are understood; reactions and other types are ignored. No database migration is needed. `WHATSAPP_API_BASE` (default Meta's Graph API) exists for tests.
+

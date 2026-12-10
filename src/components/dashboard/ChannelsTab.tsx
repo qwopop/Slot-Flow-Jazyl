@@ -267,6 +267,117 @@ function EmailPanel() {
   );
 }
 
+interface WhatsappInfo {
+  enabled: boolean;
+  number?: string;
+  status?: string;
+  last_error?: string | null;
+  webhook_url?: string;
+  verify_token?: string;
+}
+
+function WhatsappPanel() {
+  const { api, t, reload } = useDash();
+  const w = t.dash.channels.wa;
+  const [info, setInfo] = useState<WhatsappInfo | undefined>(undefined);
+  const [form, setForm] = useState({ phoneNumberId: "", accessToken: "", appSecret: "" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.get<WhatsappInfo>("channels/whatsapp").then(setInfo, () => setInfo({ enabled: false }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function connect() {
+    setBusy(true);
+    setErr(null);
+    setStatus(null);
+    try {
+      const d = await api.post<WhatsappInfo>("channels/whatsapp", { phoneNumberId: form.phoneNumberId.trim(), accessToken: form.accessToken.trim(), appSecret: form.appSecret.trim() });
+      setInfo(d);
+      setForm({ phoneNumberId: "", accessToken: "", appSecret: "" });
+      await reload();
+    } catch (e) {
+      setErr(e instanceof ApiError && e.code === "whatsapp_rejected_credentials" && e.message && e.message !== e.code ? `${errorText(t, e)} (${e.message})` : errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function check() {
+    setBusy(true);
+    setErr(null);
+    setStatus(w.working);
+    try {
+      const r = await api.post<{ ok: boolean; lastError: string | null }>("channels/whatsapp/check");
+      setStatus(r.ok ? w.checkOk : f(w.checkBad, { error: r.lastError || "?" }));
+      setInfo(await api.get<WhatsappInfo>("channels/whatsapp"));
+    } catch (e) {
+      setStatus(null);
+      setErr(errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={w.title} hint={w.hint}>
+      {info === undefined ? (
+        <p className="text-sm text-muted">{t.common.loading}</p>
+      ) : info.enabled ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-soft p-3 text-sm">
+            <span>✓ {f(w.connected, { number: info.number ?? "" })}</span>
+            {info.status === "error" && <span className="text-danger">{info.last_error}</span>}
+            <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={check}>{w.check}</button>
+            <button type="button" className="btn-danger btn-sm" disabled={busy} onClick={async () => { await api.del("channels/whatsapp"); setInfo({ enabled: false }); await reload(); }}>{t.dash.channels.disconnect}</button>
+            {status && <span role="status">{status}</span>}
+          </div>
+          <div className="space-y-3">
+            <p className="text-sm font-semibold">{w.finish}</p>
+            {[[w.webhookUrl, info.webhook_url ?? ""], [w.verifyToken, info.verify_token ?? ""]].map(([label, value]) => (
+              <div key={label}>
+                <span className="label">{label}</span>
+                <div className="flex items-center gap-2">
+                  <code className="min-w-0 flex-1 break-all rounded-xl bg-slate-900 p-3 text-xs text-slate-100">{value}</code>
+                  <CopyButton text={value} label={w.copy} copied={w.copied} />
+                </div>
+              </div>
+            ))}
+          </div>
+          {/^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(info.webhook_url ?? "") && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900" role="note">{w.localWarn}</p>}
+          <p className="text-xs text-muted">{w.note}</p>
+        </div>
+      ) : (
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); connect(); }}>
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
+            {w.steps.map((s) => <li key={s}>{s}</li>)}
+          </ol>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="wa-id">{w.phoneNumberId}</label>
+              <input id="wa-id" className="input" inputMode="numeric" autoComplete="off" value={form.phoneNumberId} onChange={(e) => setForm({ ...form, phoneNumberId: e.target.value })} />
+            </div>
+            <div>
+              <label className="label" htmlFor="wa-secret">{w.appSecret}</label>
+              <input id="wa-secret" type="password" className="input" autoComplete="new-password" value={form.appSecret} onChange={(e) => setForm({ ...form, appSecret: e.target.value })} />
+            </div>
+            <div className="md:col-span-2">
+              <label className="label" htmlFor="wa-token">{w.accessToken}</label>
+              <input id="wa-token" type="password" className="input" autoComplete="new-password" value={form.accessToken} onChange={(e) => setForm({ ...form, accessToken: e.target.value })} />
+            </div>
+          </div>
+          <button className="btn-primary" disabled={busy || !/^\d{5,25}$/.test(form.phoneNumberId.trim()) || form.accessToken.trim().length < 20 || form.appSecret.trim().length < 16}>{busy ? t.common.loading : w.connect}</button>
+          <p className="text-xs text-muted">{w.note}</p>
+        </form>
+      )}
+      {err && <p className="mt-2 text-sm text-danger" role="alert">{err}</p>}
+    </Panel>
+  );
+}
+
 export function ChannelsTab() {
   const { t } = useDash();
   return (
@@ -276,7 +387,8 @@ export function ChannelsTab() {
       </Panel>
       <WebChatPanel />
       <EmailPanel />
-      {[t.dash.channels.whatsapp, t.dash.channels.instagram].map((n) => (
+      <WhatsappPanel />
+      {[t.dash.channels.instagram].map((n) => (
         <Panel key={n} title={n}>
           <p className="text-sm text-muted">{t.dash.channels.soon}</p>
         </Panel>

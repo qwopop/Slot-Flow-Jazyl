@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
+import { connectSchema as whatsappConnectSchema, connectWhatsapp, disconnectWhatsapp, whatsappHealth, whatsappInfo } from "./channels/whatsapp";
 import { connectEmail, connectSchema as emailConnectSchema, disconnectEmail, emailHealth, emailInfo } from "./channels/email";
 import { disableWebChannel, enableWebChannel, saveWebConfig, webChannelInfo, widgetConfigSchema } from "./channels/web";
 import { encrypt, randomSecret } from "./crypto";
@@ -377,6 +378,13 @@ const routes: Record<string, Handler> = {
   "POST channels/email/check": async ({ p }) => emailHealth(p.id),
   "DELETE channels/email": async ({ p }) => {
     await disconnectEmail(p.id);
+    return { enabled: false };
+  },
+  "GET channels/whatsapp": async ({ p }) => whatsappInfo(p.id),
+  "POST channels/whatsapp": async ({ req, p }) => connectWhatsapp(p.id, await body(req, whatsappConnectSchema)),
+  "POST channels/whatsapp/check": async ({ p }) => whatsappHealth(p.id),
+  "DELETE channels/whatsapp": async ({ p }) => {
+    await disconnectWhatsapp(p.id);
     return { enabled: false };
   },
   "GET channels/health": async ({ p }) => {

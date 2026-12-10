@@ -2,6 +2,7 @@ import { decrypt } from "../crypto";
 import { sql } from "../db";
 import { emailAdapter } from "./email";
 import * as telegram from "./telegram";
+import { whatsappAdapter } from "./whatsapp";
 import type { ChannelAdapter, ChannelRow, ChannelType } from "./types";
 
 const telegramAdapter: ChannelAdapter = {
@@ -41,6 +42,7 @@ export function adapterFor(type: ChannelType): ChannelAdapter {
   if (o) return o;
   if (type === "telegram") return telegramAdapter;
   if (type === "email") return emailAdapter;
+  if (type === "whatsapp") return whatsappAdapter;
   if (type === "test" || type === "demo" || type === "web") return localAdapter;
   throw new Error(`channel_not_supported:${type}`);
 }
