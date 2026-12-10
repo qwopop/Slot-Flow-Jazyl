@@ -163,6 +163,9 @@ export const en = {
     typing: "typing…",
     pause: "Pause",
     resume: "Resume",
+    dayGap: "client went quiet · 1 day",
+    reminder: "bot reminded on its own",
+    placeholder: "Message",
     timelineTitle: "One customer, start to finish",
     timeline: [
       { time: "23:10", who: "customer", text: "How much is a manicure with gel polish?" },

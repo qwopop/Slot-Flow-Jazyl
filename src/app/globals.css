@@ -170,3 +170,9 @@ body {
 .sf-caret {
   animation: sf-caret 0.9s steps(1) infinite;
 }
+
+.sf-wallpaper {
+  background-color: #efe7dc;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none' stroke='%23d6cdbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M30 28c-4-7-14-3-12 5 2 8 12 13 12 13s10-5 12-13c2-8-8-12-12-5z'/><path d='M112 18l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z'/><rect x='104' y='96' width='30' height='22' rx='7'/><path d='M112 118l-3 8 9-8'/><circle cx='36' cy='104' r='9'/><path d='M32 103h.01M40 103h.01M32 108c2 2 6 2 8 0'/><path d='M78 62l-6 12h8l-5 12'/><circle cx='142' cy='60' r='5'/><path d='M70 132c5-7 12-7 17 0'/><path d='M14 142l8-8m0 8l-8-8'/><path d='M84 18c0 0 5 2 7 7'/></svg>");
+  background-size: 160px 160px;
+}

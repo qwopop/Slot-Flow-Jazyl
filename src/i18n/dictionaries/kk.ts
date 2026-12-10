@@ -160,6 +160,9 @@ export const kk: Dict = {
     typing: "жазып жатыр…",
     pause: "Тоқтату",
     resume: "Жалғастыру",
+    dayGap: "клиент үнсіз · 1 күн",
+    reminder: "бот өзі еске салды",
+    placeholder: "Хабарлама",
     timelineTitle: "Бір клиент басынан аяғына дейін",
     timeline: [
       { time: "23:10", who: "customer", text: "Гель-лак маникюр қанша тұрады?" },

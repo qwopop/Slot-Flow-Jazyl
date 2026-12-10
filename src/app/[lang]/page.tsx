@@ -162,7 +162,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
 
       {/* 7. Works for three */}
       <Section id="features" eyebrow={t.three.eyebrow} title={t.three.title}>
-        <ThreeSteps steps={t.three.cards} messages={t.three.timeline} items={t.three.ownerItems} labels={{ phoneName: t.three.phoneName, typing: t.three.typing, pause: t.three.pause, resume: t.three.resume, panelTitle: t.three.ownerTitle }} />
+        <ThreeSteps steps={t.three.cards} messages={t.three.timeline} items={t.three.ownerItems} labels={{ phoneName: t.three.phoneName, typing: t.three.typing, pause: t.three.pause, resume: t.three.resume, panelTitle: t.three.ownerTitle, dayGap: t.three.dayGap, reminder: t.three.reminder, placeholder: t.three.placeholder }} />
       </Section>
 
       {/* 8. Integrations */}

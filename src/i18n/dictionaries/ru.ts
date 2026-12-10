@@ -160,6 +160,9 @@ export const ru: Dict = {
     typing: "печатает…",
     pause: "Пауза",
     resume: "Продолжить",
+    dayGap: "клиент молчит · 1 день",
+    reminder: "бот напомнил сам",
+    placeholder: "Сообщение",
     timelineTitle: "Один клиент от начала до конца",
     timeline: [
       { time: "23:10", who: "customer", text: "Сколько стоит маникюр с покрытием?" },
