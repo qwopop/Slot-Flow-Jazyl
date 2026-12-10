@@ -8,6 +8,20 @@ import { isLocale, type Locale } from "@/i18n/config";
 import { fmt, getDict } from "@/i18n";
 import { SITE } from "@/lib/site";
 
+function RiseWords({ text, start, className }: { text: string; start: number; className?: string }) {
+  return (
+    <>
+      {text.split(" ").map((w, i) => (
+        <span key={`${w}-${i}`} aria-hidden>
+          <span className={`sf-word ${className ?? ""}`}>
+            <span style={{ "--d": `${(start + i * 0.07).toFixed(2)}s` } as React.CSSProperties}>{w}</span>
+          </span>{" "}
+        </span>
+      ))}
+    </>
+  );
+}
+
 const CH = "grid h-11 w-11 place-items-center rounded-full text-white shadow-sm ring-4 ring-page";
 
 function ChannelRail() {
@@ -78,21 +92,23 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
       <section className="container-x pb-6 pt-12 sm:pt-20">
         <div className="grid items-center gap-14 lg:grid-cols-[1.1fr_0.9fr]">
           <div>
-            <p className="mb-6 inline-flex items-center gap-2 text-sm text-muted">
+            <p className="sf-soft-in mb-6 inline-flex items-center gap-2 text-sm text-muted [--d:0s]">
               <span className="h-2 w-2 rounded-full bg-brand" aria-hidden />
               {t.hero.badge}
             </p>
             <h1 className="text-balance text-[2.5rem] font-semibold leading-[1.04] tracking-[-0.035em] sm:text-6xl lg:text-[4.25rem]">
-              {t.hero.title} <span className="text-brand">{t.hero.titleAccent}</span>
+              <span className="sr-only">{t.hero.title} {t.hero.titleAccent}</span>
+              <RiseWords text={t.hero.title} start={0.15} />
+              <RiseWords text={t.hero.titleAccent} start={0.15 + t.hero.title.split(" ").length * 0.07} className="text-brand" />
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{t.hero.subtitle}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <p className="sf-soft-in mt-6 max-w-xl text-lg leading-relaxed text-muted [--d:0.85s]">{t.hero.subtitle}</p>
+            <div className="sf-soft-in mt-8 flex flex-wrap gap-3 [--d:1s]">
               <Link href={h("/create")} className="btn-primary px-7 py-3.5 text-base">{t.hero.ctaCreate}</Link>
               <a href="#demo" className="btn-secondary px-7 py-3.5 text-base">{t.hero.ctaDemo}</a>
             </div>
-            <p className="mt-4 text-sm text-muted">{t.hero.note}</p>
+            <p className="sf-soft-in mt-4 text-sm text-muted [--d:1.1s]">{t.hero.note}</p>
           </div>
-          <div className="relative mx-auto w-full max-w-md lg:max-w-none lg:pl-16" aria-hidden>
+          <div className="sf-soft-in relative mx-auto w-full max-w-md [--d:0.6s] lg:max-w-none lg:pl-16" aria-hidden>
             <div className="absolute inset-y-[-24px] right-[-24px] left-8 -z-10 rounded-[2.5rem] bg-brand-soft/70" />
             <ChannelRail />
             <div className="card relative ml-auto w-full max-w-md p-5 shadow-[0_24px_48px_-24px_rgba(15,23,42,0.18)]">
