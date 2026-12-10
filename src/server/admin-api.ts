@@ -90,7 +90,14 @@ const routes: Record<string, Handler> = {
       channels,
       notification_destinations: dests,
       counts,
-      models: MODELS,
+      // Built-in models, plus the server's DEFAULT_MODEL (e.g. an OpenRouter id) and this bot's current model if they are not listed.
+      models: [
+        ...MODELS,
+        ...[...new Set([env.defaultModel, p.model])]
+          .filter((id) => id && !MODELS.some((m) => m.id === id))
+          .map((id) => ({ id, label: id === env.defaultModel ? `${id} (server default)` : id, inPrice: 0, outPrice: 0, supportsTemperature: true, vision: false })),
+      ],
+      default_model: env.defaultModel,
       notify_bot: env.notifyBotUsername ? { username: env.notifyBotUsername, link: `https://t.me/${env.notifyBotUsername}?start=${p.notify_code}` } : null,
       llm_provider: env.llmProvider,
       kill_switch: env.killSwitch,

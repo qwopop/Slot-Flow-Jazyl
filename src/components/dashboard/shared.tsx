@@ -38,6 +38,7 @@ export interface ProjectInfo {
   models: { id: string; label: string }[];
   notify_bot: { username: string; link: string } | null;
   llm_provider: string;
+  default_model: string;
   kill_switch: boolean;
 }
 
