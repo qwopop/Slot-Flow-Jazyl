@@ -250,7 +250,9 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/niches/${n.slug}.jpg`} alt="" loading="lazy" width={614} height={454} className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]" />
                 </span>
-                <h3 className="mt-4 text-lg font-medium tracking-[-0.01em] transition-colors group-hover:text-brand">{n.name[locale]}</h3>
+                <h3 className="mt-4 text-lg font-medium leading-snug tracking-[-0.01em]">
+                  <span className="box-decoration-clone bg-[linear-gradient(var(--color-brand),var(--color-brand))] bg-[length:0%_2px] bg-[position:50%_100%] bg-no-repeat pb-1 transition-[background-size,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:bg-[length:100%_2px] group-hover:text-brand group-focus-visible:bg-[length:100%_2px] group-focus-visible:text-brand">{n.name[locale]}</span>
+                </h3>
                 <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted">{n.tagline?.[locale]}</p>
               </Link>
             </li>
