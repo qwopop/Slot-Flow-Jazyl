@@ -2,7 +2,10 @@
  * Background worker: message replies (debounced + paced), follow-ups, document indexing,
  * notification retries, webhooks and daily maintenance. Run with `npm run worker`.
  */
-import "dotenv/config";
+import { config } from "dotenv";
+// Same precedence as Next.js: .env.local wins over .env (dotenv never overrides values that are already set).
+config({ path: ".env.local", quiet: true });
+config({ quiet: true });
 import { closeSql } from "@/server/db";
 import { log, reportError } from "@/server/logger";
 import { pollTelegramOnce } from "@/server/channels/telegram-service";
