@@ -77,27 +77,32 @@ export function useLoad<T>(path: string | null, deps: unknown[] = []) {
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const seq = useRef(0);
-  async function load() {
-    if (!path) return;
+  function fetchData() {
+    if (!path) return Promise.resolve();
     const n = ++seq.current;
-    setLoading(true);
-    try {
-      const d = await api.get<T>(path);
-      if (n === seq.current) {
+    return api.get<T>(path).then(
+      (d) => {
+        if (n !== seq.current) return;
         setData(d);
         setError(null);
-      }
-    } catch (e) {
-      if (n === seq.current) setError(e);
-    } finally {
-      if (n === seq.current) setLoading(false);
-    }
+        setLoading(false);
+      },
+      (e) => {
+        if (n !== seq.current) return;
+        setError(e);
+        setLoading(false);
+      },
+    );
   }
   useEffect(() => {
-    load();
+    fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, ...deps]);
-  return { data, setData, error, loading, reload: load };
+  async function reload() {
+    setLoading(true);
+    await fetchData();
+  }
+  return { data, setData, error, loading, reload };
 }
 
 export function Panel({ title, hint, children, actions }: { title: string; hint?: string; children: React.ReactNode; actions?: React.ReactNode }) {

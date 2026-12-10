@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SlotFlow
 
-## Getting Started
+Free AI sales assistant for messengers (Telegram first) for small businesses in Kazakhstan and the CIS.
+Describe your business in one line → get a bot → test it → connect Telegram. **No signup, no login, no payments.**
 
-First, run the development server:
+- Three languages everywhere: English, Қазақша, Русский (`/en`, `/kk`, `/ru`). A missing translation key fails the build.
+- Access by a private admin link `/bot/<token>` (256-bit secret, only its SHA-256 hash is stored).
+- Fair use: daily AI-reply quota per bot, per-IP and per-bot rate limits, CAPTCHA + daily creation limit, global kill switch, optional own API key (encrypted) that lifts the quota.
+- Bots inactive for 90 days are deleted after a warning.
+
+## Stack
+
+Next.js 16 (App Router) · React 19 · Tailwind 4 · PostgreSQL 16 + pgvector · a Postgres job queue and a separate worker process · OpenAI over `fetch` (or an offline mock provider when no key is set).
+
+## Run locally
+
+Requirements: Node 22, PostgreSQL 16 with the `pgvector` extension.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local        # set ENCRYPTION_KEY (see the comment in the file) and DATABASE_URL
+npm run db:migrate
+npm run db:seed                   # optional: sample bot, prints its admin link
+npm run dev:all                   # web on :3000 + worker
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Without `OPENAI_API_KEY` the app runs with a deterministic offline provider (simple rules over your price list, FAQ and knowledge base), so everything can be tried without any external service.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Configuration
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+See `.env.example`. The important ones:
 
-## Learn More
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL`, `ENCRYPTION_KEY`, `APP_URL` | required; `APP_URL` must be public HTTPS for Telegram webhooks |
+| `OPENAI_API_KEY`, `DEFAULT_MODEL` | real AI replies (low-cost default model) |
+| `DAILY_AI_REPLY_QUOTA` | free daily AI replies per bot (default 200) |
+| `MAX_BOTS_PER_IP_PER_DAY`, `AI_KILL_SWITCH` | abuse protection |
+| `NOTIFY_BOT_TOKEN`, `NOTIFY_BOT_USERNAME`, `NOTIFY_BOT_WEBHOOK_SECRET` | platform Telegram bot for owner alerts; then run `npm run notify:setup` |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile; otherwise a built-in proof-of-work CAPTCHA is used |
 
-To learn more about Next.js, take a look at the following resources:
+Secrets are never committed (`.env*` is git-ignored except `.env.example`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Scripts
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Command | What it does |
+|---|---|
+| `npm run dev` / `npm run worker` / `npm run dev:all` | web, worker, both |
+| `npm run build` | i18n check + production build |
+| `npm run db:migrate` | apply `db/migrations/*.sql` once each |
+| `npm run i18n:check` | verify en/kk/ru have identical shape and placeholders |
+| `npm run typecheck`, `npm run lint` | static checks |
+| `npm test` | engine tests (needs the `slotflow_test` database with migrations applied) |
 
-## Deploy on Vercel
+Tests: `createdb slotflow_test`, `npm run db:migrate -- --url postgres://postgres:postgres@localhost:5432/slotflow_test`, then `npm test`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Architecture
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/server/engine/` – message pipeline: ingest → debounce → context building (rules, instruction, facts, hours, prices, FAQ, RAG) → LLM tool loop (save lead, handoff, schedule follow-up, booking, custom tools) → send. Every answer stores a trace shown as "Why this answer?".
+- `src/server/channels/` – channel adapters (Telegram implemented; WhatsApp/Instagram are shown as "soon").
+- `src/server/admin-api.ts` – the owner API behind the dashboard; `/api/v1/*` exposes a documented subset; `/api/mcp` is an MCP server for ChatGPT/Claude (no deletion, customer messages need a code sent to the owner's Telegram).
+- `src/worker/` – job runner: replies, follow-ups, knowledge indexing, notifications, webhooks, 90-day maintenance.
+- `src/i18n/` – typed dictionaries; `src/content/` – niche pages, docs, blog, legal texts in all three languages.
+
+## Not implemented (yet)
+
+WhatsApp and Instagram channels, Kaspi invoices, CRM integrations (amoCRM, Bitrix24, …) and Google Calendar OAuth (an iCal feed is provided instead). Landing counters are real data from the database; sample cases are labelled as demo.
+
+## Deploy notes
+
+Run the web process and the worker (`npm run worker`) against the same database, behind HTTPS. Set `APP_URL`, run `npm run db:migrate` on each release, and `npm run notify:setup` once for the notification bot.

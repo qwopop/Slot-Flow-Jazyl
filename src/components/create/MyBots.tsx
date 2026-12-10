@@ -1,26 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import type { Dict } from "@/i18n";
 import type { Locale } from "@/i18n/config";
-import { forgetBot, loadBots, type SavedBot } from "@/lib/bots-storage";
+import { useBrowserValue, useSavedBots } from "@/lib/browser-hooks";
+import { forgetBot } from "@/lib/bots-storage";
 
 export function MyBots({ locale, t }: { locale: Locale; t: Dict }) {
   const m = t.myBots;
-  const [bots, setBots] = useState<SavedBot[] | null>(null);
+  const bots = useSavedBots();
+  const router = useRouter();
   const [link, setLink] = useState("");
-  const [fromNotice, setFromNotice] = useState(false);
-
-  useEffect(() => {
-    setBots(loadBots());
-    setFromNotice(new URLSearchParams(window.location.search).has("c"));
-  }, []);
+  const fromNotice = useBrowserValue(() => window.location.search, "").includes("c=");
 
   function open(e: React.FormEvent) {
     e.preventDefault();
     const match = link.trim().match(/\/bot\/([A-Za-z0-9_-]{40,100})/) || link.trim().match(/^([A-Za-z0-9_-]{40,100})$/);
-    if (match) window.location.href = `/${locale}/bot/${match[1]}`;
+    if (match) router.push(`/${locale}/bot/${match[1]}`);
   }
 
   return (
@@ -42,7 +40,7 @@ export function MyBots({ locale, t }: { locale: Locale; t: Dict }) {
                 <div className="text-xs text-muted">{m.created}: {new Date(b.createdAt).toLocaleDateString(locale)}</div>
               </div>
               <Link className="btn-primary btn-sm" href={`/${locale}/bot/${b.token}`}>{m.open}</Link>
-              <button type="button" className="btn-ghost btn-sm" onClick={() => { if (window.confirm(m.forgetConfirm)) { forgetBot(b.token); setBots(loadBots()); } }}>{m.forget}</button>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => { if (window.confirm(m.forgetConfirm)) forgetBot(b.token); }}>{m.forget}</button>
             </div>
           ))
         )}

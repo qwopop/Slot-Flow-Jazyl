@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FREE_TIER_IDS } from "./models-client";
 import { f, Panel, SaveBar, Toggle, useDash, useLoad, useSaver } from "./shared";
 
@@ -41,8 +41,16 @@ export function SettingsTab() {
   const faq = useLoad<FaqRow[]>("faq");
   const [rows, setRows] = useState<PriceRow[]>([]);
   const [faqs, setFaqs] = useState<FaqRow[]>([]);
-  useEffect(() => { if (prices.data) setRows(prices.data); }, [prices.data]);
-  useEffect(() => { if (faq.data) setFaqs(faq.data); }, [faq.data]);
+  const [srcRows, setSrcRows] = useState<PriceRow[] | null>(null);
+  const [srcFaqs, setSrcFaqs] = useState<FaqRow[] | null>(null);
+  if (prices.data && prices.data !== srcRows) {
+    setSrcRows(prices.data);
+    setRows(prices.data);
+  }
+  if (faq.data && faq.data !== srcFaqs) {
+    setSrcFaqs(faq.data);
+    setFaqs(faq.data);
+  }
   const priceSaver = useSaver();
   const faqSaver = useSaver();
 

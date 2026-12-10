@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "notify:setup": "tsx --tsconfig tsconfig.json scripts/notify-bot-setup.ts"
   },
   "dependencies": {
     "mammoth": "^1.13.1",

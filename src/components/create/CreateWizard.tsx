@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Dict } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 import { makeAdminApi, ApiError } from "@/lib/admin-client";
 import { saveBot } from "@/lib/bots-storage";
+import { useBrowserValue } from "@/lib/browser-hooks";
 import { getCaptchaToken } from "@/lib/captcha-client";
 import { TelegramConnect } from "@/components/dashboard/ChannelsTab";
 import { downloadLink } from "@/components/dashboard/LinkTab";
@@ -19,7 +20,9 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
   const c = t.create;
   const [step, setStep] = useState(0);
   const [desc, setDesc] = useState("");
-  const [tz, setTz] = useState("Asia/Almaty");
+  const detectedTz = useBrowserValue(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Almaty", "Asia/Almaty");
+  const [tzInput, setTz] = useState<string | null>(null);
+  const tz = tzInput ?? detectedTz;
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -30,14 +33,6 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
   const [tgUser, setTgUser] = useState<string | null>(null);
   const captchaBox = useRef<HTMLDivElement>(null);
   const api = useMemo(() => (token ? makeAdminApi(token) : null), [token]);
-
-  useEffect(() => {
-    try {
-      setTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Almaty");
-    } catch {
-      /* default */
-    }
-  }, []);
 
   const url = token && typeof window !== "undefined" ? `${window.location.origin}/${locale}/bot/${token}` : "";
 

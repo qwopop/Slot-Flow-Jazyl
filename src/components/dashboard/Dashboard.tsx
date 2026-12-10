@@ -6,6 +6,7 @@ import type { Dict } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 import { makeAdminApi, ApiError } from "@/lib/admin-client";
 import { loadBots, saveBot, updateBotName } from "@/lib/bots-storage";
+import { useHash } from "@/lib/browser-hooks";
 import { AnalyticsTab } from "./AnalyticsTab";
 import { AutomationTab } from "./AutomationTab";
 import { ChannelsTab } from "./ChannelsTab";
@@ -25,8 +26,8 @@ import { UsageMeter, UsageTab } from "./UsageTab";
 const TABS = ["dialogs", "leads", "settings", "knowledge", "channels", "automation", "schedule", "integrations", "test", "analytics", "usage", "missing", "notifications", "link"] as const;
 type Tab = (typeof TABS)[number];
 
-function readHash(): { tab: Tab; extra?: string } {
-  const [tab, extra] = window.location.hash.slice(1).split("/");
+function parseHash(hash: string): { tab: Tab; extra?: string } {
+  const [tab, extra] = hash.slice(1).split("/");
   return { tab: (TABS as readonly string[]).includes(tab) ? (tab as Tab) : "dialogs", extra };
 }
 
@@ -34,28 +35,27 @@ export function Dashboard({ token, locale, t }: { token: string; locale: Locale;
   const api = useMemo(() => makeAdminApi(token), [token]);
   const [info, setInfo] = useState<ProjectInfo | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "invalid" | "error">("loading");
-  const [view, setView] = useState<{ tab: Tab; extra?: string }>({ tab: "dialogs" });
+  const hash = useHash();
+  const view = useMemo(() => parseHash(hash), [hash]);
   const [menu, setMenu] = useState(false);
 
-  const reload = useCallback(async () => {
-    try {
-      const d = await api.get<ProjectInfo>("project");
-      setInfo(d);
-      setState("ok");
-      const saved = loadBots().find((b) => b.token === token);
-      if (!saved) saveBot({ token, name: d.project.name, createdAt: d.project.created_at });
-      else if (saved.name !== d.project.name) updateBotName(token, d.project.name);
-    } catch (e) {
-      setState(e instanceof ApiError && (e.status === 401 || e.status === 404) ? "invalid" : "error");
-    }
-  }, [api, token]);
+  const reload = useCallback(
+    () =>
+      api.get<ProjectInfo>("project").then(
+        (d) => {
+          setInfo(d);
+          setState("ok");
+          const saved = loadBots().find((b) => b.token === token);
+          if (!saved) saveBot({ token, name: d.project.name, createdAt: d.project.created_at });
+          else if (saved.name !== d.project.name) updateBotName(token, d.project.name);
+        },
+        (e) => setState(e instanceof ApiError && (e.status === 401 || e.status === 404) ? "invalid" : "error"),
+      ),
+    [api, token],
+  );
 
   useEffect(() => {
     reload();
-    const onHash = () => setView(readHash());
-    onHash();
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
   }, [reload]);
 
   const go = useCallback((tab: string, extra?: string) => {
