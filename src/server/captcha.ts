@@ -5,7 +5,7 @@ import { env } from "./env";
  * CAPTCHA: Cloudflare Turnstile when TURNSTILE_SECRET_KEY is configured,
  * otherwise a built-in stateless proof-of-work challenge (hashcash-style).
  */
-export const POW_BITS = 18;
+export const POW_BITS = 16;
 
 function powKey() {
   return env.encryptionKey || "slotflow-dev-pow";

@@ -1,0 +1,194 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { errorText, fmtDate, useDash, useLoad } from "./shared";
+import { TraceModal } from "./TraceModal";
+
+interface ConvRow {
+  id: string;
+  channel: string;
+  mode: string;
+  needs_human: boolean;
+  unread_count: number;
+  has_lead: boolean;
+  booked: boolean;
+  last_message_at: string;
+  name: string | null;
+  username: string | null;
+  phone: string | null;
+  last_text: string | null;
+}
+interface ConvDetail {
+  conversation: ConvRow & { language: string | null; handoff_reason: string | null; external_id: string };
+  messages: { id: string; direction: string; sender: string; type: string; content: string; is_followup: boolean; created_at: string; has_trace: boolean }[];
+  leads: { id: string; name: string; phone: string; request: string; status: string }[];
+  bookings: { id: string; service: string; starts_at: string; status: string }[];
+  followups: { id: string; step: number; run_at: string }[];
+}
+
+const FILTERS = ["all", "human", "leads", "unread", "test"] as const;
+
+export function DialogsTab({ initial }: { initial?: string }) {
+  const { api, t, locale, reload: reloadInfo } = useDash();
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<string | null>(initial || null);
+  const list = useLoad<ConvRow[]>(`conversations?filter=${filter}&q=${encodeURIComponent(q)}`, []);
+  const detail = useLoad<ConvDetail>(selected ? `conversations/${selected}` : null, []);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [trace, setTrace] = useState<string | null>(null);
+
+  // Live-ish updates: poll every 5 s.
+  useEffect(() => {
+    const id = setInterval(() => {
+      list.reload();
+      if (selected) detail.reload();
+    }, 5000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, filter, q]);
+
+  async function action(kind: "takeover" | "return") {
+    if (!selected) return;
+    await api.post(`conversations/${selected}/${kind}`);
+    await Promise.all([detail.reload(), list.reload(), reloadInfo()]);
+  }
+  async function send() {
+    if (!selected || !text.trim()) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.post(`conversations/${selected}/send`, { text });
+      setText("");
+      await detail.reload();
+    } catch (e) {
+      setErr(errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const c = detail.data?.conversation;
+  const label = (r: { name: string | null; username: string | null; phone: string | null }) => r.name || (r.username ? `@${r.username}` : r.phone || "—");
+
+  return (
+    <div className="grid min-h-[36rem] gap-4 lg:grid-cols-[20rem_1fr]">
+      <div className={`card flex flex-col overflow-hidden ${selected ? "hidden lg:flex" : "flex"}`}>
+        <div className="space-y-2 border-b border-line p-3">
+          <div className="flex flex-wrap gap-1" role="tablist">
+            {FILTERS.map((x) => (
+              <button key={x} type="button" role="tab" aria-selected={filter === x} onClick={() => setFilter(x)} className={`rounded-full px-3 py-1 text-xs font-semibold ${filter === x ? "bg-brand text-white" : "bg-slate-100 text-muted"}`}>
+                {t.dash.dialogs.filters[x]}
+              </button>
+            ))}
+          </div>
+          <label className="sr-only" htmlFor="dlg-search">{t.dash.dialogs.search}</label>
+          <input id="dlg-search" className="input" placeholder={t.dash.dialogs.search} value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <ul className="flex-1 divide-y divide-line overflow-y-auto">
+          {list.data?.length === 0 && <li className="p-6 text-center text-sm text-muted">{t.dash.dialogs.empty}</li>}
+          {list.data?.map((r) => (
+            <li key={r.id}>
+              <button type="button" onClick={() => setSelected(r.id)} className={`w-full px-4 py-3 text-left hover:bg-slate-50 ${selected === r.id ? "bg-brand-soft" : ""}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-semibold">{label(r)}</span>
+                  <span className="shrink-0 text-[10px] text-muted">{fmtDate(locale, r.last_message_at)}</span>
+                </div>
+                <p className="mt-0.5 truncate text-xs text-muted">{r.last_text}</p>
+                <div className="mt-1 flex gap-1">
+                  {r.needs_human && <span className="rounded bg-red-50 px-1.5 text-[10px] font-bold text-danger">{t.dash.dialogs.needsHuman}</span>}
+                  {r.has_lead && <span className="rounded bg-brand-soft px-1.5 text-[10px] font-bold text-brand">lead</span>}
+                  {r.unread_count > 0 && <span className="rounded bg-slate-800 px-1.5 text-[10px] font-bold text-white">{r.unread_count}</span>}
+                  <span className="rounded bg-slate-100 px-1.5 text-[10px] text-muted">{r.channel}</span>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className={`card flex flex-col overflow-hidden ${selected ? "flex" : "hidden lg:flex"}`}>
+        {!selected || !c ? (
+          <p className="m-auto text-sm text-muted">{selected ? t.common.loading : t.dash.dialogs.select}</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+              <button type="button" className="btn-ghost btn-sm lg:hidden" onClick={() => setSelected(null)}>← {t.common.back}</button>
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{label(c)}</p>
+                <p className="text-xs text-muted">{c.mode === "human" ? t.dash.dialogs.humanMode : t.dash.dialogs.aiMode}</p>
+              </div>
+              <div className="ml-auto">
+                {c.mode === "human" ? (
+                  <button type="button" className="btn-primary btn-sm" onClick={() => action("return")}>{t.dash.dialogs.returnToBot}</button>
+                ) : (
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => action("takeover")}>{t.dash.dialogs.takeover}</button>
+                )}
+              </div>
+            </div>
+            <div className="grid flex-1 overflow-hidden xl:grid-cols-[1fr_16rem]">
+              <div className="flex min-h-0 flex-col">
+                <div className="flex-1 space-y-2 overflow-y-auto bg-slate-50 p-4" role="log">
+                  {detail.data!.messages.map((m) => (
+                    <div key={m.id} className={`flex flex-col ${m.direction === "in" ? "items-start" : "items-end"}`}>
+                      <p className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm ${m.direction === "in" ? "border border-line bg-white" : m.sender === "owner" ? "bg-slate-800 text-white" : "bg-brand text-white"}`}>
+                        {m.content}
+                      </p>
+                      <span className="mt-0.5 text-[10px] text-muted">
+                        {m.direction === "out" && (m.sender === "owner" ? t.dash.dialogs.ownerLabel : t.dash.dialogs.botLabel)}
+                        {m.is_followup && ` · ${t.dash.dialogs.followupLabel}`} · {fmtDate(locale, m.created_at)}
+                        {m.has_trace && (
+                          <button type="button" className="ml-2 text-brand hover:underline" onClick={() => setTrace(m.id)}>{t.dash.dialogs.why}</button>
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <form className="border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); send(); }}>
+                  <div className="flex gap-2">
+                    <label htmlFor="owner-msg" className="sr-only">{t.dash.dialogs.composer}</label>
+                    <input id="owner-msg" className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t.dash.dialogs.composer} />
+                    <button className="btn-primary" disabled={busy || !text.trim()}>{t.common.send}</button>
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted">{t.dash.dialogs.composerHint}</p>
+                  {err && <p className="text-xs text-danger" role="alert">{err}</p>}
+                </form>
+              </div>
+              <aside className="hidden space-y-4 overflow-y-auto border-l border-line p-4 text-sm xl:block">
+                <div>
+                  <h3 className="label">{t.dash.dialogs.customer}</h3>
+                  <p>{label(c)}</p>
+                  {c.phone && <p className="text-muted">{t.dash.dialogs.phone}: {c.phone}</p>}
+                  <p className="text-muted">{t.dash.dialogs.channel}: {c.channel}</p>
+                  {c.language && <p className="text-muted">{t.dash.dialogs.language}: {c.language}</p>}
+                  {c.handoff_reason && <p className="mt-2 rounded bg-red-50 p-2 text-xs text-danger">{c.handoff_reason}</p>}
+                </div>
+                {!!detail.data!.leads.length && (
+                  <div>
+                    <h3 className="label">{t.dash.dialogs.leads}</h3>
+                    {detail.data!.leads.map((l) => <p key={l.id} className="text-xs">{l.name} {l.phone} — {l.request}</p>)}
+                  </div>
+                )}
+                {!!detail.data!.bookings.length && (
+                  <div>
+                    <h3 className="label">{t.dash.dialogs.bookings}</h3>
+                    {detail.data!.bookings.map((b) => <p key={b.id} className="text-xs">{fmtDate(locale, b.starts_at)} {b.service} ({b.status})</p>)}
+                  </div>
+                )}
+                {!!detail.data!.followups.length && (
+                  <div>
+                    <h3 className="label">{t.dash.dialogs.followups}</h3>
+                    {detail.data!.followups.map((x) => <p key={x.id} className="text-xs">#{x.step + 1} · {fmtDate(locale, x.run_at)}</p>)}
+                  </div>
+                )}
+              </aside>
+            </div>
+          </>
+        )}
+      </div>
+      {trace && <TraceModal messageId={trace} onClose={() => setTrace(null)} />}
+    </div>
+  );
+}

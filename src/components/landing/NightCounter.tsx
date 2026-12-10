@@ -1,0 +1,60 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Dict } from "@/i18n";
+
+interface Stats {
+  lastNightAnswers: number;
+  customerMessages: number;
+  nightShare: number;
+  medianWaitSeconds: number | null;
+}
+
+function useStats() {
+  const [s, setS] = useState<Stats | null>(null);
+  useEffect(() => {
+    fetch("/api/stats")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setS)
+      .catch(() => setS(null));
+  }, []);
+  return s;
+}
+
+/** "Bots gave N answers last night" — real numbers from the database. */
+export function NightCounter({ t, locale }: { t: Dict; locale: string }) {
+  const s = useStats();
+  const n = s?.lastNightAnswers ?? null;
+  return (
+    <div className="card flex flex-col items-start gap-1 p-5 sm:flex-row sm:items-center sm:gap-4">
+      <span className="text-sm font-medium text-muted">{t.counters.title}</span>
+      <span className="text-4xl font-extrabold tabular-nums text-brand" aria-live="polite">
+        {n === null ? "—" : n.toLocaleString(locale)}
+      </span>
+      <span className="text-sm font-medium text-muted">{t.counters.suffix}</span>
+      <p className="text-xs text-muted sm:ml-auto sm:max-w-xs">{n === 0 ? t.counters.zero : t.counters.caption}</p>
+    </div>
+  );
+}
+
+export function PlatformStats({ t, locale }: { t: Dict; locale: string }) {
+  const s = useStats();
+  if (!s) return null;
+  if (!s.customerMessages) return <p className="text-sm text-muted">{t.proof.statsEmpty}</p>;
+  const wait = s.medianWaitSeconds === null ? "—" : `${s.medianWaitSeconds} ${t.common.seconds}`;
+  const items = [
+    { v: s.customerMessages.toLocaleString(locale), l: t.proof.statMessages },
+    { v: `${s.nightShare}%`, l: t.proof.statNight },
+    { v: wait, l: t.proof.statWait },
+  ];
+  return (
+    <dl className="grid gap-4 sm:grid-cols-3">
+      {items.map((i) => (
+        <div key={i.l} className="card p-5">
+          <dt className="text-sm text-muted">{i.l}</dt>
+          <dd className="mt-1 text-3xl font-extrabold text-ink">{i.v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
