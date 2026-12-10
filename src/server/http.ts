@@ -2,8 +2,18 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { reportError } from "./logger";
 
+/**
+ * Address of the caller. Behind our own reverse proxy set TRUSTED_PROXY_HOPS to the number of proxies in front of the app:
+ * the address is then read from the right of X-Forwarded-For, the part a client cannot forge (#21).
+ * Unset keeps the original behaviour (first entry), which is only safe when the proxy overwrites the header.
+ */
 export function clientIp(req: Request): string {
   const xf = req.headers.get("x-forwarded-for");
+  const hops = Number(process.env.TRUSTED_PROXY_HOPS || 0);
+  if (xf && hops > 0) {
+    const parts = xf.split(",").map((x) => x.trim()).filter(Boolean);
+    return parts[Math.max(0, parts.length - hops)] || "127.0.0.1";
+  }
   if (xf) return xf.split(",")[0].trim();
   return req.headers.get("x-real-ip") || "127.0.0.1";
 }

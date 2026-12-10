@@ -24,7 +24,10 @@ export async function ingest(msg: InboundMessage, opts: { debounceSeconds?: numb
   const rlCustomer = await rateLimit(`inbound:${msg.projectId}:${msg.customerExternalId}`, 20, 60);
   if (!rlCustomer.ok) return { status: "rate_limited" };
 
-  const content = (msg.content || "").slice(0, 8000);
+  // PostgreSQL text cannot hold NUL; a customer (or a mail) containing one must not make the whole delivery fail (#20).
+  const noNul = (v: string | undefined | null) => (typeof v === "string" ? v.replace(/\u0000/g, "") : v);
+  msg = { ...msg, customerExternalId: noNul(msg.customerExternalId)!, customerName: noNul(msg.customerName) ?? undefined, customerUsername: noNul(msg.customerUsername) ?? undefined, phone: noNul(msg.phone) ?? undefined, mediaRef: noNul(msg.mediaRef) ?? undefined };
+  const content = noNul((msg.content || "").slice(0, 8000))!;
   const lang = content && msg.type === "text" ? detectLanguage(content) : null;
 
   const [customer] = await sql`

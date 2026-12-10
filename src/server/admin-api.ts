@@ -242,8 +242,8 @@ const routes: Record<string, Handler> = {
     return { conversation: c, messages, leads, bookings, followups };
   },
   "POST conversations/:id/takeover": async ({ p, params }) => {
-    await sql`UPDATE conversations SET mode = 'human', needs_human = false WHERE id = ${params[0]} AND project_id = ${p.id}`;
-    await cancelFollowups(params[0]);
+    const mine = await sql`UPDATE conversations SET mode = 'human', needs_human = false WHERE id = ${params[0]} AND project_id = ${p.id} RETURNING id`;
+    if (mine.length) await cancelFollowups(params[0]); // only for the caller's own conversation (#19)
     return { ok: true };
   },
   "POST conversations/:id/return": async ({ p, params }) => {

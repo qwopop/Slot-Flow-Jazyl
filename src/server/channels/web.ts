@@ -20,7 +20,7 @@ export const widgetConfigSchema = z.object({
 });
 export type WidgetConfig = z.infer<typeof widgetConfigSchema>;
 
-export const messageSchema = z.object({ session: z.string().regex(SESSION_RE), text: z.string().trim().min(1).max(1000) });
+export const messageSchema = z.object({ session: z.string().regex(SESSION_RE), text: z.string().trim().min(1).max(1000).refine((t) => !t.includes("\u0000"), "invalid characters") }); // NUL cannot be stored in Postgres text (#20)
 
 function cleanConfig(c: WidgetConfig): WidgetConfig {
   const out: WidgetConfig = {};
