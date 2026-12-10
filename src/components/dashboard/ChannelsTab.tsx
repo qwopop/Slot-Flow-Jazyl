@@ -378,6 +378,119 @@ function WhatsappPanel() {
   );
 }
 
+interface MetaInfo {
+  enabled: boolean;
+  name?: string;
+  status?: string;
+  last_error?: string | null;
+  webhook_url?: string;
+  verify_token?: string;
+}
+
+/** Facebook Messenger and Instagram: same Meta webhook setup, only the labels differ. */
+function MetaChatPanel({ kind }: { kind: "messenger" | "instagram" }) {
+  const { api, t, reload } = useDash();
+  const c = t.dash.channels.meta;
+  const w = c[kind];
+  const [info, setInfo] = useState<MetaInfo | undefined>(undefined);
+  const [form, setForm] = useState({ accountId: "", accessToken: "", appSecret: "" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.get<MetaInfo>(`channels/${kind}`).then(setInfo, () => setInfo({ enabled: false }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function connect() {
+    setBusy(true);
+    setErr(null);
+    setStatus(null);
+    try {
+      const d = await api.post<MetaInfo>(`channels/${kind}`, { accountId: form.accountId.trim(), accessToken: form.accessToken.trim(), appSecret: form.appSecret.trim() });
+      setInfo(d);
+      setForm({ accountId: "", accessToken: "", appSecret: "" });
+      await reload();
+    } catch (e) {
+      setErr(e instanceof ApiError && e.code === "meta_rejected_credentials" && e.message && e.message !== e.code ? `${errorText(t, e)} (${e.message})` : errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function check() {
+    setBusy(true);
+    setErr(null);
+    setStatus(c.working);
+    try {
+      const r = await api.post<{ ok: boolean; lastError: string | null }>(`channels/${kind}/check`);
+      setStatus(r.ok ? c.checkOk : f(c.checkBad, { error: r.lastError || "?" }));
+      setInfo(await api.get<MetaInfo>(`channels/${kind}`));
+    } catch (e) {
+      setStatus(null);
+      setErr(errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={w.title} hint={w.hint}>
+      {info === undefined ? (
+        <p className="text-sm text-muted">{t.common.loading}</p>
+      ) : info.enabled ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-soft p-3 text-sm">
+            <span>✓ {f(c.connected, { name: info.name ?? "" })}</span>
+            {info.status === "error" && <span className="text-danger">{info.last_error}</span>}
+            <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={check}>{c.check}</button>
+            <button type="button" className="btn-danger btn-sm" disabled={busy} onClick={async () => { await api.del(`channels/${kind}`); setInfo({ enabled: false }); await reload(); }}>{t.dash.channels.disconnect}</button>
+            {status && <span role="status">{status}</span>}
+          </div>
+          <div className="space-y-3">
+            <p className="text-sm font-semibold">{c.finish}</p>
+            {[[c.webhookUrl, info.webhook_url ?? ""], [c.verifyToken, info.verify_token ?? ""]].map(([label, value]) => (
+              <div key={label}>
+                <span className="label">{label}</span>
+                <div className="flex items-center gap-2">
+                  <code className="min-w-0 flex-1 break-all rounded-xl bg-slate-900 p-3 text-xs text-slate-100">{value}</code>
+                  <CopyButton text={value} label={c.copy} copied={c.copied} />
+                </div>
+              </div>
+            ))}
+          </div>
+          {/^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(info.webhook_url ?? "") && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900" role="note">{t.dash.channels.wa.localWarn}</p>}
+          <p className="text-xs text-muted">{w.note}</p>
+        </div>
+      ) : (
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); connect(); }}>
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
+            {w.steps.map((s) => <li key={s}>{s}</li>)}
+          </ol>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <label className="label" htmlFor={`${kind}-id`}>{w.idLabel}</label>
+              <input id={`${kind}-id`} className="input" inputMode="numeric" autoComplete="off" value={form.accountId} onChange={(e) => setForm({ ...form, accountId: e.target.value })} />
+            </div>
+            <div>
+              <label className="label" htmlFor={`${kind}-secret`}>{c.appSecret}</label>
+              <input id={`${kind}-secret`} type="password" className="input" autoComplete="new-password" value={form.appSecret} onChange={(e) => setForm({ ...form, appSecret: e.target.value })} />
+            </div>
+            <div className="md:col-span-2">
+              <label className="label" htmlFor={`${kind}-token`}>{w.tokenLabel}</label>
+              <input id={`${kind}-token`} type="password" className="input" autoComplete="new-password" value={form.accessToken} onChange={(e) => setForm({ ...form, accessToken: e.target.value })} />
+            </div>
+          </div>
+          <button className="btn-primary" disabled={busy || !/^\d{5,25}$/.test(form.accountId.trim()) || form.accessToken.trim().length < 20 || form.appSecret.trim().length < 16}>{busy ? t.common.loading : c.connect}</button>
+          <p className="text-xs text-muted">{w.note}</p>
+        </form>
+      )}
+      {err && <p className="mt-2 text-sm text-danger" role="alert">{err}</p>}
+    </Panel>
+  );
+}
+
 export function ChannelsTab() {
   const { t } = useDash();
   return (
@@ -388,11 +501,8 @@ export function ChannelsTab() {
       <WebChatPanel />
       <EmailPanel />
       <WhatsappPanel />
-      {[t.dash.channels.instagram].map((n) => (
-        <Panel key={n} title={n}>
-          <p className="text-sm text-muted">{t.dash.channels.soon}</p>
-        </Panel>
-      ))}
+      <MetaChatPanel kind="instagram" />
+      <MetaChatPanel kind="messenger" />
     </div>
   );
 }

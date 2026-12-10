@@ -125,5 +125,15 @@ Dashboard → Channels → "WhatsApp". Uses Meta's WhatsApp Business Cloud API (
 
 The webhook (`/api/whatsapp/<channelId>`) must be reachable from the internet over https, so `APP_URL` has to be a public address (for local testing use a tunnel such as ngrok or cloudflared). Every call is checked against the app secret (`X-Hub-Signature-256`).
 
-Rules the bot follows: it only answers people who wrote first, and only within 24 hours of their last message (WhatsApp's customer-service window) — follow-up reminders that would fall outside the window are not scheduled. Voice messages, photos and documents are understood; reactions and other types are ignored. No database migration is needed. `WHATSAPP_API_BASE` (default Meta's Graph API) exists for tests.
+Rules the bot follows: it only answers people who wrote first, and only within 24 hours of their last message (WhatsApp's customer-service window) — follow-up reminders that would fall outside the window are not scheduled. Voice messages, photos and documents are understood; reactions and other types are ignored. No database migration is needed for WhatsApp. `META_API_BASE` (default Meta's Graph API; `WHATSAPP_API_BASE` still works) exists for tests.
+
+## Instagram and Facebook Messenger
+
+Dashboard → Channels → "Instagram" and "Facebook Messenger". Both use Meta's Graph API with the same setup as WhatsApp (one Meta app can serve all three):
+
+- **Messenger:** add the Messenger product, connect your Facebook Page and generate its access token. You need the **Page ID**, the **Page access token** and the app's **App secret**.
+- **Instagram:** the account must be Professional (Business/Creator) and linked to a Facebook Page; add the Instagram product (API setup with Facebook login), generate the Page access token. You need the **Instagram account ID**, the **Page access token** and the **App secret**. In the Instagram app, allow access to messages for connected tools.
+- Paste the values in the dashboard (they are checked with Meta right away and stored encrypted), then in the Meta app's Webhooks settings paste the **Callback URL** (`/api/meta/<channelId>`) and **Verify token** shown in the dashboard and subscribe to `messages` (Messenger: also `messaging_postbacks`).
+
+Same rules as WhatsApp: the webhook needs a public https `APP_URL`, every call is verified with the app secret, the bot only answers people who wrote first and only within 24 hours of their last message (so no reminders are planned outside that window), photos / voice / files are understood, and stories, reels and reactions are ignored. While the Meta app is in Development mode only people with a role in the app can message it; real customers need the app switched to Live (Meta's app review for `pages_messaging` / `instagram_manage_messages` applies). Needs `npm run db:migrate` (migration `004_messenger_channel.sql`).
 

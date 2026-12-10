@@ -30,29 +30,34 @@ interface Creds {
 
 type GraphFetch = (url: string, init?: RequestInit) => Promise<Response>;
 let graphFetch: GraphFetch = (url, init) => fetch(url, init);
+/** Replace the HTTP client used for every Meta channel (WhatsApp, Messenger, Instagram); tests use it to fake the Graph API. */
 export function setWhatsappFetch(f: GraphFetch | null) {
   graphFetch = f ?? ((url, init) => fetch(url, init));
 }
+export const metaFetch: GraphFetch = (url, init) => graphFetch(url, init);
 
 export class WhatsappError extends Error {
-  constructor(message: string, public code?: number) {
+  constructor(message: string, public code?: number, public subcode?: number) {
     super(message);
   }
 }
 
-async function graph<T>(token: string, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await graphFetch(`${env.whatsappApiBase}/${path}`, {
+/** Shared Graph API client for all Meta channels. */
+export async function graph<T>(token: string, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const res = await graphFetch(`${env.metaApiBase}/${path}`, {
     method: init.method ?? (init.body ? "POST" : "GET"),
     headers: { authorization: `Bearer ${token}`, ...(init.body ? { "content-type": "application/json" } : {}) },
     body: init.body ? JSON.stringify(init.body) : undefined,
     signal: AbortSignal.timeout(20000),
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: number } } & T;
+  const data = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: number; error_subcode?: number } } & T;
   if (!res.ok) {
     const code = data.error?.code;
-    // 131047 = outside the 24 hour window, 190 / 102 = token expired or revoked.
-    const msg = code === 131047 ? "whatsapp_window_closed: the customer wrote more than 24 hours ago, WhatsApp only allows replies within 24 hours" : data.error?.message || `whatsapp_${res.status}`;
-    throw new WhatsappError(msg, code);
+    const sub = data.error?.error_subcode;
+    // 131047 (WhatsApp), subcodes 2018278 (Messenger) and 2534022 (Instagram) = outside the 24 hour window; 190 / 102 = token expired or revoked.
+    const late = code === 131047 || sub === 2018278 || sub === 2534022;
+    const msg = late ? "window_closed: the customer wrote more than 24 hours ago, replies are only allowed within 24 hours" : data.error?.message || `meta_${res.status}`;
+    throw new WhatsappError(msg, code, sub);
   }
   return data;
 }
@@ -259,8 +264,8 @@ export const whatsappAdapter: ChannelAdapter = {
     const meta = await graph<{ url: string; mime_type?: string; file_size?: number }>(token, mediaId);
     if (meta.file_size && meta.file_size > 20 * 1024 * 1024) throw new Error("file_too_large");
     const u = new URL(meta.url);
-    if (u.protocol !== "https:" && u.host !== new URL(env.whatsappApiBase).host) throw new Error("media_url_not_allowed");
-    if (!MEDIA_HOST_RE.test(u.hostname) && u.host !== new URL(env.whatsappApiBase).host) throw new Error("media_url_not_allowed");
+    if (u.protocol !== "https:" && u.host !== new URL(env.metaApiBase).host) throw new Error("media_url_not_allowed");
+    if (!MEDIA_HOST_RE.test(u.hostname) && u.host !== new URL(env.metaApiBase).host) throw new Error("media_url_not_allowed");
     const res = await graphFetch(meta.url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
     if (!res.ok) throw new Error(`whatsapp_media_${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());

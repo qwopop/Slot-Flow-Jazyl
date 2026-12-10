@@ -83,9 +83,9 @@ export const env = {
   get emailAllowPrivateHosts() {
     return process.env.EMAIL_ALLOW_PRIVATE_HOSTS === "1" || process.env.NODE_ENV !== "production";
   },
-  /** WhatsApp Cloud API base URL (Meta Graph API). Only change for testing. */
-  get whatsappApiBase() {
-    return (process.env.WHATSAPP_API_BASE || "https://graph.facebook.com/v21.0").replace(/\/+$/, "");
+  /** Meta Graph API base URL, used for WhatsApp, Messenger and Instagram. Only change for testing. */
+  get metaApiBase() {
+    return (process.env.META_API_BASE || process.env.WHATSAPP_API_BASE || "https://graph.facebook.com/v21.0").replace(/\/+$/, "");
   },
   get sentryDsn() {
     return process.env.SENTRY_DSN || "";

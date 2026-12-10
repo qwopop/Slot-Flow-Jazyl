@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
+import { connectMeta, connectSchema as metaConnectSchema, disconnectMeta, metaHealth, metaInfo, type MetaKind } from "./channels/meta-messaging";
 import { connectSchema as whatsappConnectSchema, connectWhatsapp, disconnectWhatsapp, whatsappHealth, whatsappInfo } from "./channels/whatsapp";
 import { connectEmail, connectSchema as emailConnectSchema, disconnectEmail, emailHealth, emailInfo } from "./channels/email";
 import { disableWebChannel, enableWebChannel, saveWebConfig, webChannelInfo, widgetConfigSchema } from "./channels/web";
@@ -72,6 +73,19 @@ async function body<T>(req: Request, schema: z.ZodType<T>): Promise<T> {
     throw new HttpError(400, "invalid_json");
   }
   return schema.parse(raw);
+}
+
+/** Dashboard routes of the Messenger and Instagram channels (identical apart from the channel kind). */
+function metaRoutes(kind: MetaKind): Record<string, Handler> {
+  return {
+    [`GET channels/${kind}`]: async ({ p }) => metaInfo(kind, p.id),
+    [`POST channels/${kind}`]: async ({ req, p }) => connectMeta(kind, p.id, await body(req, metaConnectSchema)),
+    [`POST channels/${kind}/check`]: async ({ p }) => metaHealth(kind, p.id),
+    [`DELETE channels/${kind}`]: async ({ p }) => {
+      await disconnectMeta(kind, p.id);
+      return { enabled: false };
+    },
+  };
 }
 
 const routes: Record<string, Handler> = {
@@ -387,6 +401,8 @@ const routes: Record<string, Handler> = {
     await disconnectWhatsapp(p.id);
     return { enabled: false };
   },
+  ...metaRoutes("messenger"),
+  ...metaRoutes("instagram"),
   "GET channels/health": async ({ p }) => {
     const chans = await sql`SELECT * FROM channels WHERE project_id = ${p.id} AND type = 'telegram'`;
     const out = [];
