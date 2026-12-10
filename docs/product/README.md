@@ -5,7 +5,7 @@ Deliverables for Part 1 (Product). Nothing here is generated or invented: each f
 | File | Purpose | Status |
 |---|---|---|
 | `office-hours.md`, `ceo-review.md`, `design-review.md`, `eng-review.md` | gstack validation outputs + what was cut or changed | todo |
-| `cusdev-script.md` | non-leading Mom Test interview guide | todo |
+| `cusdev-script.md` | non-leading Mom Test interview guide | done (#14) |
 | `cusdev-log.md` | anonymized notes from >= 15 real target-user interviews | todo |
 | `cusdev-synthesis.md` | top 3 validated pains, invalidated assumptions, spec changes | todo |
 | `validation-proof.md` | >= 3 AI-era demand / willingness-to-pay proofs | todo |
