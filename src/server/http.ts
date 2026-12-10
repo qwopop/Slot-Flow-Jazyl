@@ -1,0 +1,33 @@
+import { NextResponse } from "next/server";
+import { ZodError } from "zod";
+import { reportError } from "./logger";
+
+export function clientIp(req: Request): string {
+  const xf = req.headers.get("x-forwarded-for");
+  if (xf) return xf.split(",")[0].trim();
+  return req.headers.get("x-real-ip") || "127.0.0.1";
+}
+
+export class HttpError extends Error {
+  constructor(public status: number, public code: string, message?: string) {
+    super(message || code);
+  }
+}
+
+export function jsonError(status: number, code: string, message?: string) {
+  return NextResponse.json({ error: code, message: message || code }, { status });
+}
+
+/** Wrap a route handler: maps HttpError/ZodError to JSON, reports everything else. */
+export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
+  return async (...args: A): Promise<Response> => {
+    try {
+      return await fn(...args);
+    } catch (e) {
+      if (e instanceof HttpError) return jsonError(e.status, e.code, e.message);
+      if (e instanceof ZodError) return jsonError(400, "invalid_input", e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+      await reportError(e, { where: "route" });
+      return jsonError(500, "internal_error");
+    }
+  };
+}

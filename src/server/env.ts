@@ -1,0 +1,75 @@
+/** Central, typed access to configuration. Never log values from here. */
+function num(name: string, def: number): number {
+  const v = process.env[name];
+  if (v === undefined || v === "") return def;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : def;
+}
+
+export const env = {
+  get databaseUrl() {
+    return process.env.DATABASE_URL || "postgres://postgres:postgres@localhost:5432/slotflow";
+  },
+  get appUrl() {
+    return (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  },
+  get encryptionKey() {
+    return process.env.ENCRYPTION_KEY || "";
+  },
+  get llmProvider(): "openai" | "mock" {
+    const p = process.env.LLM_PROVIDER;
+    if (p === "openai" || p === "mock") return p;
+    return process.env.OPENAI_API_KEY ? "openai" : "mock";
+  },
+  get openaiKey() {
+    return process.env.OPENAI_API_KEY || "";
+  },
+  get openaiBaseUrl() {
+    return (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
+  },
+  get defaultModel() {
+    return process.env.DEFAULT_MODEL || "gpt-4.1-mini";
+  },
+  get embeddingModel() {
+    return this.llmProvider === "mock" ? "mock-hash-1536" : process.env.EMBEDDING_MODEL || "text-embedding-3-small";
+  },
+  get transcribeModel() {
+    return process.env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe";
+  },
+  get dailyQuota() {
+    return num("DAILY_AI_REPLY_QUOTA", 200);
+  },
+  get maxBotsPerIpPerDay() {
+    return num("MAX_BOTS_PER_IP_PER_DAY", 5);
+  },
+  get demoPerIpPerHour() {
+    return num("DEMO_MESSAGES_PER_IP_PER_HOUR", 40);
+  },
+  get killSwitch() {
+    return process.env.AI_KILL_SWITCH === "1" || process.env.AI_KILL_SWITCH === "true";
+  },
+  get notifyBotToken() {
+    return process.env.NOTIFY_BOT_TOKEN || "";
+  },
+  get notifyBotUsername() {
+    return (process.env.NOTIFY_BOT_USERNAME || "").replace(/^@/, "");
+  },
+  get notifyBotWebhookSecret() {
+    return process.env.NOTIFY_BOT_WEBHOOK_SECRET || "";
+  },
+  get turnstileSecret() {
+    return process.env.TURNSTILE_SECRET_KEY || "";
+  },
+  get pacing() {
+    return process.env.REPLY_PACING !== "off";
+  },
+  get debounceSeconds() {
+    return num("DEBOUNCE_SECONDS", 4);
+  },
+  get sentryDsn() {
+    return process.env.SENTRY_DSN || "";
+  },
+  get isTest() {
+    return process.env.NODE_ENV === "test" || process.env.VITEST === "true";
+  },
+};

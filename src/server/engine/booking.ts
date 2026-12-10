@@ -1,0 +1,103 @@
+import { sql } from "../db";
+import type { Project } from "../projects";
+import { formatLocal, hhmmToMinutes, zonedParts, zonedToUtc } from "../time";
+
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+
+export interface Slot {
+  starts_at: string; // ISO UTC
+  local: string; // "YYYY-MM-DD HH:MM" in project timezone
+  label: string; // human readable
+}
+
+function pad(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+/** Free slots from the project's working hours minus existing bookings. */
+export async function freeSlots(
+  p: Pick<Project, "id" | "timezone" | "working_hours" | "booking" | "ui_language">,
+  opts: { from?: Date; days?: number; durationMinutes?: number; limit?: number } = {},
+): Promise<Slot[]> {
+  const tz = p.timezone || "Asia/Almaty";
+  const slotMin = opts.durationMinutes || p.booking?.slot_minutes || 60;
+  const from = opts.from ?? new Date();
+  const days = Math.min(opts.days ?? 7, p.booking?.days_ahead || 14);
+  const minStart = new Date(from.getTime() + 60 * 60 * 1000); // at least 1h notice
+  const until = new Date(from.getTime() + (days + 1) * 86400000);
+  const existing = await sql`SELECT starts_at, ends_at FROM bookings WHERE project_id = ${p.id} AND status = 'confirmed'
+    AND ends_at > ${from} AND starts_at < ${until}`;
+  const busy = existing.map((b) => [new Date(b.starts_at).getTime(), new Date(b.ends_at).getTime()]);
+  const out: Slot[] = [];
+  const startParts = zonedParts(from, tz);
+  for (let d = 0; d <= days && out.length < (opts.limit ?? 30); d++) {
+    const dayDate = new Date(Date.UTC(startParts.year, startParts.month - 1, startParts.day + d));
+    const y = dayDate.getUTCFullYear();
+    const mo = dayDate.getUTCMonth() + 1;
+    const da = dayDate.getUTCDate();
+    const wd = DAYS[dayDate.getUTCDay()];
+    const ranges = p.working_hours?.[wd] ?? [];
+    for (const [s, e] of ranges) {
+      for (let m = hhmmToMinutes(s); m + slotMin <= hhmmToMinutes(e); m += slotMin) {
+        const start = zonedToUtc(y, mo, da, Math.floor(m / 60), m % 60, tz);
+        const end = start.getTime() + slotMin * 60000;
+        if (start < minStart) continue;
+        if (busy.some(([bs, be]) => start.getTime() < be && end > bs)) continue;
+        out.push({
+          starts_at: start.toISOString(),
+          local: `${y}-${pad(mo)}-${pad(da)} ${pad(Math.floor(m / 60))}:${pad(m % 60)}`,
+          label: formatLocal(start, tz, p.ui_language === "en" ? "en-GB" : p.ui_language === "kk" ? "kk-KZ" : "ru-RU"),
+        });
+        if (out.length >= (opts.limit ?? 30)) break;
+      }
+    }
+  }
+  return out;
+}
+
+/** Book a slot given as local wall-clock time "YYYY-MM-DDTHH:MM". Verifies it is still free. */
+export async function createBooking(
+  p: Project,
+  args: { startsLocal: string; service?: string; customerName?: string; phone?: string; conversationId?: string; customerId?: string; durationMinutes?: number },
+) {
+  const m = args.startsLocal.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  if (!m) return { ok: false as const, error: "invalid_time" };
+  const tz = p.timezone || "Asia/Almaty";
+  const start = zonedToUtc(+m[1], +m[2], +m[3], +m[4], +m[5], tz);
+  const dur = args.durationMinutes || p.booking?.slot_minutes || 60;
+  const slots = await freeSlots(p, { from: new Date(start.getTime() - 2 * 86400000), days: 4, durationMinutes: dur, limit: 500 });
+  if (!slots.some((s) => s.starts_at === start.toISOString())) return { ok: false as const, error: "slot_not_available" };
+  const end = new Date(start.getTime() + dur * 60000);
+  const [b] = await sql`INSERT INTO bookings (project_id, conversation_id, customer_id, service, customer_name, phone, starts_at, ends_at)
+    VALUES (${p.id}, ${args.conversationId ?? null}, ${args.customerId ?? null}, ${args.service ?? null}, ${args.customerName ?? null}, ${args.phone ?? null}, ${start}, ${end})
+    RETURNING *`;
+  if (args.conversationId) await sql`UPDATE conversations SET booked = true WHERE id = ${args.conversationId}`;
+  return { ok: true as const, booking: b, label: formatLocal(start, tz, p.ui_language === "en" ? "en-GB" : p.ui_language === "kk" ? "kk-KZ" : "ru-RU") };
+}
+
+function icsDate(d: Date) {
+  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+function icsEscape(s: string) {
+  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+}
+
+/** iCalendar feed of confirmed bookings: subscribe to it from Google Calendar ("From URL"). */
+export async function bookingsIcs(projectId: string, projectName: string) {
+  const rows = await sql`SELECT * FROM bookings WHERE project_id = ${projectId} AND status = 'confirmed' AND starts_at > now() - interval '30 days' ORDER BY starts_at`;
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SlotFlow//Bookings//EN", `X-WR-CALNAME:${icsEscape(projectName)}`];
+  for (const b of rows) {
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:${b.id}@slotflow`,
+      `DTSTAMP:${icsDate(new Date(b.created_at))}`,
+      `DTSTART:${icsDate(new Date(b.starts_at))}`,
+      `DTEND:${icsDate(new Date(b.ends_at))}`,
+      `SUMMARY:${icsEscape([b.service, b.customer_name].filter(Boolean).join(" — ") || "Booking")}`,
+      `DESCRIPTION:${icsEscape(`Phone: ${b.phone ?? "-"}`)}`,
+      "END:VEVENT",
+    );
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n");
+}
