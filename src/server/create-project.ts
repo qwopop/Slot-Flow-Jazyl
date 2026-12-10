@@ -25,7 +25,8 @@ export async function createProjectFromRequest(input: z.infer<typeof createSchem
   if (!(await verifyCaptcha(input.captcha, ip))) throw new HttpError(400, "captcha_failed");
   const ipHash = hashIp(ip);
   // The daily cap protects the public site; it is not applied while developing locally.
-  const limited = process.env.NODE_ENV === "production";
+  const isLocal = process.env.NODE_ENV !== "production" || /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1|localhost)$/.test(ip);
+  const limited = !isLocal && env.maxBotsPerIpPerDay > 0;
   if (limited) {
     const rl = await rateLimit(`create:${ipHash}`, env.maxBotsPerIpPerDay, 86400);
     if (!rl.ok) throw new HttpError(429, "daily_creation_limit");
