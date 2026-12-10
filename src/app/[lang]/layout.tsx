@@ -7,8 +7,6 @@ import { isLocale, locales, localeTags } from "@/i18n/config";
 import { getDict } from "@/i18n";
 import { pageMeta } from "@/lib/meta";
 
-export const dynamicParams = false;
-
 export function generateStaticParams() {
   return locales.map((lang) => ({ lang }));
 }

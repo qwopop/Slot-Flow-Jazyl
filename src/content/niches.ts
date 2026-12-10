@@ -149,7 +149,7 @@ export const NICHES: Niche[] = [
     slug: "restaurants",
     featured: true,
     name: { en: "Restaurants and delivery", kk: "Мейрамханалар және жеткізу", ru: "Рестораны и доставка" },
-    keywords: ["restaurant", "cafe", "delivery", "food", "ресторан", "кафе", "доставк", "мейрамхана", "тамақ"],
+    keywords: ["restaurant", "cafe", "coffee", "кофейн", "кофе", "delivery", "food", "ресторан", "кафе", "доставк", "мейрамхана", "тамақ"],
     tagline: {
       en: "Guests book tables and ask about the menu. The bot answers, takes the booking and passes large orders to a manager.",
       kk: "Қонақтар үстел брондап, мәзір туралы сұрайды. Бот жауап беріп, брондауды қабылдап, үлкен тапсырыстарды менеджерге береді.",
@@ -203,7 +203,7 @@ export const NICHES: Niche[] = [
   { slug: "construction", name: { en: "Construction and renovation", kk: "Құрылыс және жөндеу", ru: "Строительство и ремонт" }, keywords: ["construction", "renovation", "ремонт", "строит", "құрылыс", "жөндеу"] },
   { slug: "cleaning", name: { en: "Cleaning services", kk: "Клининг қызметтері", ru: "Клининговые услуги" }, keywords: ["cleaning", "клининг", "уборк", "тазалау"] },
   { slug: "flowers", name: { en: "Flower shops", kk: "Гүл дүкендері", ru: "Цветочные магазины" }, keywords: ["flower", "bouquet", "цвет", "букет", "гүл"] },
-  { slug: "online-stores", name: { en: "Online stores", kk: "Интернет-дүкендер", ru: "Интернет-магазины" }, keywords: ["online store", "shop", "магазин", "интернет-магазин", "дүкен"] },
+  { slug: "online-stores", name: { en: "Online stores", kk: "Интернет-дүкендер", ru: "Интернет-магазины" }, keywords: ["online store", "online shop", "e-shop", "магазин", "интернет-магазин", "дүкен"] },
   { slug: "clothing", name: { en: "Clothing stores", kk: "Киім дүкендері", ru: "Магазины одежды" }, keywords: ["clothing", "fashion", "одежд", "киім"] },
   { slug: "electronics-repair", name: { en: "Phone and electronics repair", kk: "Телефон және электроника жөндеу", ru: "Ремонт телефонов и техники" }, keywords: ["phone repair", "electronics", "ремонт телефон", "техник"] },
   { slug: "photo-studios", name: { en: "Photo studios", kk: "Фотостудиялар", ru: "Фотостудии" }, keywords: ["photo", "фото", "фотостуди"] },
@@ -224,15 +224,19 @@ export function nicheBySlug(slug: string) {
   return NICHES.find((n) => n.slug === slug);
 }
 
-/** Guess the niche from a free-text business description. */
+/** Guess the niche from a free-text business description: the keyword that appears first wins (the head noun usually comes first), longer keyword on ties. */
 export function detectNiche(description: string): Niche | undefined {
   const d = description.toLowerCase();
   let best: Niche | undefined;
+  let bestPos = Infinity;
   let bestLen = 0;
   for (const n of NICHES) {
     for (const k of n.keywords) {
-      if (d.includes(k) && k.length > bestLen) {
+      const pos = d.indexOf(k);
+      if (pos < 0) continue;
+      if (pos < bestPos || (pos === bestPos && k.length > bestLen)) {
         best = n;
+        bestPos = pos;
         bestLen = k.length;
       }
     }

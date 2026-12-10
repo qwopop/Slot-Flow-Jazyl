@@ -32,7 +32,7 @@ function Chart({ rows, labels }: { rows: { day: string; incoming: number; bot: n
   const [hover, setHover] = useState<number | null>(null);
   const W = 720, H = 220, L = 32, B = 22, T = 8;
   const max = Math.max(1, ...rows.flatMap((r) => [r.incoming, r.bot]));
-  const nice = max <= 5 ? 5 : Math.ceil(max / 5) * 5;
+  const nice = max <= 4 ? 4 : Math.ceil(max / 4) * 4;
   const band = (W - L) / rows.length;
   const bw = Math.max(2, Math.min(10, (band - 4) / 2));
   const y = (v: number) => T + (H - T - B) * (1 - v / nice);
