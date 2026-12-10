@@ -15,9 +15,9 @@ export function UsageMeter({ used, quota }: { used: number; quota: number | null
   const pct = quota ? Math.min(100, (used / quota) * 100) : 0;
   return (
     <div>
-      <div className="mb-1 text-sm">{quota ? f(t.dash.usageMeter, { used, quota }) : f(t.dash.usageUnlimited, { used })}</div>
+      <div className="mb-1.5 text-[15px] text-slate-700">{quota ? f(t.dash.usageMeter, { used, quota }) : f(t.dash.usageUnlimited, { used })}</div>
       {quota != null && (
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200" role="meter" aria-valuemin={0} aria-valuemax={quota} aria-valuenow={used}>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/70" role="meter" aria-valuemin={0} aria-valuemax={quota} aria-valuenow={used}>
           <div className={`h-full rounded-full ${pct >= 90 ? "bg-danger" : "bg-brand"}`} style={{ width: `${pct}%` }} />
         </div>
       )}

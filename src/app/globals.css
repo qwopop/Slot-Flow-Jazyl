@@ -56,6 +56,9 @@ body {
 @utility card {
     @apply rounded-[var(--radius-card)] border border-line bg-white;
   }
+@utility card-soft {
+    @apply rounded-3xl border border-line/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-16px_rgba(15,23,42,0.12)];
+  }
 @utility btn {
     @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50;
   }

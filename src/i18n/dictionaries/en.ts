@@ -383,6 +383,8 @@ export const en = {
       search: "Search by name or phone",
       empty: "No conversations yet.",
       select: "Select a conversation",
+      selectHint: "Choose a conversation from the list to view the details",
+      leadTag: "Lead",
       takeover: "Take over",
       returnToBot: "Return to bot",
       humanMode: "You are handling this chat. The bot is silent.",

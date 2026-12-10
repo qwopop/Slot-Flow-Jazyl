@@ -109,7 +109,7 @@ export function useLoad<T>(path: string | null, deps: unknown[] = []) {
 
 export function Panel({ title, hint, children, actions }: { title: string; hint?: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className="card p-5 sm:p-6">
+    <section className="card-soft p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">{title}</h2>

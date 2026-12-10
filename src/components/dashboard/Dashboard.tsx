@@ -9,6 +9,7 @@ import { makeAdminApi, ApiError } from "@/lib/admin-client";
 import { loadBots, saveBot, updateBotName } from "@/lib/bots-storage";
 import { useHash } from "@/lib/browser-hooks";
 import { DialogsTab } from "./DialogsTab";
+import { Icon } from "./icons";
 import { LeadsTab } from "./LeadsTab";
 import { DashCtx, type ProjectInfo } from "./shared";
 import { UsageMeter, UsageTab } from "./UsageTab";
@@ -96,31 +97,41 @@ export function Dashboard({ token, locale, t }: { token: string; locale: Locale;
 
   return (
     <DashCtx.Provider value={{ api, t, locale, token, info, reload, go }}>
-      <div className="container-x py-6">
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold">{p.name}</h1>
-          <span className={`chip ${p.status === "active" && p.ai_enabled ? "" : "opacity-70"}`}>{p.status === "active" && p.ai_enabled ? t.dash.status.active : t.dash.status.paused}</span>
+      <div className="bg-gradient-to-b from-[#eef9f4] via-[#f6fbf9] to-page">
+      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+        <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-3xl font-bold tracking-tight">{p.name}</h1>
+          {(() => {
+            const on = p.status === "active" && p.ai_enabled;
+            return (
+              <span className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium ${on ? "border-brand/15 bg-brand-soft text-brand-dark" : "border-line bg-white text-muted"}`}>
+                <span className={`h-2.5 w-2.5 rounded-full ${on ? "bg-brand" : "bg-slate-400"}`} />
+                {on ? t.dash.status.active : t.dash.status.paused}
+              </span>
+            );
+          })()}
           <div className="ml-auto w-full max-w-xs"><UsageMeter {...info.usage} /></div>
         </div>
         {banners.map((x) => (
-          <div key={x.text} role="status" className={`mb-3 flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm ${x.tone === "warn" ? "border-amber-300 bg-amber-50" : "border-line bg-white"}`}>
+          <div key={x.text} role="status" className={`mb-3 flex flex-wrap items-center gap-3 rounded-2xl border p-3 text-sm ${x.tone === "warn" ? "border-amber-300 bg-amber-50" : "border-line bg-white"}`}>
             <span>{x.tone === "warn" ? "⚠️" : "ℹ️"} {x.text}</span>
             {x.tab && <button type="button" className="btn-secondary btn-sm ml-auto" onClick={() => go(x.tab!)}>{t.dash.nav[x.tab]}</button>}
           </div>
         ))}
-        <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
-          <nav aria-label={p.name}>
+        <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
+          <nav aria-label={p.name} className="lg:sticky lg:top-4 lg:self-start">
             <button type="button" className="btn-secondary mb-2 w-full lg:hidden" aria-expanded={menu} onClick={() => setMenu(!menu)}>☰ {t.dash.nav[tab]}</button>
-            <ul className={`${menu ? "block" : "hidden"} card p-2 lg:block`}>
+            <ul className={`${menu ? "block" : "hidden"} card-soft p-2 lg:block lg:border-transparent lg:bg-transparent lg:p-0 lg:shadow-none`}>
               {TABS.map((k) => (
                 <li key={k}>
                   <a
                     href={`#${k}`}
                     aria-current={tab === k ? "page" : undefined}
                     onClick={() => setMenu(false)}
-                    className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${tab === k ? "bg-brand-soft font-semibold text-brand" : "hover:bg-slate-100"}`}
+                    className={`flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[15px] transition-colors ${tab === k ? "bg-brand-soft font-semibold text-brand-dark" : "text-slate-600 hover:bg-white/80 hover:text-ink"}`}
                   >
-                    {t.dash.nav[k]}
+                    <Icon name={k} className={`h-[1.15rem] w-[1.15rem] shrink-0 ${tab === k ? "text-brand" : "text-slate-500"}`} />
+                    <span className="min-w-0 flex-1 truncate">{t.dash.nav[k]}</span>
                     {!!badge[k] && <span className="rounded-full bg-brand px-2 text-xs text-white">{badge[k]}</span>}
                   </a>
                 </li>
@@ -145,6 +156,7 @@ export function Dashboard({ token, locale, t }: { token: string; locale: Locale;
             {tab === "link" && <LinkTab />}
           </div>
         </div>
+      </div>
       </div>
     </DashCtx.Provider>
   );
