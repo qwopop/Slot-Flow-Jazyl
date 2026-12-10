@@ -7,7 +7,7 @@ AI sales assistant for messengers (Telegram, WhatsApp, Instagram, Messenger, ema
 
 ## Commands (run before every PR)
 ```bash
-npm run typecheck      # tsc --noEmit
+npm run typecheck      # next typegen + tsc --noEmit (typegen creates the PageProps types a fresh checkout lacks)
 npm run lint           # eslint (no `any`)
 npm run i18n:check     # en/kk/ru dictionaries must have identical keys
 npm test               # vitest, needs Postgres: slotflow_test (see tests/setup.ts)
