@@ -160,6 +160,9 @@ export const en = {
       { title: "Books and sells", text: "Shows free slots, books into the calendar, collects name and phone and sends you a ready lead in Telegram." },
     ],
     phoneName: "Beauty salon",
+    typing: "typing…",
+    pause: "Pause",
+    resume: "Resume",
     timelineTitle: "One customer, start to finish",
     timeline: [
       { time: "23:10", who: "customer", text: "How much is a manicure with gel polish?" },

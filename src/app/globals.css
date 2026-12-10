@@ -146,3 +146,27 @@ body {
 .sf-progress {
   animation: sf-progress linear forwards;
 }
+
+@keyframes sf-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+.sf-bounce {
+  animation: sf-bounce 1s infinite ease-in-out;
+}
+@keyframes sf-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.sf-caret {
+  animation: sf-caret 0.9s steps(1) infinite;
+}
