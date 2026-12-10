@@ -14,8 +14,9 @@ info:
     channel provider's secret or signature header.
 
     **Errors.** Failures are JSON `{ "error": "<code>", "message": "<text>" }` with an HTTP status.
-    The dashboard API (`/api/admin/*`) responses are documented with permissive object schemas for now;
-    the public, owner REST (`/api/v1/*`), widget and health endpoints are fully typed.
+    The dashboard API (`/api/admin/*`) read endpoints (`GET`) have typed responses, validated against real data in the tests; their write endpoints
+    (`POST`/`PUT`/`PATCH`/`DELETE`) still use permissive object schemas. The public, owner REST (`/api/v1/*`), widget and
+    health endpoints are fully typed.
 servers:
   - url: http://localhost:3000
     description: Local development
@@ -328,7 +329,7 @@ paths:
       operationId: get_admin_analytics
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Analytics" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/api-key:
@@ -361,7 +362,7 @@ paths:
       operationId: get_admin_bookings
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BookingsResponse" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/bookings/export:
@@ -381,7 +382,7 @@ paths:
       operationId: get_admin_bookings_log
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BookingLogResponse" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/bookings/{id}:
@@ -407,7 +408,7 @@ paths:
       operationId: get_admin_channels_email
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EmailChannelInfo" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
@@ -453,7 +454,7 @@ paths:
       operationId: get_admin_channels_health
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/TelegramHealth" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/channels/instagram:
@@ -463,7 +464,7 @@ paths:
       operationId: get_admin_channels_instagram
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MetaChannelInfo" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
@@ -509,7 +510,7 @@ paths:
       operationId: get_admin_channels_messenger
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MetaChannelInfo" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
@@ -578,7 +579,7 @@ paths:
       operationId: get_admin_channels_web
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/WebChannelInfo" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
@@ -623,7 +624,7 @@ paths:
       operationId: get_admin_channels_whatsapp
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/WhatsappChannelInfo" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
@@ -655,7 +656,7 @@ paths:
       operationId: get_admin_channels_whatsapp_qr
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/WhatsappQrChannelInfo" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
@@ -701,7 +702,7 @@ paths:
       operationId: get_admin_conversations
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ConversationSummary" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/conversations/{id}:
@@ -713,7 +714,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ConversationDetail" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/conversations/{id}/return:
@@ -771,7 +772,7 @@ paths:
       operationId: get_admin_faq
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/FaqItem" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     put:
@@ -794,7 +795,7 @@ paths:
       operationId: get_admin_integrations
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IntegrationsOverview" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/integrations/amocrm:
@@ -804,7 +805,7 @@ paths:
       operationId: get_admin_integrations_amocrm
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AmoInfo" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     put:
@@ -878,7 +879,7 @@ paths:
       operationId: get_admin_integrations_bitrix24
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BitrixInfo" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     put:
@@ -952,7 +953,7 @@ paths:
       operationId: get_admin_integrations_google_sheets
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SheetsInfo" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
@@ -1078,7 +1079,7 @@ paths:
       operationId: get_admin_knowledge
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/KnowledgeDocument" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
@@ -1131,7 +1132,7 @@ paths:
       operationId: get_admin_leads
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Lead" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/leads/export:
@@ -1169,7 +1170,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MessageTrace" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/notifications:
@@ -1179,7 +1180,7 @@ paths:
       operationId: get_admin_notifications
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Notification" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/notifications/destinations/{id}:
@@ -1201,7 +1202,7 @@ paths:
       operationId: get_admin_prices
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/PriceItem" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     put:
@@ -1224,7 +1225,7 @@ paths:
       operationId: get_admin_project
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectResponse" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
@@ -1289,7 +1290,7 @@ paths:
       operationId: get_admin_unanswered
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/UnansweredQuestion" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/unanswered/{id}:
@@ -1315,7 +1316,7 @@ paths:
       operationId: get_admin_usage
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
-        "200": { $ref: "#/components/responses/JsonObject" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/UsageResponse" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 components:
@@ -1561,6 +1562,251 @@ components:
       properties:
         used: { type: integer }
         quota: { type: integer }
+    PriceItem:
+      type: object
+      required: [id, name, price, duration_minutes, description, category, sort]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        price: { type: string, description: "Free text, e.g. 5000 or from 5000" }
+        duration_minutes: { type: [integer, "null"] }
+        description: { type: string }
+        category: { type: string }
+        sort: { type: integer }
+    FaqItem:
+      type: object
+      required: [id, question, answer]
+      properties:
+        id: { type: string, format: uuid }
+        question: { type: string }
+        answer: { type: string }
+    KnowledgeDocument:
+      type: object
+      required: [id, kind, title, source, status, error, chunk_count, created_at, chars]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, description: "text, file or link" }
+        title: { type: string }
+        source: { type: [string, "null"], description: "Original address for links" }
+        status: { type: string, description: "pending, processing, ready or error" }
+        error: { type: [string, "null"] }
+        chunk_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        chars: { type: integer }
+    MessageTrace:
+      type: object
+      required: [id, content, trace, created_at, tokens_in, tokens_out, cost_usd]
+      description: "Why the bot answered this way: model, prompt parts, retrieved knowledge, tool calls."
+      properties:
+        id: { type: string, format: uuid }
+        content: { type: string }
+        trace: { type: [object, "null"], additionalProperties: true }
+        created_at: { type: string, format: date-time }
+        tokens_in: { type: [integer, "null"] }
+        tokens_out: { type: [integer, "null"] }
+        cost_usd: { type: [string, "null"], description: "Decimal as text" }
+    BookingLogEntry:
+      type: object
+      required: [id, service, customer_name, phone, starts_at, ends_at, status, created_at, conversation_id, channel, username]
+      properties:
+        id: { type: string, format: uuid }
+        service: { type: [string, "null"] }
+        customer_name: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        status: { type: string, enum: [confirmed, cancelled] }
+        created_at: { type: string, format: date-time }
+        conversation_id: { type: [string, "null"], format: uuid }
+        channel: { type: [string, "null"] }
+        username: { type: [string, "null"] }
+    BookingLogResponse:
+      type: object
+      required: [bookings, timezone]
+      properties:
+        bookings: { type: array, items: { $ref: "#/components/schemas/BookingLogEntry" } }
+        timezone: { type: string }
+    Notification:
+      type: object
+      required: [id, kind, text, delivered, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        text: { type: string }
+        delivered: { type: boolean }
+        created_at: { type: string, format: date-time }
+    UnansweredQuestion:
+      type: object
+      required: [id, question, resolved, created_at, conversation_id]
+      properties:
+        id: { type: string, format: uuid }
+        question: { type: string }
+        resolved: { type: boolean }
+        created_at: { type: string, format: date-time }
+        conversation_id: { type: [string, "null"], format: uuid }
+    ChannelDisabled:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { const: false }
+        available: { type: boolean, description: "WhatsApp QR only: false when the server has it switched off" }
+    WebChannelInfo:
+      oneOf:
+        - { $ref: "#/components/schemas/ChannelDisabled" }
+        - type: object
+          required: [enabled, public_key, config, snippet, app_url]
+          properties:
+            enabled: { const: true }
+            public_key: { type: string }
+            config: { type: object, additionalProperties: true, description: "Widget title, greeting, color, position" }
+            snippet: { type: string, description: "HTML to paste into the website" }
+            app_url: { type: string }
+    EmailChannelInfo:
+      oneOf:
+        - { $ref: "#/components/schemas/ChannelDisabled" }
+        - type: object
+          required: [enabled, address, status, last_error, last_event_at, imapHost, smtpHost, poll_seconds]
+          properties:
+            enabled: { const: true }
+            address: { type: string }
+            status: { type: string }
+            last_error: { type: [string, "null"] }
+            last_event_at: { type: [string, "null"], format: date-time }
+            imapHost: { type: string }
+            smtpHost: { type: string }
+            poll_seconds: { type: integer }
+    WhatsappChannelInfo:
+      oneOf:
+        - { $ref: "#/components/schemas/ChannelDisabled" }
+        - type: object
+          required: [enabled, number, status, last_error, last_event_at, webhook_url, verify_token]
+          properties:
+            enabled: { const: true }
+            number: { type: string }
+            status: { type: string }
+            last_error: { type: [string, "null"] }
+            last_event_at: { type: [string, "null"], format: date-time }
+            webhook_url: { type: string }
+            verify_token: { type: string }
+    WhatsappQrChannelInfo:
+      oneOf:
+        - { $ref: "#/components/schemas/ChannelDisabled" }
+        - type: object
+          required: [enabled, available, state, number, last_error, qr, worker_ok]
+          properties:
+            enabled: { const: true }
+            available: { type: boolean }
+            state: { type: string, description: "pairing, connecting, linked, qr_expired, logged_out or error" }
+            number: { type: [string, "null"] }
+            last_error: { type: [string, "null"] }
+            qr: { type: [string, "null"], description: "QR code as a data: URL while pairing" }
+            worker_ok: { type: boolean, description: "Whether the background worker is running" }
+    MetaChannelInfo:
+      oneOf:
+        - { $ref: "#/components/schemas/ChannelDisabled" }
+        - type: object
+          required: [enabled, name, status, last_error, last_event_at, webhook_url, verify_token]
+          properties:
+            enabled: { const: true }
+            name: { type: string }
+            status: { type: string }
+            last_error: { type: [string, "null"] }
+            last_event_at: { type: [string, "null"], format: date-time }
+            webhook_url: { type: string }
+            verify_token: { type: string }
+    TelegramHealth:
+      type: object
+      required: [id, type, ok, pending, lastError]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string }
+        ok: { type: boolean }
+        pending: { type: integer, description: "Updates Telegram is still holding" }
+        lastError: { type: [string, "null"] }
+    CustomTool:
+      type: object
+      required: [id, name, description, url, method, enabled, has_secret]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        url: { type: string }
+        method: { type: string }
+        enabled: { type: boolean }
+        has_secret: { type: boolean }
+    OutboundWebhook:
+      type: object
+      required: [id, url, events, enabled, secret]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        events: { type: array, items: { type: string } }
+        enabled: { type: boolean }
+        secret: { type: string, description: "Signing secret for the X-SlotFlow-Signature header, shown to the owner" }
+    IntegrationsOverview:
+      type: object
+      required: [tools, webhooks, ical_url, mcp_url, api_base]
+      properties:
+        tools: { type: array, items: { $ref: "#/components/schemas/CustomTool" } }
+        webhooks: { type: array, items: { $ref: "#/components/schemas/OutboundWebhook" } }
+        ical_url: { type: [string, "null"] }
+        mcp_url: { type: string }
+        api_base: { type: string }
+    SheetsInfo:
+      oneOf:
+        - { $ref: "#/components/schemas/ChannelDisabled" }
+        - type: object
+          required: [enabled, connected, script, last_error, last_sync_at, synced_count]
+          properties:
+            enabled: { const: true }
+            connected: { type: boolean }
+            script: { type: string, description: "Apps Script text to paste into the owner's spreadsheet" }
+            last_error: { type: [string, "null"] }
+            last_sync_at: { type: [string, "null"], format: date-time }
+            synced_count: { type: integer }
+    CrmStage:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: [string, integer] }
+        name: { type: string }
+    CrmPipeline:
+      type: object
+      required: [id, name, stages]
+      properties:
+        id: { type: [string, integer] }
+        name: { type: string }
+        stages: { type: array, items: { $ref: "#/components/schemas/CrmStage" } }
+    BitrixInfo:
+      oneOf:
+        - { $ref: "#/components/schemas/ChannelDisabled" }
+        - type: object
+          required: [enabled, host, entity, pipeline_id, status_map, pipelines, last_error, last_sync_at, synced_count]
+          properties:
+            enabled: { const: true }
+            host: { type: string }
+            entity: { type: string, enum: [lead, deal] }
+            pipeline_id: { type: string }
+            status_map: { type: object, additionalProperties: { type: [string, "null"] }, description: "new, in_progress, won, lost to Bitrix24 stage ids" }
+            pipelines: { type: array, items: { $ref: "#/components/schemas/CrmPipeline" } }
+            last_error: { type: [string, "null"] }
+            last_sync_at: { type: [string, "null"], format: date-time }
+            synced_count: { type: integer }
+    AmoInfo:
+      oneOf:
+        - { $ref: "#/components/schemas/ChannelDisabled" }
+        - type: object
+          required: [enabled, base_url, account_name, pipeline_id, status_map, pipelines, last_error, last_sync_at, synced_count]
+          properties:
+            enabled: { const: true }
+            base_url: { type: string }
+            account_name: { type: [string, "null"] }
+            pipeline_id: { type: [integer, "null"] }
+            status_map: { type: object, additionalProperties: { type: [integer, "null"] }, description: "new, in_progress, won, lost to amoCRM stage ids" }
+            pipelines: { type: array, items: { $ref: "#/components/schemas/CrmPipeline" } }
+            last_error: { type: [string, "null"] }
+            last_sync_at: { type: [string, "null"], format: date-time }
+            synced_count: { type: integer }
     ProjectResponse:
       type: object
       required: [project, usage, channels, notification_destinations, counts, models, default_model, notify_bot, llm_provider, kill_switch]
