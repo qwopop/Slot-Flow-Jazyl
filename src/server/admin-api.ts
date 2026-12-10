@@ -249,8 +249,30 @@ const routes: Record<string, Handler> = {
   "GET leads": async ({ p }) =>
     sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC LIMIT 1000`,
   "PATCH leads/:id": async ({ req, p, params }) => {
-    const data = await body(req, z.object({ status: z.enum(["new", "in_progress", "won", "lost"]) }));
-    await sql`UPDATE leads SET status = ${data.status}, updated_at = now() WHERE id = ${params[0]} AND project_id = ${p.id}`;
+    const data = await body(
+      req,
+      z.object({
+        status: z.enum(["new", "in_progress", "won", "lost"]).optional(),
+        name: z.string().trim().max(120).optional(),
+        phone: z.string().trim().max(40).optional(),
+        request: z.string().trim().max(1000).optional(),
+      }),
+    );
+    const [lead] = await sql`SELECT id, customer_id FROM leads WHERE id = ${params[0]} AND project_id = ${p.id}`;
+    if (!lead) throw new HttpError(404, "not_found");
+    // Only the fields that were sent change; an empty string clears name/phone/request.
+    await sql`UPDATE leads SET
+      status = COALESCE(${data.status ?? null}, status),
+      name = CASE WHEN ${data.name !== undefined} THEN NULLIF(${data.name ?? ""}, '') ELSE name END,
+      phone = CASE WHEN ${data.phone !== undefined} THEN NULLIF(${data.phone ?? ""}, '') ELSE phone END,
+      request = CASE WHEN ${data.request !== undefined} THEN NULLIF(${data.request ?? ""}, '') ELSE request END,
+      updated_at = now() WHERE id = ${lead.id}`;
+    if (lead.customer_id && (data.name !== undefined || data.phone !== undefined)) {
+      await sql`UPDATE customers SET
+        name = CASE WHEN ${data.name !== undefined} THEN NULLIF(${data.name ?? ""}, '') ELSE name END,
+        phone = CASE WHEN ${data.phone !== undefined} THEN NULLIF(${data.phone ?? ""}, '') ELSE phone END
+        WHERE id = ${lead.customer_id}`;
+    }
     return { ok: true };
   },
   "GET leads/export": async ({ p }) => {

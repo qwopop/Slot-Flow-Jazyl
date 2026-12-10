@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { fmtDate, Panel, useDash, useLoad } from "./shared";
+import { errorText, fmtDate, Panel, useDash, useLoad } from "./shared";
 
 interface Lead {
   id: string;
@@ -19,6 +19,37 @@ export function LeadsTab() {
   const { api, t, locale, go, reload } = useDash();
   const { data, setData } = useLoad<Lead[]>("leads");
   const [view, setView] = useState<"table" | "kanban">("table");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [draft, setDraft] = useState({ name: "", phone: "", request: "" });
+  const [err, setErr] = useState("");
+
+  function startEdit(l: Lead) {
+    setErr("");
+    setDraft({ name: l.name ?? "", phone: l.phone ?? "", request: l.request ?? "" });
+    setEditId(l.id);
+  }
+  async function saveEdit(id: string) {
+    try {
+      await api.patch(`leads/${id}`, draft);
+      setData((d) => d?.map((l) => (l.id === id ? { ...l, name: draft.name.trim() || null, phone: draft.phone.trim() || null, request: draft.request.trim() || null } : l)) ?? null);
+      setEditId(null);
+      reload();
+    } catch (e) {
+      setErr(errorText(t, e) || t.dash.leads.saveFailed);
+    }
+  }
+  const editFields = (id: string) => (
+    <div className="space-y-2" onKeyDown={(e) => { if (e.key === "Escape") setEditId(null); }}>
+      <input className="input w-full py-1 text-xs" aria-label={t.dash.leads.name} placeholder={t.dash.leads.name} value={draft.name} maxLength={120} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      <input className="input w-full py-1 text-xs" aria-label={t.dash.leads.phone} placeholder={t.dash.leads.phone} value={draft.phone} maxLength={40} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
+      <textarea className="input w-full py-1 text-xs" rows={2} aria-label={t.dash.leads.request} placeholder={t.dash.leads.request} value={draft.request} maxLength={1000} onChange={(e) => setDraft({ ...draft, request: e.target.value })} />
+      <div className="flex items-center gap-2">
+        <button type="button" className="btn-primary btn-sm" onClick={() => saveEdit(id)}>{t.dash.leads.save}</button>
+        <button type="button" className="text-xs text-muted hover:underline" onClick={() => setEditId(null)}>{t.dash.leads.cancel}</button>
+        {err && <span className="text-xs text-red-600" role="alert">{err}</span>}
+      </div>
+    </div>
+  );
 
   async function setStatus(id: string, status: Lead["status"]) {
     setData((d) => d?.map((l) => (l.id === id ? { ...l, status } : l)) ?? null);
@@ -59,14 +90,24 @@ export function LeadsTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {data.map((l) => (
+              {data.map((l) => editId === l.id ? (
+                <tr key={l.id}>
+                  <td className="whitespace-nowrap py-2 pr-3 text-xs text-muted align-top">{fmtDate(locale, l.created_at)}</td>
+                  <td className="py-2 pr-3" colSpan={3}>{editFields(l.id)}</td>
+                  <td className="py-2 pr-3 align-top">{statusSelect(l)}</td>
+                  <td className="py-2" />
+                </tr>
+              ) : (
                 <tr key={l.id}>
                   <td className="whitespace-nowrap py-2 pr-3 text-xs text-muted">{fmtDate(locale, l.created_at)}</td>
                   <td className="py-2 pr-3">{l.name || "—"} {l.is_test && <span className="chip ml-1 py-0">{t.dash.leads.testBadge}</span>}</td>
                   <td className="whitespace-nowrap py-2 pr-3">{l.phone ? <a href={`tel:${l.phone}`} className="text-brand">{l.phone}</a> : "—"}</td>
                   <td className="max-w-xs py-2 pr-3 text-xs">{l.request}</td>
                   <td className="py-2 pr-3">{statusSelect(l)}</td>
-                  <td className="py-2">{l.conversation_id && <button type="button" className="text-xs text-brand hover:underline" onClick={() => go("dialogs", l.conversation_id!)}>{t.dash.leads.openDialog}</button>}</td>
+                  <td className="whitespace-nowrap py-2">
+                    <button type="button" className="mr-3 text-xs text-brand hover:underline" onClick={() => startEdit(l)}>{t.dash.leads.edit}</button>
+                    {l.conversation_id && <button type="button" className="text-xs text-brand hover:underline" onClick={() => go("dialogs", l.conversation_id!)}>{t.dash.leads.openDialog}</button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -80,9 +121,14 @@ export function LeadsTab() {
               <ul className="space-y-2">
                 {data.filter((l) => l.status === s).map((l) => (
                   <li key={l.id} className="card p-3 text-xs">
-                    <p className="font-semibold">{l.name || "—"}</p>
-                    <p>{l.phone}</p>
-                    <p className="mt-1 text-muted">{l.request}</p>
+                    {editId === l.id ? editFields(l.id) : (
+                      <>
+                        <p className="font-semibold">{l.name || "—"}</p>
+                        <p>{l.phone}</p>
+                        <p className="mt-1 text-muted">{l.request}</p>
+                        <button type="button" className="mt-1 text-brand hover:underline" onClick={() => startEdit(l)}>{t.dash.leads.edit}</button>
+                      </>
+                    )}
                     <div className="mt-2">{statusSelect(l)}</div>
                   </li>
                 ))}
