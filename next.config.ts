@@ -9,6 +9,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["postgres", "unpdf", "mammoth"],
+  outputFileTracingIncludes: { "/[lang]/opengraph-image": ["./assets/fonts/**"] },
   turbopack: {
     rules: {
       "*.css": {

@@ -5,7 +5,7 @@
  */
 export const en = {
   meta: {
-    title: "SlotFlow — free AI sales assistant for WhatsApp, Instagram and Telegram",
+    title: "SlotFlow — free AI sales assistant for messengers",
     description: "An AI assistant that answers your customers in seconds, even at night, books them and hands you ready leads. Free, no registration, Kazakh, Russian and English.",
     ogAlt: "SlotFlow: AI assistant that answers customers in seconds",
   },
@@ -86,7 +86,7 @@ export const en = {
     companyFallback: "SlotFlow is an independent project. Company details are published on the Legal information page.",
   },
   hero: {
-    badge: "Works in WhatsApp, Instagram and Telegram",
+    badge: "Telegram now · WhatsApp and Instagram coming soon",
     title: "An AI salesperson that replies in seconds —",
     titleAccent: "even at 3 a.m.",
     subtitle: "About a third of customers write between 20:00 and 09:00, when nobody is at work. SlotFlow answers each of them in 10–40 seconds, books them in and hands you a ready lead.",
