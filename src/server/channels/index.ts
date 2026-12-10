@@ -4,6 +4,7 @@ import { emailAdapter } from "./email";
 import * as telegram from "./telegram";
 import { instagramAdapter, messengerAdapter } from "./meta-messaging";
 import { whatsappAdapter } from "./whatsapp";
+import { whatsappQrAdapter } from "./whatsapp-qr";
 import type { ChannelAdapter, ChannelRow, ChannelType } from "./types";
 
 const telegramAdapter: ChannelAdapter = {
@@ -44,6 +45,7 @@ export function adapterFor(type: ChannelType): ChannelAdapter {
   if (type === "telegram") return telegramAdapter;
   if (type === "email") return emailAdapter;
   if (type === "whatsapp") return whatsappAdapter;
+  if (type === "whatsapp_qr") return whatsappQrAdapter;
   if (type === "messenger") return messengerAdapter;
   if (type === "instagram") return instagramAdapter;
   if (type === "test" || type === "demo" || type === "web") return localAdapter;

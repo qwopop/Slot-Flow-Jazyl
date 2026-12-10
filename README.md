@@ -137,3 +137,13 @@ Dashboard → Channels → "Instagram" and "Facebook Messenger". Both use Meta's
 
 Same rules as WhatsApp: the webhook needs a public https `APP_URL`, every call is verified with the app secret, the bot only answers people who wrote first and only within 24 hours of their last message (so no reminders are planned outside that window), photos / voice / files are understood, and stories, reels and reactions are ignored. While the Meta app is in Development mode only people with a role in the app can message it; real customers need the app switched to Live (Meta's app review for `pages_messaging` / `instagram_manage_messages` applies). Needs `npm run db:migrate` (migration `004_messenger_channel.sql`).
 
+## WhatsApp on a personal number (QR code)
+
+Dashboard → Channels → "WhatsApp — personal number (QR code)". The owner links SlotFlow as a *linked device* by scanning a QR code (WhatsApp → Settings → Linked devices), exactly like WhatsApp Web; no Meta account is needed. It uses the unofficial library `@whiskeysockets/baileys` (pinned, optional dependency) and **is against WhatsApp's terms: the number can be restricted or banned.** The dashboard shows this and requires an acknowledgement before the QR code appears.
+
+How it works: the WebSocket session lives in the **worker** (`npm run dev:all` / `npm run worker`), which must run permanently. The login keys are stored encrypted (`ENCRYPTION_KEY`) in table `wa_auth`, so a restart does not need a new scan. One worker holds a session at a time (a lease on the channel row); WhatsApp disconnects a session that is opened twice.
+
+Safety rules built in: only people who wrote first are answered; no follow-up reminders; groups, broadcasts, statuses and old/history messages are ignored; replies are paced like a human (typing indicator, 10-40 s); at most 250 messages per hour; the phone keeps its push notifications (the session does not mark itself "online"). When the owner types in a chat from the phone, the bot switches that conversation to human mode until it is handed back in Dialogs. Voice messages, photos and documents are understood.
+
+Settings: `WHATSAPP_QR_ENABLED=0` switches the feature off (for a public server you may prefer this), `WHATSAPP_QR_MAX_SESSIONS` (default 20) limits how many numbers one worker holds. Needs `npm install` and `npm run db:migrate` (migration `005_whatsapp_qr.sql`). The library's signal dependency (`libsignal`) is installed from GitHub over https and is GPL-3.0 licensed; keep that in mind if you distribute the software.
+

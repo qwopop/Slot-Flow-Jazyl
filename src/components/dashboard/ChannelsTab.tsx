@@ -491,6 +491,125 @@ function MetaChatPanel({ kind }: { kind: "messenger" | "instagram" }) {
   );
 }
 
+interface WaQrInfo {
+  enabled: boolean;
+  available?: boolean;
+  state?: "pairing" | "connecting" | "linked" | "logged_out" | "qr_expired" | "error";
+  number?: string | null;
+  last_error?: string | null;
+  qr?: string | null;
+  worker_ok?: boolean;
+}
+
+/** WhatsApp on a personal number, linked like WhatsApp Web (QR code). Unofficial: the risks are shown and must be acknowledged. */
+function WhatsappQrPanel() {
+  const { api, t, reload } = useDash();
+  const w = t.dash.channels.waqr;
+  const [info, setInfo] = useState<WaQrInfo | undefined>(undefined);
+  const [ack, setAck] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () => api.get<WaQrInfo>("channels/whatsapp-qr").then((d) => alive && setInfo(d), () => alive && setInfo((x) => x ?? { enabled: false }));
+    load();
+    const timer = setInterval(() => !document.hidden && load(), 3000); // the QR code changes every ~20 seconds
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function start() {
+    setBusy(true);
+    setErr(null);
+    try {
+      setInfo(await api.post<WaQrInfo>("channels/whatsapp-qr"));
+      await reload();
+    } catch (e) {
+      setErr(errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.del("channels/whatsapp-qr");
+      setInfo({ enabled: false, available: true });
+      setAck(false);
+      await reload();
+    } catch (e) {
+      setErr(errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const broken = info?.state === "logged_out" || info?.state === "qr_expired" || info?.state === "error";
+  return (
+    <Panel title={w.title} hint={w.hint}>
+      {info === undefined ? (
+        <p className="text-sm text-muted">{t.common.loading}</p>
+      ) : !info.enabled ? (
+        info.available === false ? (
+          <p className="text-sm text-muted">{w.disabled}</p>
+        ) : (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900" role="note">
+              <p className="mb-2 font-semibold">{w.warnTitle}</p>
+              <ul className="list-disc space-y-1 pl-5">{w.warn.map((x) => <li key={x}>{x}</li>)}</ul>
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+              <span>{w.ack}</span>
+            </label>
+            <button type="button" className="btn-primary" disabled={!ack || busy} onClick={start}>{busy ? t.common.loading : w.start}</button>
+          </div>
+        )
+      ) : info.state === "linked" || info.state === "connecting" ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-soft p-3 text-sm">
+            <span>✓ {f(w.connected, { number: info.number ?? "" })}</span>
+            {info.state === "connecting" && <span role="status">{w.reconnecting}</span>}
+            <button type="button" className="btn-danger btn-sm" disabled={busy} onClick={remove}>{busy ? t.common.loading : t.dash.channels.disconnect}</button>
+          </div>
+          <p className="text-xs text-muted">{w.rules}</p>
+          <p className="text-xs text-muted">{w.unlinkHint}</p>
+        </div>
+      ) : broken ? (
+        <div className="space-y-3">
+          <p className="rounded-xl bg-red-50 p-3 text-sm text-danger" role="alert">{info.last_error}</p>
+          <div className="flex gap-2">
+            <button type="button" className="btn-primary" disabled={busy} onClick={start}>{w.newQr}</button>
+            <button type="button" className="btn-secondary" disabled={busy} onClick={remove}>{t.dash.channels.disconnect}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {info.worker_ok === false && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900" role="alert">{w.workerDown}</p>}
+          <p className="text-sm font-semibold">{w.scanTitle}</p>
+          <div className="flex flex-wrap items-start gap-6">
+            {info.qr ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={info.qr} alt="WhatsApp QR code" width={280} height={280} className="rounded-xl border border-slate-200 bg-white" />
+            ) : (
+              <div className="flex h-[280px] w-[280px] items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-muted">{w.waiting}</div>
+            )}
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">{w.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+          </div>
+          <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={remove}>{w.cancel}</button>
+        </div>
+      )}
+      {err && <p className="mt-2 text-sm text-danger" role="alert">{err}</p>}
+    </Panel>
+  );
+}
+
 export function ChannelsTab() {
   const { t } = useDash();
   return (
@@ -501,6 +620,7 @@ export function ChannelsTab() {
       <WebChatPanel />
       <EmailPanel />
       <WhatsappPanel />
+      <WhatsappQrPanel />
       <MetaChatPanel kind="instagram" />
       <MetaChatPanel kind="messenger" />
     </div>

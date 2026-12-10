@@ -8,7 +8,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["postgres", "unpdf", "mammoth", "imapflow", "mailparser", "nodemailer"],
+  serverExternalPackages: ["postgres", "unpdf", "mammoth", "imapflow", "mailparser", "nodemailer", "qrcode", "@whiskeysockets/baileys", "libsignal", "ws"],
   outputFileTracingIncludes: { "/[lang]/opengraph-image": ["./assets/fonts/**"] },
   turbopack: {
     rules: {

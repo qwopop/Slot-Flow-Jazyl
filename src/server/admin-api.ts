@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
+import { disconnectWhatsappQr, startWhatsappQr, whatsappQrInfo } from "./channels/whatsapp-qr";
 import { connectMeta, connectSchema as metaConnectSchema, disconnectMeta, metaHealth, metaInfo, type MetaKind } from "./channels/meta-messaging";
 import { connectSchema as whatsappConnectSchema, connectWhatsapp, disconnectWhatsapp, whatsappHealth, whatsappInfo } from "./channels/whatsapp";
 import { connectEmail, connectSchema as emailConnectSchema, disconnectEmail, emailHealth, emailInfo } from "./channels/email";
@@ -399,6 +400,12 @@ const routes: Record<string, Handler> = {
   "POST channels/whatsapp/check": async ({ p }) => whatsappHealth(p.id),
   "DELETE channels/whatsapp": async ({ p }) => {
     await disconnectWhatsapp(p.id);
+    return { enabled: false };
+  },
+  "GET channels/whatsapp-qr": async ({ p }) => whatsappQrInfo(p.id),
+  "POST channels/whatsapp-qr": async ({ p }) => startWhatsappQr(p.id),
+  "DELETE channels/whatsapp-qr": async ({ p }) => {
+    await disconnectWhatsappQr(p.id);
     return { enabled: false };
   },
   ...metaRoutes("messenger"),

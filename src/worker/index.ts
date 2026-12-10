@@ -9,6 +9,7 @@ config({ quiet: true });
 import { closeSql } from "@/server/db";
 import { log, reportError } from "@/server/logger";
 import { pollEmailOnce } from "@/server/channels/email";
+import { stopAllWhatsappQrSessions, syncWhatsappQrSessions } from "@/server/channels/whatsapp-qr";
 import { pollTelegramOnce } from "@/server/channels/telegram-service";
 import { env } from "@/server/env";
 import { enqueue } from "@/server/queue";
@@ -22,6 +23,7 @@ async function main() {
   let lastMaintenance = 0;
   let lastPoll = 0;
   let lastEmailCheck = 0;
+  let lastWaSync = 0;
   while (running) {
     try {
       const now = Date.now();
@@ -44,6 +46,11 @@ async function main() {
         lastEmailCheck = now;
         polled += await pollEmailOnce();
       }
+      // Linked WhatsApp (QR) devices: the sockets live here in the worker.
+      if (now - lastWaSync > 3000) {
+        lastWaSync = now;
+        await syncWhatsappQrSessions();
+      }
       const n = (await tick()) + polled;
       if (n === 0) await new Promise((r) => setTimeout(r, 1000));
     } catch (e) {
@@ -51,6 +58,7 @@ async function main() {
       await new Promise((r) => setTimeout(r, 3000));
     }
   }
+  await stopAllWhatsappQrSessions();
   await closeSql();
 }
 

@@ -3,6 +3,7 @@ import { processDueFollowups } from "@/server/engine/followups";
 import { housekeeping, processInactiveProjects } from "@/server/engine/maintenance";
 import { deliverNotification, deliverWebhook } from "@/server/engine/notify";
 import { processReplyJob } from "@/server/engine/reply";
+import { sendQueuedWaMessage } from "@/server/channels/whatsapp-qr";
 import { indexDocument } from "@/server/knowledge";
 import { reportError } from "@/server/logger";
 import { claimJobs, completeJob, failJob, recoverStuckJobs, type Job } from "@/server/queue";
@@ -22,6 +23,9 @@ export async function handleJob(job: Job) {
       return;
     case "webhook.deliver":
       await deliverWebhook(p);
+      return;
+    case "wa_qr.send":
+      await sendQueuedWaMessage(p);
       return;
     case "followup.scan":
       await processDueFollowups();

@@ -87,6 +87,13 @@ export const env = {
   get metaApiBase() {
     return (process.env.META_API_BASE || process.env.WHATSAPP_API_BASE || "https://graph.facebook.com/v21.0").replace(/\/+$/, "");
   },
+  /** WhatsApp personal-number (QR) sessions: kill switch and how many sessions one worker may hold. */
+  get whatsappQrEnabled() {
+    return process.env.WHATSAPP_QR_ENABLED !== "0";
+  },
+  get whatsappQrMaxSessions() {
+    return Math.max(1, num("WHATSAPP_QR_MAX_SESSIONS", 20));
+  },
   get sentryDsn() {
     return process.env.SENTRY_DSN || "";
   },

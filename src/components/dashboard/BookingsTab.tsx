@@ -18,7 +18,7 @@ interface Row {
 }
 type Filter = "upcoming" | "past" | "cancelled" | "all";
 const FILTERS: Filter[] = ["upcoming", "past", "cancelled", "all"];
-const CHANNELS: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Messenger" };
+const CHANNELS: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp", instagram: "Instagram", messenger: "Messenger" };
 
 /** The owner's booking log: client, service, date, weekday and time for every booking the bot made. */
 export function BookingsTab() {

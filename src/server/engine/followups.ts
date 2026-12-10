@@ -7,6 +7,8 @@ import { generateAndSend } from "./reply";
 /** WhatsApp, Messenger and Instagram only allow free-form messages within 24 hours of the customer's last message; stay safely inside that. */
 const WINDOW_MS = 23 * 3600 * 1000;
 const WINDOWED_CHANNELS = new Set(["whatsapp", "messenger", "instagram"]);
+/** Unsolicited reminders are spam on email and a ban risk on a personal WhatsApp number: these channels never get follow-ups. */
+const NO_REMINDER_CHANNELS = new Set(["email", "whatsapp_qr"]);
 
 export async function cancelFollowups(conversationId: string) {
   await sql`UPDATE followup_jobs SET status = 'cancelled' WHERE conversation_id = ${conversationId} AND status = 'scheduled'`;
@@ -19,8 +21,7 @@ export async function scheduleFollowups(projectId: string, conversationId: strin
   const delays = (p.followups.delays_minutes || []).filter((d) => d > 0);
   if (step >= delays.length) return;
   const [c] = await sql`SELECT last_customer_message_at, is_test, mode, booked, opted_out, channel FROM conversations WHERE id = ${conversationId}`;
-  // Unsolicited reminder emails would be spam: follow-ups are for chat channels only.
-  if (c?.channel === "email") return;
+  if (c && NO_REMINDER_CHANNELS.has(c.channel)) return;
   if (!c || c.is_test || c.mode !== "ai" || c.booked || c.opted_out || !c.last_customer_message_at) return;
   await cancelFollowups(conversationId);
   const base = new Date(c.last_customer_message_at).getTime();
@@ -31,7 +32,7 @@ export async function scheduleFollowups(projectId: string, conversationId: strin
 
 export async function scheduleCustomFollowup(conversationId: string, projectId: string, delayMinutes: number, hint: string) {
   const [conv] = await sql`SELECT channel, last_customer_message_at FROM conversations WHERE id = ${conversationId}`;
-  if (conv?.channel === "email") return;
+  if (conv && NO_REMINDER_CHANNELS.has(conv.channel)) return;
   const runAt = new Date(Date.now() + delayMinutes * 60000);
   if (conv && WINDOWED_CHANNELS.has(conv.channel) && (!conv.last_customer_message_at || runAt.getTime() > new Date(conv.last_customer_message_at).getTime() + WINDOW_MS)) return;
   await cancelFollowups(conversationId);
