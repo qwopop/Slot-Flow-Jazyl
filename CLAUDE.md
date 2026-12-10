@@ -37,3 +37,6 @@ npm run dev:all        # web :3000 + worker
 - Integrations follow one pattern: table(s) + module in `src/server/integrations/` + job type + admin routes in `admin-api.ts` + panel in `IntegrationsTab.tsx` + i18n + tests; lead changes call `leadChanged(projectId, leadId)`.
 - Env precedence: `.env.local` overrides `.env`. Do not name functions `use*` unless they are React hooks (lint).
 - Commits: imperative subject, explain why in the body, reference the issue (`Refs #12`).
+
+## Team workflow
+Work flows PM (groom) -> engineer (implement) -> QA (PASS/FAIL) per `docs/agents/process.md`; role definitions are in `docs/agents/team/`. For the whole backlog use `/goal work through the backlog`.

@@ -15,3 +15,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Project documents
+
+Read these when relevant; they are short and kept current. When a human corrects you, update the matching document (commit your work first).
+
+- `docs/agents/process.md` - how work is organized: roles (PM, engineer, QA), orchestrator, lifecycle
+- `docs/agents/task-template.md` - the groomed-issue template
+- `docs/agents/team/` - role definitions (`pm.md`, `software-engineer.md`, `qa-engineer.md`)
+- Before writing tests, read `docs/agents/testing-guidelines.md`
+- For anything touching the UI, read `docs/agents/design-system.md`
+- Architecture, schema and API contract: `docs/specs/ARCHITECTURE.md`, `DATA_MODEL.md`, `openapi.yaml`
