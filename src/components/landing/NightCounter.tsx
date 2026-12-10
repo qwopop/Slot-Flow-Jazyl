@@ -37,10 +37,10 @@ export function NightCounter({ t, locale }: { t: Dict; locale: string }) {
   );
 }
 
-export function PlatformStats({ t, locale }: { t: Dict; locale: string }) {
+export function PlatformStats({ t, locale, dark = false }: { t: Dict; locale: string; dark?: boolean }) {
   const s = useStats();
   if (!s) return null;
-  if (!s.customerMessages) return <p className="text-sm text-muted">{t.proof.statsEmpty}</p>;
+  if (!s.customerMessages) return <p className={`text-sm ${dark ? "text-slate-300" : "text-muted"}`}>{t.proof.statsEmpty}</p>;
   const wait = s.medianWaitSeconds === null ? "—" : `${s.medianWaitSeconds} ${t.common.seconds}`;
   const items = [
     { v: s.customerMessages.toLocaleString(locale), l: t.proof.statMessages },
@@ -48,11 +48,11 @@ export function PlatformStats({ t, locale }: { t: Dict; locale: string }) {
     { v: wait, l: t.proof.statWait },
   ];
   return (
-    <dl className="grid gap-4 sm:grid-cols-3">
+    <dl className="grid gap-4 sm:grid-cols-3 [&>div]:flex [&>div]:flex-col">
       {items.map((i) => (
-        <div key={i.l} className="card p-5">
-          <dt className="text-sm text-muted">{i.l}</dt>
-          <dd className="mt-1 text-3xl font-extrabold text-ink">{i.v}</dd>
+        <div key={i.l} className={dark ? "rounded-2xl bg-white/5 p-5 ring-1 ring-white/10" : "card p-5"}>
+          <dd className={`order-first text-3xl font-extrabold tabular-nums ${dark ? "text-white" : "text-ink"}`}>{i.v}</dd>
+          <dt className={`mt-1 text-sm ${dark ? "text-slate-300" : "text-muted"}`}>{i.l}</dt>
         </div>
       ))}
     </dl>

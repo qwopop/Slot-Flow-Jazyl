@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Carousel } from "@/components/landing/Carousel";
 import { DemoWidget } from "@/components/landing/DemoWidget";
 import { IntegrationsGrid } from "@/components/landing/IntegrationsGrid";
 import { NightCounter, PlatformStats } from "@/components/landing/NightCounter";
+import { ThreeSteps } from "@/components/landing/ThreeSteps";
 import { FEATURED_NICHES } from "@/content/niches";
 import { isLocale, type Locale } from "@/i18n/config";
 import { fmt, getDict } from "@/i18n";
@@ -104,42 +104,19 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
         </div>
       </Section>
 
-      {/* 4. Social proof */}
-      <Section eyebrow={t.proof.eyebrow} title={t.proof.title} subtitle={t.proof.subtitle}>
-        <Carousel label={t.proof.title} prev={t.common.back} next={t.common.next}>
-          {t.proof.cases.map((c) => (
-            <article key={c.niche} className="card w-[85%] shrink-0 snap-start p-6 sm:w-[24rem]">
-              <div className="mb-4 flex items-center justify-between">
-                <h3 className="font-bold">{c.niche}</h3>
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700">{t.common.demoData}</span>
-              </div>
-              <dl className="space-y-3 text-sm">
-                <div><dt className="font-semibold text-muted">{t.proof.before}</dt><dd>{c.before}</dd></div>
-                <div><dt className="font-semibold text-muted">{t.proof.solution}</dt><dd>{c.solution}</dd></div>
-                <div><dt className="font-semibold text-brand">{t.proof.result}</dt><dd>{c.result}</dd></div>
-              </dl>
-              <blockquote className="mt-4 border-l-2 border-brand pl-3 text-sm italic text-muted">“{c.quote}”</blockquote>
-            </article>
-          ))}
-        </Carousel>
-        <h3 className="mb-4 mt-10 text-lg font-bold">{t.proof.statsTitle}</h3>
-        <PlatformStats t={t} locale={locale} />
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link href={h("/create")} className="btn-primary">{t.common.createBot}</Link>
-          <a href="#demo" className="btn-secondary">{t.common.tryDemo}</a>
-        </div>
-      </Section>
-
-      {/* 5. Trusted by */}
-      <section className="container-x py-6" aria-label={t.trusted.title}>
-        <div className="card flex flex-col items-center gap-4 p-6 text-center">
-          <p className="text-sm font-semibold">{t.trusted.title}</p>
-          <div className="flex flex-wrap justify-center gap-3" aria-hidden>
-            {[1, 2, 3, 4, 5].map((i) => (
-              <span key={i} className="h-8 w-24 rounded-lg bg-slate-100" />
-            ))}
+      {/* 4. Platform numbers (real data, no testimonials) */}
+      <section className="container-x py-10" aria-labelledby="numbers-title">
+        <div className="rounded-[2rem] bg-ink px-6 py-12 text-white sm:px-12">
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">{t.proof.eyebrow}</p>
+          <h2 id="numbers-title" className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">{t.proof.title}</h2>
+          <p className="mt-3 max-w-2xl text-slate-300">{t.proof.subtitle}</p>
+          <div className="mt-8">
+            <PlatformStats t={t} locale={locale} dark />
           </div>
-          <p className="text-xs text-muted">{t.trusted.note}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href={h("/create")} className="btn bg-white text-ink hover:bg-emerald-50">{t.common.createBot}</Link>
+            <a href="#demo" className="btn border border-white/25 text-white hover:bg-white/10">{t.common.tryDemo}</a>
+          </div>
         </div>
       </section>
 
@@ -185,36 +162,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
 
       {/* 7. Works for three */}
       <Section id="features" eyebrow={t.three.eyebrow} title={t.three.title}>
-        <div className="grid gap-4 md:grid-cols-3">
-          {t.three.cards.map((c, i) => (
-            <article key={c.title} className="card p-6">
-              <span className="mb-4 grid h-10 w-10 place-items-center rounded-full bg-brand text-lg font-bold text-white">{i + 1}</span>
-              <h3 className="mb-2 text-lg font-bold">{c.title}</h3>
-              <p className="text-sm text-muted">{c.text}</p>
-            </article>
-          ))}
-        </div>
-        <div className="mt-8 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-          <div className="card p-6">
-            <h3 className="mb-4 font-bold">{t.three.timelineTitle}</h3>
-            <ol className="space-y-3">
-              {t.three.timeline.map((s, i) => (
-                <li key={i} className={`flex animate-fade-up gap-3 ${s.who === "customer" ? "flex-row-reverse text-right" : ""}`} style={{ animationDelay: `${i * 0.25}s` }}>
-                  <span className="w-24 shrink-0 pt-2 text-[11px] text-muted">{s.time}</span>
-                  <p className={`rounded-2xl px-4 py-2.5 text-sm ${s.who === "customer" ? "bg-brand text-white" : "border border-line bg-slate-50"}`}>{s.text}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <aside className="card bg-ink p-6 text-white">
-            <h3 className="mb-4 font-bold">{t.three.ownerTitle}</h3>
-            <ul className="space-y-3">
-              {t.three.ownerItems.map((o, i) => (
-                <li key={o} className="animate-fade-up rounded-xl bg-white/10 px-4 py-3 text-sm" style={{ animationDelay: `${0.4 + i * 0.3}s` }}>{o}</li>
-              ))}
-            </ul>
-          </aside>
-        </div>
+        <ThreeSteps steps={t.three.cards} messages={t.three.timeline} phoneName={t.three.phoneName} panelTitle={t.three.ownerTitle} panelItems={t.three.ownerItems} />
       </Section>
 
       {/* 8. Integrations */}
