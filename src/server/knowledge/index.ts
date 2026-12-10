@@ -48,7 +48,7 @@ export interface RetrievedChunk {
 }
 
 /** Top-k cosine similarity search over the project's chunks. */
-export async function searchKnowledge(projectId: string, query: string, k = 5, minScore = 0.2): Promise<RetrievedChunk[]> {
+export async function searchKnowledge(projectId: string, query: string, k = 5, minScore = env.llmProvider === "mock" ? 0.05 : 0.25): Promise<RetrievedChunk[]> {
   if (!query.trim()) return [];
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM knowledge_chunks WHERE project_id = ${projectId}`;
   if (!n) return [];

@@ -232,8 +232,14 @@ export function mockChat(req: ChatRequest): ChatResult {
     return result("", [tc("handoff_to_human", { reason: kwHit ? "keyword" : "customer asked for a human" })]);
   }
 
+  // 2) The customer picked a concrete slot
+  if (toolNames.has("create_booking")) {
+    const pick = userText.match(SLOT_PICK_RE)?.[1];
+    if (pick) return result("", [tc("create_booking", { starts_at_local: pick.replace(" ", "T"), customer_name: extractName(userText) ?? "" })]);
+  }
+
   // 2) Phone number shared -> lead
-  const phone = userText.match(PHONE_RE)?.[1];
+  const phone = userText.replace(SLOT_PICK_RE, "").match(PHONE_RE)?.[1];
   if (phone && toolNames.has("save_lead")) {
     const history = req.messages.filter((m) => m.role === "user").map((m) => m.content);
     const request = history.slice(-4, -1).join(" / ").slice(0, 300) || userText.slice(0, 300);
@@ -241,10 +247,6 @@ export function mockChat(req: ChatRequest): ChatResult {
   }
 
   // 3) Booking: pick a concrete slot or list free slots
-  if (toolNames.has("create_booking")) {
-    const pick = userText.match(SLOT_PICK_RE)?.[1];
-    if (pick) return result("", [tc("create_booking", { starts_at_local: pick.replace(" ", "T"), customer_name: extractName(userText) ?? "" })]);
-  }
   if (BOOK_RE.test(userText) && toolNames.has("get_free_slots")) {
     return result("", [tc("get_free_slots", { days: 3 })]);
   }

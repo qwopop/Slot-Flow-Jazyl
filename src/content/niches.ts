@@ -17,7 +17,7 @@ export const NICHES: Niche[] = [
     slug: "dentistry",
     featured: true,
     name: { en: "Dentistry", kk: "Стоматология", ru: "Стоматология" },
-    keywords: ["dent", "tooth", "teeth", "стомат", "зуб", "тіс"],
+    keywords: ["dental", "dentist", "dent", "tooth", "teeth", "стомат", "зуб", "тіс "],
     tagline: {
       en: "Patients ask about prices and free slots in the evening. The bot answers in seconds and books them for a consultation.",
       kk: "Пациенттер бағалар мен бос уақытты кешке сұрайды. Бот бірнеше секундта жауап беріп, кеңеске жазып қояды.",
@@ -189,7 +189,7 @@ export const NICHES: Niche[] = [
     },
     sampleQuestion: { en: "Is the first visit free?", kk: "Алғашқы бару тегін бе?", ru: "Первое посещение бесплатное?" },
   },
-  { slug: "medical-clinics", name: { en: "Medical clinics", kk: "Медициналық клиникалар", ru: "Медицинские клиники" }, keywords: ["clinic", "doctor", "medical", "клиник", "врач", "медицин", "дәрігер", "емхана"] },
+  { slug: "medical-clinics", name: { en: "Medical clinics", kk: "Медициналық клиникалар", ru: "Медицинские клиники" }, keywords: ["medical", "doctor", "polyclinic", "медицин", "врач", "поликлиник", "дәрігер", "емхана"] },
   { slug: "cosmetology", name: { en: "Cosmetology", kk: "Косметология", ru: "Косметология" }, keywords: ["cosmet", "skin", "косметолог", "косметология"] },
   { slug: "massage-spa", name: { en: "Massage and spa", kk: "Массаж және спа", ru: "Массаж и спа" }, keywords: ["massage", "spa", "массаж", "спа"] },
   { slug: "veterinary", name: { en: "Veterinary clinics", kk: "Ветеринарлық клиникалар", ru: "Ветеринарные клиники" }, keywords: ["vet", "pet", "ветерин", "животн", "мал дәрігері"] },
