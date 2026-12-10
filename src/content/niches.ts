@@ -14,6 +14,16 @@ export interface Niche {
 
 export const NICHES: Niche[] = [
   {
+    slug: "exam-prep",
+    name: { en: "Exam preparation schools", kk: "Емтиханға дайындық мектептері", ru: "Школы подготовки к экзаменам" },
+    keywords: [],
+    services: {
+      en: ["Trial lesson", "UNT preparation: Mathematics", "UNT: Mathematical literacy", "UNT: Reading literacy", "UNT: History of Kazakhstan", "UNT: Physics", "UNT: Chemistry", "UNT: Biology", "UNT: Geography", "Mock UNT test", "Individual lessons with a tutor", "Group course (per month)"],
+      kk: ["Сынақ сабақ", "ҰБТ-ға дайындық: Математика", "ҰБТ: Математикалық сауаттылық", "ҰБТ: Оқу сауаттылығы", "ҰБТ: Қазақстан тарихы", "ҰБТ: Физика", "ҰБТ: Химия", "ҰБТ: Биология", "ҰБТ: География", "Сынақ ҰБТ тестілеу", "Тьютормен жеке сабақтар", "Топтық курс (айына)"],
+      ru: ["Пробный урок", "Подготовка к ЕНТ: Математика", "ЕНТ: Математическая грамотность", "ЕНТ: Грамотность чтения", "ЕНТ: История Казахстана", "ЕНТ: Физика", "ЕНТ: Химия", "ЕНТ: Биология", "ЕНТ: География", "Пробное ЕНТ (тестирование)", "Индивидуальные занятия с куратором", "Групповой курс (в месяц)"],
+    },
+  },
+  {
     slug: "dentistry",
     featured: true,
     name: { en: "Dentistry", kk: "Стоматология", ru: "Стоматология" },
@@ -199,23 +209,12 @@ export const NICHES: Niche[] = [
   { slug: "driving-schools", name: { en: "Driving schools", kk: "Автомектептер", ru: "Автошколы" }, keywords: ["driving school", "автошкол", "автомектеп"] },
   { slug: "hotels", name: { en: "Hotels and hostels", kk: "Қонақүйлер мен хостелдер", ru: "Гостиницы и хостелы" }, keywords: ["hotel", "hostel", "гостиниц", "отель", "хостел", "қонақүй"] },
   { slug: "travel-agencies", name: { en: "Travel agencies", kk: "Туристік агенттіктер", ru: "Турагентства" }, keywords: ["travel", "tour", "турагент", "тур", "саяхат"] },
-  { slug: "furniture", name: { en: "Furniture to order", kk: "Тапсырыспен жиһаз", ru: "Мебель на заказ" }, keywords: ["furniture", "kitchen", "мебел", "кухн", "жиһаз"] },
   { slug: "construction", name: { en: "Construction and renovation", kk: "Құрылыс және жөндеу", ru: "Строительство и ремонт" }, keywords: ["construction", "renovation", "ремонт", "строит", "құрылыс", "жөндеу"] },
   { slug: "cleaning", name: { en: "Cleaning services", kk: "Клининг қызметтері", ru: "Клининговые услуги" }, keywords: ["cleaning", "клининг", "уборк", "тазалау"] },
   { slug: "flowers", name: { en: "Flower shops", kk: "Гүл дүкендері", ru: "Цветочные магазины" }, keywords: ["flower", "bouquet", "цвет", "букет", "гүл"] },
   { slug: "online-stores", name: { en: "Online stores", kk: "Интернет-дүкендер", ru: "Интернет-магазины" }, keywords: ["online store", "online shop", "e-shop", "магазин", "интернет-магазин", "дүкен"] },
   { slug: "clothing", name: { en: "Clothing stores", kk: "Киім дүкендері", ru: "Магазины одежды" }, keywords: ["clothing", "fashion", "одежд", "киім"] },
-  { slug: "electronics-repair", name: { en: "Phone and electronics repair", kk: "Телефон және электроника жөндеу", ru: "Ремонт телефонов и техники" }, keywords: ["phone repair", "electronics", "ремонт телефон", "техник"] },
-  { slug: "photo-studios", name: { en: "Photo studios", kk: "Фотостудиялар", ru: "Фотостудии" }, keywords: ["photo", "фото", "фотостуди"] },
-  { slug: "event-agencies", name: { en: "Event agencies", kk: "Іс-шара агенттіктері", ru: "Ивент-агентства" }, keywords: ["event", "wedding", "ивент", "свадьб", "той", "мереке"] },
-  { slug: "car-rental", name: { en: "Car rental", kk: "Көлік жалға беру", ru: "Аренда авто" }, keywords: ["car rental", "аренда авто", "прокат", "жалға"] },
   { slug: "car-wash", name: { en: "Car wash and detailing", kk: "Көлік жуу және детейлинг", ru: "Автомойка и детейлинг" }, keywords: ["car wash", "detailing", "мойк", "детейлинг", "жуу"] },
-  { slug: "accounting", name: { en: "Accounting services", kk: "Бухгалтерлік қызметтер", ru: "Бухгалтерские услуги" }, keywords: ["accounting", "tax", "бухгалт", "налог", "салық"] },
-  { slug: "insurance", name: { en: "Insurance", kk: "Сақтандыру", ru: "Страхование" }, keywords: ["insurance", "страхов", "сақтандыру"] },
-  { slug: "pharmacies", name: { en: "Pharmacies", kk: "Дәріханалар", ru: "Аптеки" }, keywords: ["pharmacy", "аптек", "дәріхана"] },
-  { slug: "optics", name: { en: "Optics", kk: "Оптика", ru: "Оптика" }, keywords: ["optic", "glasses", "оптик", "очк", "көзілдірік"] },
-  { slug: "coworking", name: { en: "Coworking spaces", kk: "Коворкингтер", ru: "Коворкинги" }, keywords: ["coworking", "коворкинг"] },
-  { slug: "logistics", name: { en: "Cargo and logistics", kk: "Жүк тасымалы және логистика", ru: "Грузоперевозки и логистика" }, keywords: ["cargo", "logistics", "delivery service", "грузоперевоз", "логист", "жүк"] },
 ];
 
 export const FEATURED_NICHES = NICHES.filter((n) => n.featured);
@@ -225,8 +224,12 @@ export function nicheBySlug(slug: string) {
 }
 
 /** Guess the niche from a free-text business description: the keyword that appears first wins (the head noun usually comes first), longer keyword on ties. */
+/** Whole-word match for national exams (ЕНТ/ҰБТ/UNT/ЕГЭ): a plain substring would also hit "клиент", "центр", etc. */
+const EXAM_RE = /(^|[^\p{L}])(ент|унт|убт|ұбт|unt|егэ|ент-?\d*)($|[^\p{L}])/iu;
+
 export function detectNiche(description: string): Niche | undefined {
   const d = description.toLowerCase();
+  if (EXAM_RE.test(description)) return NICHES.find((n) => n.slug === "exam-prep");
   let best: Niche | undefined;
   let bestPos = Infinity;
   let bestLen = 0;

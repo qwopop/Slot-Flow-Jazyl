@@ -38,6 +38,7 @@ export interface ProjectInfo {
   models: { id: string; label: string }[];
   notify_bot: { username: string; link: string } | null;
   llm_provider: string;
+  default_model: string;
   kill_switch: boolean;
 }
 
@@ -99,7 +100,8 @@ export function useLoad<T>(path: string | null, deps: unknown[] = []) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, ...deps]);
   async function reload() {
-    setLoading(true);
+    // Keep showing the current data while refreshing (no flicker); only show "loading" when there is nothing yet.
+    if (data === null) setLoading(true);
     await fetchData();
   }
   return { data, setData, error, loading, reload };
@@ -107,7 +109,7 @@ export function useLoad<T>(path: string | null, deps: unknown[] = []) {
 
 export function Panel({ title, hint, children, actions }: { title: string; hint?: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className="card p-5 sm:p-6">
+    <section className="card-soft p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">{title}</h2>

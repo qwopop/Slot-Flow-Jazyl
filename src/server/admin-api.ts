@@ -6,12 +6,26 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
+import { leadChanged } from "./integrations";
+import { checkBitrix, connectBitrix, disconnectBitrix, resyncBitrix, saveBitrixSettings, bitrixInfo } from "./integrations/bitrix24";
+import { checkAmo, connectAmo, disconnectAmo, resyncAmo, saveAmoSettings, amoInfo } from "./integrations/amocrm";
+import { notifyBotUsername } from "./notify-bot";
+import { getDict } from "@/i18n";
+import { SHEET_TEXT } from "./integrations/sheets-script";
+import { zonedParts } from "./time";
+import { buildXlsx, excelSerial } from "./xlsx";
+import { CHANNEL_LABELS, leadDetails, checkSheets, connectSheets, disconnectSheets, resyncSheets, sheetsInfo, startSheets } from "./integrations/google-sheets";
+import { disconnectWhatsappQr, startWhatsappQr, whatsappQrInfo } from "./channels/whatsapp-qr";
+import { connectMeta, connectSchema as metaConnectSchema, disconnectMeta, metaHealth, metaInfo, type MetaKind } from "./channels/meta-messaging";
+import { connectSchema as whatsappConnectSchema, connectWhatsapp, disconnectWhatsapp, whatsappHealth, whatsappInfo } from "./channels/whatsapp";
+import { connectEmail, connectSchema as emailConnectSchema, disconnectEmail, emailHealth, emailInfo } from "./channels/email";
+import { disableWebChannel, enableWebChannel, saveWebConfig, webChannelInfo, widgetConfigSchema } from "./channels/web";
 import { encrypt, randomSecret } from "./crypto";
 import { sql } from "./db";
 import { env } from "./env";
 import { HttpError } from "./http";
 import { projectAnalytics, usageByConversation, usageHistory } from "./engine/analytics";
-import { freeSlots } from "./engine/booking";
+import { channelLabel, describeBooking, freeSlots } from "./engine/booking";
 import { testChatReset, testChatSend } from "./engine/testchat";
 import { usageToday } from "./engine/usage";
 import { cancelFollowups } from "./engine/followups";
@@ -41,7 +55,8 @@ const projectPatch = z
         return false;
       }
     }, "invalid timezone"),
-    model: z.enum(MODELS.map((m) => m.id) as [string, ...string[]]),
+    // Built-in models, plus whatever DEFAULT_MODEL is (e.g. an OpenRouter id like "openai/gpt-4.1-mini").
+    model: z.string().refine((m) => MODELS.some((x) => x.id === m) || m === env.defaultModel, "invalid model"),
     prompt: z.string().max(100_000),
     business_info: z.record(z.string(), z.string().max(2000)),
     tone: z.string().max(200),
@@ -70,24 +85,48 @@ async function body<T>(req: Request, schema: z.ZodType<T>): Promise<T> {
   return schema.parse(raw);
 }
 
+/** Dashboard routes of the Messenger and Instagram channels (identical apart from the channel kind). */
+function metaRoutes(kind: MetaKind): Record<string, Handler> {
+  return {
+    [`GET channels/${kind}`]: async ({ p }) => metaInfo(kind, p.id),
+    [`POST channels/${kind}`]: async ({ req, p }) => connectMeta(kind, p.id, await body(req, metaConnectSchema)),
+    [`POST channels/${kind}/check`]: async ({ p }) => metaHealth(kind, p.id),
+    [`DELETE channels/${kind}`]: async ({ p }) => {
+      await disconnectMeta(kind, p.id);
+      return { enabled: false };
+    },
+  };
+}
+
 const routes: Record<string, Handler> = {
   // ---------- project ----------
   "GET project": async ({ p }) => {
-    const usage = await usageToday(p);
-    const channels = await sql`SELECT id, type, external_name, status, last_error, last_event_at FROM channels WHERE project_id = ${p.id} AND type <> 'test'`;
-    const dests = await sql`SELECT id, chat_id, title, created_at FROM notification_destinations WHERE project_id = ${p.id} ORDER BY created_at`;
-    const [counts] = await sql`SELECT
+    // Independent queries run in parallel: with a remote database each sequential await costs a full round trip.
+    const [usage, channels, dests, [counts], notifyName] = await Promise.all([
+      usageToday(p),
+      sql`SELECT id, type, external_name, status, last_error, last_event_at FROM channels WHERE project_id = ${p.id} AND type <> 'test'`,
+      sql`SELECT id, chat_id, title, created_at FROM notification_destinations WHERE project_id = ${p.id} ORDER BY created_at`,
+      sql`SELECT
       (SELECT count(*)::int FROM conversations WHERE project_id = ${p.id} AND needs_human) AS needs_human,
       (SELECT count(*)::int FROM leads WHERE project_id = ${p.id} AND status = 'new') AS new_leads,
-      (SELECT count(*)::int FROM unanswered_questions WHERE project_id = ${p.id} AND NOT resolved) AS unanswered`;
+      (SELECT count(*)::int FROM unanswered_questions WHERE project_id = ${p.id} AND NOT resolved) AS unanswered`,
+      notifyBotUsername(),
+    ]);
     return {
       project: publicProject(p),
       usage,
       channels,
       notification_destinations: dests,
       counts,
-      models: MODELS,
-      notify_bot: env.notifyBotUsername ? { username: env.notifyBotUsername, link: `https://t.me/${env.notifyBotUsername}?start=${p.notify_code}` } : null,
+      // Built-in models, plus the server's DEFAULT_MODEL (e.g. an OpenRouter id) and this bot's current model if they are not listed.
+      models: [
+        ...MODELS,
+        ...[...new Set([env.defaultModel, p.model])]
+          .filter((id) => id && !MODELS.some((m) => m.id === id))
+          .map((id) => ({ id, label: id === env.defaultModel ? `${id} (server default)` : id, inPrice: 0, outPrice: 0, supportsTemperature: true, vision: false })),
+      ],
+      default_model: env.defaultModel,
+      notify_bot: notifyName ? { username: notifyName, link: `https://t.me/${notifyName}?start=${p.notify_code}` } : null,
       llm_provider: env.llmProvider,
       kill_switch: env.killSwitch,
     };
@@ -184,7 +223,7 @@ const routes: Record<string, Handler> = {
     const q = (url.searchParams.get("q") || "").trim();
     const rows = await sql`
       SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
-        cu.name, cu.username, cu.phone,
+        cu.name, cu.username, cu.phone, cu.external_id,
         (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
       FROM conversations c JOIN customers cu ON cu.id = c.customer_id
       WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
@@ -222,7 +261,7 @@ const routes: Record<string, Handler> = {
     if (!c) throw new HttpError(404, "not_found");
     const ch = c.channel_id ? await getChannel(c.channel_id) : null;
     let externalId: string | undefined;
-    if (ch && ch.type !== "test" && ch.type !== "demo") {
+    if (ch && ch.type !== "test" && ch.type !== "demo" && ch.type !== "web") {
       try {
         externalId = await adapterFor(ch.type).sendText(ch, c.external_id, text);
       } catch (e) {
@@ -246,15 +285,53 @@ const routes: Record<string, Handler> = {
   "GET leads": async ({ p }) =>
     sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC LIMIT 1000`,
   "PATCH leads/:id": async ({ req, p, params }) => {
-    const data = await body(req, z.object({ status: z.enum(["new", "in_progress", "won", "lost"]) }));
-    await sql`UPDATE leads SET status = ${data.status}, updated_at = now() WHERE id = ${params[0]} AND project_id = ${p.id}`;
+    const data = await body(
+      req,
+      z.object({
+        status: z.enum(["new", "in_progress", "won", "lost"]).optional(),
+        name: z.string().trim().max(120).optional(),
+        phone: z.string().trim().max(40).optional(),
+        request: z.string().trim().max(1000).optional(),
+      }),
+    );
+    const [lead] = await sql`SELECT id, customer_id FROM leads WHERE id = ${params[0]} AND project_id = ${p.id}`;
+    if (!lead) throw new HttpError(404, "not_found");
+    // Only the fields that were sent change; an empty string clears name/phone/request.
+    await sql`UPDATE leads SET
+      status = COALESCE(${data.status ?? null}, status),
+      name = CASE WHEN ${data.name !== undefined} THEN NULLIF(${data.name ?? ""}, '') ELSE name END,
+      phone = CASE WHEN ${data.phone !== undefined} THEN NULLIF(${data.phone ?? ""}, '') ELSE phone END,
+      request = CASE WHEN ${data.request !== undefined} THEN NULLIF(${data.request ?? ""}, '') ELSE request END,
+      updated_at = now() WHERE id = ${lead.id}`;
+    if (lead.customer_id && (data.name !== undefined || data.phone !== undefined)) {
+      await sql`UPDATE customers SET
+        name = CASE WHEN ${data.name !== undefined} THEN NULLIF(${data.name ?? ""}, '') ELSE name END,
+        phone = CASE WHEN ${data.phone !== undefined} THEN NULLIF(${data.phone ?? ""}, '') ELSE phone END
+        WHERE id = ${lead.customer_id}`;
+    }
+    await leadChanged(p.id, lead.id);
     return { ok: true };
   },
+  /** Excel file with the leads: readable headers in the owner's language, real dates in the project's time zone, status and channel as words. */
   "GET leads/export": async ({ p }) => {
-    const rows = await sql`SELECT created_at, name, phone, request, status, fields FROM leads WHERE project_id = ${p.id} ORDER BY created_at DESC`;
-    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const csv = ["created_at,name,phone,request,status,fields", ...rows.map((r) => [new Date(r.created_at).toISOString(), r.name, r.phone, r.request, r.status, JSON.stringify(r.fields)].map(esc).join(","))].join("\n");
-    return new Response("﻿" + csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="leads.csv"` } });
+    const rows = await sql`SELECT l.created_at, l.name, l.phone, l.request, l.status, l.fields, c.channel, c.is_test
+      FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC`;
+    const loc = (["ru", "kk", "en"].includes(p.ui_language) ? p.ui_language : "en") as "ru" | "kk" | "en";
+    const text = SHEET_TEXT[loc];
+    const statuses = getDict(loc).dash.leads.statuses as Record<string, string>;
+    const testWord = { ru: "тест", kk: "тест", en: "test" }[loc];
+    const tz = p.timezone || "Asia/Almaty";
+    const data = await buildXlsx({
+      sheet: text.sheet,
+      headers: text.headers.slice(1), // no technical ID column in a file for people
+      widths: [20, 24, 18, 46, 16, 16, 46],
+      rows: rows.map((r) => {
+        const z = zonedParts(new Date(r.created_at), tz);
+        const channel = CHANNEL_LABELS[r.channel ?? ""] ?? r.channel ?? "";
+        return [{ serial: excelSerial(z.year, z.month, z.day, z.hour, z.minute) }, r.name ?? "", r.phone ?? "", r.request ?? "", statuses[r.status] ?? r.status, r.is_test ? `${channel} (${testWord})` : channel, leadDetails(r.fields)];
+      }),
+    });
+    return new Response(data as BodyInit, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="leads.xlsx"` } });
   },
 
   // ---------- bookings ----------
@@ -262,6 +339,35 @@ const routes: Record<string, Handler> = {
     const bookings = await sql`SELECT * FROM bookings WHERE project_id = ${p.id} AND starts_at > now() - interval '30 days' ORDER BY starts_at LIMIT 500`;
     const slots = p.booking?.enabled ? await freeSlots(p, { days: 7, limit: 40 }) : [];
     return { bookings, slots, ical_url: p.calendar_feed_token ? `${env.appUrl}/api/ical/${p.calendar_feed_token}` : null };
+  },
+  /** The bookings table: every booking with the customer's channel, newest first. */
+  "GET bookings/log": async ({ p }) => {
+    const rows = await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
+      FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
+      WHERE b.project_id = ${p.id} ORDER BY b.starts_at DESC LIMIT 2000`;
+    return { bookings: rows, timezone: p.timezone };
+  },
+  /** Excel file, one row per booking: real dates in the project's time zone, status and channel in words. */
+  "GET bookings/export": async ({ p }) => {
+    const rows = await sql`SELECT b.service, b.customer_name, b.phone, b.starts_at, b.ends_at, b.status, b.created_at, c.channel, c.username
+      FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
+      WHERE b.project_id = ${p.id} ORDER BY b.starts_at DESC`;
+    const tz = p.timezone || "Asia/Almaty";
+    const H = {
+      ru: ["Дата", "День недели", "Начало", "Конец", "Минут", "Клиент", "Телефон", "Услуга", "Статус", "Канал", "Создана"],
+      en: ["Date", "Weekday", "Start", "End", "Minutes", "Client", "Phone", "Service", "Status", "Channel", "Created"],
+      kk: ["Күні", "Апта күні", "Басталуы", "Аяқталуы", "Минут", "Клиент", "Телефон", "Қызмет", "Күйі", "Арна", "Жасалды"],
+    }[p.ui_language as "ru" | "en" | "kk"] ?? [];
+    const STATUS = { ru: { confirmed: "Подтверждена", cancelled: "Отменена" }, en: { confirmed: "Confirmed", cancelled: "Cancelled" }, kk: { confirmed: "Расталған", cancelled: "Бас тартылған" } }[p.ui_language as "ru" | "en" | "kk"] ?? {};
+    const lines = rows.map((r) => {
+      const d = describeBooking(r, tz, p.ui_language);
+      const sp = zonedParts(new Date(r.starts_at), tz);
+      const cp = zonedParts(new Date(r.created_at), tz);
+      return [{ serial: excelSerial(sp.year, sp.month, sp.day, 0, 0), dateOnly: true }, d.weekday, d.time, d.end, d.duration, r.customer_name ?? "", r.phone ?? "", r.service ?? "", (STATUS as Record<string, string>)[r.status] ?? r.status, channelLabel(r.channel, r.username), { serial: excelSerial(cp.year, cp.month, cp.day, cp.hour, cp.minute) }];
+    });
+    const loc = (["ru", "kk", "en"].includes(p.ui_language) ? p.ui_language : "en") as "ru" | "kk" | "en";
+    const data = await buildXlsx({ sheet: { ru: "Записи", en: "Bookings", kk: "Жазылулар" }[loc], headers: H, widths: [14, 16, 10, 10, 9, 24, 18, 30, 16, 24, 20], rows: lines });
+    return new Response(data as BodyInit, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="bookings.xlsx"` } });
   },
   "PATCH bookings/:id": async ({ req, p, params }) => {
     const data = await body(req, z.object({ status: z.enum(["confirmed", "cancelled"]) }));
@@ -291,6 +397,42 @@ const routes: Record<string, Handler> = {
     await disconnectTelegram(p.id);
     return { ok: true };
   },
+  "GET channels/web": async ({ p }) => webChannelInfo(p.id),
+  "POST channels/web": async ({ p }) => {
+    await enableWebChannel(p.id);
+    return webChannelInfo(p.id);
+  },
+  "PUT channels/web": async ({ req, p }) => {
+    const config = await body(req, widgetConfigSchema);
+    await saveWebConfig(p.id, config);
+    return webChannelInfo(p.id);
+  },
+  "DELETE channels/web": async ({ p }) => {
+    await disableWebChannel(p.id);
+    return { ok: true };
+  },
+  "GET channels/email": async ({ p }) => emailInfo(p.id),
+  "POST channels/email": async ({ req, p }) => connectEmail(p.id, await body(req, emailConnectSchema)),
+  "POST channels/email/check": async ({ p }) => emailHealth(p.id),
+  "DELETE channels/email": async ({ p }) => {
+    await disconnectEmail(p.id);
+    return { enabled: false };
+  },
+  "GET channels/whatsapp": async ({ p }) => whatsappInfo(p.id),
+  "POST channels/whatsapp": async ({ req, p }) => connectWhatsapp(p.id, await body(req, whatsappConnectSchema)),
+  "POST channels/whatsapp/check": async ({ p }) => whatsappHealth(p.id),
+  "DELETE channels/whatsapp": async ({ p }) => {
+    await disconnectWhatsapp(p.id);
+    return { enabled: false };
+  },
+  "GET channels/whatsapp-qr": async ({ p }) => whatsappQrInfo(p.id),
+  "POST channels/whatsapp-qr": async ({ p }) => startWhatsappQr(p.id),
+  "DELETE channels/whatsapp-qr": async ({ p }) => {
+    await disconnectWhatsappQr(p.id);
+    return { enabled: false };
+  },
+  ...metaRoutes("messenger"),
+  ...metaRoutes("instagram"),
   "GET channels/health": async ({ p }) => {
     const chans = await sql`SELECT * FROM channels WHERE project_id = ${p.id} AND type = 'telegram'`;
     const out = [];
@@ -337,6 +479,47 @@ const routes: Record<string, Handler> = {
     mcp_url: `${env.appUrl}/api/mcp`,
     api_base: `${env.appUrl}/api/v1`,
   }),
+  "GET integrations/google-sheets": async ({ p }) => sheetsInfo(p.id),
+  "POST integrations/google-sheets": async ({ p }) => startSheets(p.id),
+  "POST integrations/google-sheets/connect": async ({ req, p }) => connectSheets(p.id, (await body(req, z.object({ url: z.string().trim().max(500) }))).url),
+  "POST integrations/google-sheets/check": async ({ p }) => checkSheets(p.id),
+  "POST integrations/google-sheets/resync": async ({ p }) => resyncSheets(p.id),
+  "DELETE integrations/google-sheets": async ({ p }) => {
+    await disconnectSheets(p.id);
+    return { enabled: false };
+  },
+  "GET integrations/bitrix24": async ({ p }) => bitrixInfo(p.id),
+  "POST integrations/bitrix24/connect": async ({ req, p }) => {
+    const b = await body(req, z.object({ webhook: z.string().trim().max(300), entity: z.enum(["lead", "deal"]).default("lead") }));
+    return connectBitrix(p.id, b.webhook, b.entity);
+  },
+  "PUT integrations/bitrix24": async ({ req, p }) => {
+    const s = z.string().max(100).nullable().optional();
+    const b = await body(req, z.object({ entity: z.enum(["lead", "deal"]), pipeline_id: z.string().max(20), status_map: z.object({ new: s, in_progress: s, won: s, lost: s }) }));
+    return saveBitrixSettings(p.id, b);
+  },
+  "POST integrations/bitrix24/check": async ({ p }) => checkBitrix(p.id),
+  "POST integrations/bitrix24/resync": async ({ p }) => resyncBitrix(p.id),
+  "DELETE integrations/bitrix24": async ({ p }) => {
+    await disconnectBitrix(p.id);
+    return { enabled: false };
+  },
+  "GET integrations/amocrm": async ({ p }) => amoInfo(p.id),
+  "POST integrations/amocrm/connect": async ({ req, p }) => {
+    const b = await body(req, z.object({ url: z.string().trim().max(200), token: z.string().trim().max(4000) }));
+    return connectAmo(p.id, b.url, b.token);
+  },
+  "PUT integrations/amocrm": async ({ req, p }) => {
+    const nullable = z.number().int().positive().nullable().optional();
+    const b = await body(req, z.object({ pipeline_id: z.number().int().positive(), status_map: z.object({ new: nullable, in_progress: nullable, won: nullable, lost: nullable }) }));
+    return saveAmoSettings(p.id, b);
+  },
+  "POST integrations/amocrm/check": async ({ p }) => checkAmo(p.id),
+  "POST integrations/amocrm/resync": async ({ p }) => resyncAmo(p.id),
+  "DELETE integrations/amocrm": async ({ p }) => {
+    await disconnectAmo(p.id);
+    return { enabled: false };
+  },
   "POST integrations/tools": async ({ req, p }) => {
     const t = await body(req, z.object({ name: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), description: z.string().trim().min(5).max(500), url: z.string().url().max(1000), method: z.enum(["GET", "POST"]), secret: z.string().max(200).optional() }));
     try {

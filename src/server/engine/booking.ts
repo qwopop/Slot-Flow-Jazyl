@@ -8,6 +8,7 @@ export interface Slot {
   starts_at: string; // ISO UTC
   local: string; // "YYYY-MM-DD HH:MM" in project timezone
   label: string; // human readable
+  range: string; // "09:00-09:30" in project timezone
 }
 
 function pad(n: number) {
@@ -46,6 +47,7 @@ export async function freeSlots(
         out.push({
           starts_at: start.toISOString(),
           local: `${y}-${pad(mo)}-${pad(da)} ${pad(Math.floor(m / 60))}:${pad(m % 60)}`,
+          range: `${pad(Math.floor(m / 60))}:${pad(m % 60)}-${pad(Math.floor((m + slotMin) / 60) % 24)}:${pad((m + slotMin) % 60)}`,
           label: formatLocal(start, tz, p.ui_language === "en" ? "en-GB" : p.ui_language === "kk" ? "kk-KZ" : "ru-RU"),
         });
         if (out.length >= (opts.limit ?? 30)) break;
@@ -73,6 +75,32 @@ export async function createBooking(
     RETURNING *`;
   if (args.conversationId) await sql`UPDATE conversations SET booked = true WHERE id = ${args.conversationId}`;
   return { ok: true as const, booking: b, label: formatLocal(start, tz, p.ui_language === "en" ? "en-GB" : p.ui_language === "kk" ? "kk-KZ" : "ru-RU") };
+}
+
+const LOCALE_TAG = { en: "en-GB", kk: "kk-KZ", ru: "ru-RU" } as const;
+const CHANNEL_NAMES: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp", instagram: "Instagram", messenger: "Messenger", web: "Website", email: "Email", test: "Test chat", demo: "Demo" };
+
+export function channelLabel(channel?: string | null, username?: string | null) {
+  const name = CHANNEL_NAMES[channel ?? ""] ?? channel ?? "";
+  return [name, username ? `@${username.replace(/^@/, "")}` : ""].filter(Boolean).join(" ");
+}
+
+/** Human-readable parts of a booking in the business time zone: weekday, date, start/end time, duration. */
+export function describeBooking(b: Record<string, unknown>, tz: string, ui: string) {
+  const loc = LOCALE_TAG[ui as keyof typeof LOCALE_TAG] ?? "ru-RU";
+  const s = new Date(b.starts_at as string | Date);
+  const e = new Date(b.ends_at as string | Date);
+  const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(loc, { timeZone: tz, ...o }).format(d);
+  const weekday = fmt({ weekday: "long" }, s);
+  const parts = zonedParts(s, tz);
+  return {
+    weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1),
+    date: fmt({ day: "2-digit", month: "2-digit", year: "numeric" }, s),
+    isoDate: `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`,
+    time: fmt({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, s),
+    end: fmt({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, e),
+    duration: Math.round((e.getTime() - s.getTime()) / 60000),
+  };
 }
 
 function icsDate(d: Date) {

@@ -8,38 +8,40 @@ interface Item {
   status: string;
 }
 
-/** Integration tiles with tooltips that open on hover, keyboard focus or tap. */
+/** Integration pills. Hover, focus or tap one: its description shows in a single box below (works on small screens too). */
 export function IntegrationsGrid({ items, availableLabel, soonLabel }: { items: Item[]; availableLabel: string; soonLabel: string }) {
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState(0);
+  const cur = items[open] ?? items[0];
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map((it, i) => (
-        <li key={it.name} className="relative">
-          <button
-            type="button"
-            aria-expanded={open === i}
-            aria-describedby={`int-tip-${i}`}
-            onClick={() => setOpen(open === i ? null : i)}
-            onMouseEnter={() => setOpen(i)}
-            onMouseLeave={() => setOpen(null)}
-            onFocus={() => setOpen(i)}
-            onBlur={() => setOpen(null)}
-            className="card flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold transition hover:border-brand"
-          >
-            <span>{it.name}</span>
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${it.status === "available" ? "bg-brand-soft text-brand" : "bg-amber-50 text-amber-700"}`}>
-              {it.status === "available" ? availableLabel : soonLabel}
+    <div>
+      <ul className="flex flex-wrap justify-center gap-2.5">
+        {items.map((it, i) => (
+          <li key={it.name}>
+            <button
+              type="button"
+              aria-pressed={open === i}
+              onClick={() => setOpen(i)}
+              onMouseEnter={() => setOpen(i)}
+              onFocus={() => setOpen(i)}
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${open === i ? "border-brand bg-brand-soft text-brand" : "border-line bg-white hover:border-brand"}`}
+            >
+              <span className={`h-2 w-2 rounded-full ${it.status === "available" ? "bg-emerald-500" : "bg-amber-400"}`} aria-hidden />
+              {it.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {cur && (
+        <div className="card mx-auto mt-6 flex min-h-24 max-w-2xl flex-col justify-center gap-1 p-5 text-center" role="status">
+          <p className="font-medium">
+            {cur.name}
+            <span className={`ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-medium ${cur.status === "available" ? "bg-brand-soft text-brand" : "bg-amber-50 text-amber-700"}`}>
+              {cur.status === "available" ? availableLabel : soonLabel}
             </span>
-          </button>
-          <div
-            id={`int-tip-${i}`}
-            role="tooltip"
-            className={`absolute left-0 right-0 top-full z-10 mt-2 rounded-xl bg-ink p-3 text-xs leading-relaxed text-white shadow-lg transition ${open === i ? "visible opacity-100" : "invisible opacity-0"}`}
-          >
-            {it.tip}
-          </div>
-        </li>
-      ))}
-    </ul>
+          </p>
+          <p className="text-sm text-muted">{cur.tip}</p>
+        </div>
+      )}
+    </div>
   );
 }

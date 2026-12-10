@@ -4,8 +4,9 @@ import { searchKnowledge } from "../knowledge";
 import type { ToolDef } from "../llm/types";
 import type { Project } from "../projects";
 import { safeFetch } from "../safe-fetch";
-import { createBooking, freeSlots } from "./booking";
+import { channelLabel, createBooking, describeBooking, freeSlots } from "./booking";
 import { cancelFollowups, scheduleCustomFollowup } from "./followups";
+import { leadChanged } from "../integrations";
 import { dashboardLink, emitEvent, notifyOwner } from "./notify";
 
 export interface ToolContext {
@@ -140,6 +141,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
         leadId = existing[0].id;
         await sql`UPDATE leads SET phone = COALESCE(NULLIF(${phone}, ''), phone), name = COALESCE(NULLIF(${leadName}, ''), name),
           request = COALESCE(NULLIF(${request}, ''), request), fields = fields || ${sql.json(extra)}::jsonb, updated_at = now() WHERE id = ${leadId}`;
+        await leadChanged(p.id, leadId);
       } else {
         const [l] = await sql`INSERT INTO leads (project_id, conversation_id, customer_id, name, phone, request, fields)
           VALUES (${p.id}, ${ctx.conversationId}, ${ctx.customerId}, ${leadName || null}, ${phone || null}, ${request || null}, ${sql.json(extra)}::jsonb) RETURNING id`;
@@ -151,6 +153,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
           link: dashboardLink(p.ui_language, ctx.conversationId),
         });
         await emitEvent(p.id, "lead.created", { lead_id: leadId, name: leadName, phone, request, fields: extra, conversation_id: ctx.conversationId });
+        await leadChanged(p.id, leadId);
       }
       await sql`UPDATE customers SET phone = COALESCE(NULLIF(${phone}, ''), phone), name = COALESCE(NULLIF(${leadName}, ''), name) WHERE id = ${ctx.customerId}`;
       await sql`UPDATE conversations SET has_lead = true WHERE id = ${ctx.conversationId}`;
@@ -182,7 +185,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
     case "get_free_slots": {
       const from = typeof args.date_from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.date_from) ? new Date(args.date_from + "T00:00:00Z") : undefined;
       const slots = await freeSlots(p, { from: from && from > new Date() ? from : undefined, days: Number(args.days) || 3, limit: 12 });
-      return { timezone: p.timezone, slots: slots.map((s) => ({ starts_at_local: s.local.replace(" ", "T"), label: s.label })) };
+      return { timezone: p.timezone, slots: slots.map((s) => ({ date: s.local.slice(0, 10), time_range: s.range, starts_at_local: s.local.replace(" ", "T"), label: s.label })) };
     }
     case "create_booking": {
       const [cust] = await sql`SELECT name, phone FROM customers WHERE id = ${ctx.customerId}`;
@@ -196,8 +199,37 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       });
       if (!r.ok) return r;
       await cancelFollowups(ctx.conversationId);
-      await notifyOwner(p.id, "booking", { service: r.booking.service ?? "", time: r.label, name: r.booking.customer_name ?? "", phone: r.booking.phone ?? "" });
-      await emitEvent(p.id, "booking.created", { booking_id: r.booking.id, starts_at: r.booking.starts_at, service: r.booking.service, customer_name: r.booking.customer_name, phone: r.booking.phone });
+      const [who] = await sql`SELECT channel, username FROM customers WHERE id = ${ctx.customerId}`;
+      const when = describeBooking(r.booking, p.timezone || "Asia/Almaty", p.ui_language);
+      const channel = channelLabel(who?.channel, who?.username);
+      await notifyOwner(p.id, "booking", {
+        name: r.booking.customer_name ?? "",
+        phone: r.booking.phone ?? "",
+        service: r.booking.service ?? "",
+        weekday: when.weekday,
+        date: when.date,
+        time: when.time,
+        end: when.end,
+        duration: when.duration,
+        channel,
+        link: dashboardLink(p.ui_language),
+      });
+      await emitEvent(p.id, "booking.created", {
+        booking_id: r.booking.id,
+        customer_name: r.booking.customer_name,
+        phone: r.booking.phone,
+        service: r.booking.service,
+        starts_at: r.booking.starts_at,
+        ends_at: r.booking.ends_at,
+        date: when.isoDate,
+        weekday: when.weekday,
+        time: when.time,
+        end_time: when.end,
+        duration_minutes: when.duration,
+        timezone: p.timezone,
+        channel: who?.channel ?? null,
+        username: who?.username ?? null,
+      });
       return { ok: true, label: r.label };
     }
     default: {

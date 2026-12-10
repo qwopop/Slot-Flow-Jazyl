@@ -1,6 +1,10 @@
 import { decrypt } from "../crypto";
 import { sql } from "../db";
+import { emailAdapter } from "./email";
 import * as telegram from "./telegram";
+import { instagramAdapter, messengerAdapter } from "./meta-messaging";
+import { whatsappAdapter } from "./whatsapp";
+import { whatsappQrAdapter } from "./whatsapp-qr";
 import type { ChannelAdapter, ChannelRow, ChannelType } from "./types";
 
 const telegramAdapter: ChannelAdapter = {
@@ -16,7 +20,7 @@ const telegramAdapter: ChannelAdapter = {
   },
 };
 
-/** Test chat (dashboard) and landing demo: replies are only stored in the database and read by the UI. */
+/** Test chat, landing demo and the website widget: replies are only stored in the database and read by the UI (the widget polls). */
 const localAdapter: ChannelAdapter = {
   async sendText() {
     return undefined;
@@ -39,7 +43,12 @@ export function adapterFor(type: ChannelType): ChannelAdapter {
   const o = overrides.get(type);
   if (o) return o;
   if (type === "telegram") return telegramAdapter;
-  if (type === "test" || type === "demo") return localAdapter;
+  if (type === "email") return emailAdapter;
+  if (type === "whatsapp") return whatsappAdapter;
+  if (type === "whatsapp_qr") return whatsappQrAdapter;
+  if (type === "messenger") return messengerAdapter;
+  if (type === "instagram") return instagramAdapter;
+  if (type === "test" || type === "demo" || type === "web") return localAdapter;
   throw new Error(`channel_not_supported:${type}`);
 }
 

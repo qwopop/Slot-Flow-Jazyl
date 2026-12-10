@@ -32,7 +32,9 @@ export async function connectTelegram(projectId: string, rawToken: string) {
   }
   const url = `${env.appUrl}/api/telegram/${channelId}`;
   try {
-    await telegram.setWebhook(token, url, secret);
+    // Polling mode (local development): no webhook, the worker fetches updates. A leftover webhook would block getUpdates.
+    if (env.telegramMode === "polling") await telegram.deleteWebhook(token);
+    else await telegram.setWebhook(token, url, secret);
   } catch (e) {
     await sql`UPDATE channels SET status = 'error', last_error = ${(e as Error).message.slice(0, 300)} WHERE id = ${channelId}`;
     throw new HttpError(502, "webhook_registration_failed", (e as Error).message);
@@ -54,7 +56,15 @@ export async function disconnectTelegram(projectId: string) {
 }
 
 /** Health check: ask Telegram for the webhook status. */
-export async function telegramHealth(channel: { credentials_enc: string }) {
+export async function telegramHealth(channel: { credentials_enc: string; last_error?: string | null }) {
+  if (env.telegramMode === "polling") {
+    try {
+      const info = await telegram.tg<{ url: string; pending_update_count: number }>(decrypt(channel.credentials_enc), "getWebhookInfo");
+      return { ok: !info.url && !channel.last_error, pending: info.pending_update_count, lastError: channel.last_error ?? (info.url ? "webhook_still_set" : null) };
+    } catch (e) {
+      return { ok: false, pending: 0, lastError: (e as Error).message };
+    }
+  }
   try {
     const info = await telegram.tg<{ url: string; pending_update_count: number; last_error_message?: string; last_error_date?: number }>(decrypt(channel.credentials_enc), "getWebhookInfo");
     return { ok: !!info.url && !info.last_error_message, pending: info.pending_update_count, lastError: info.last_error_message ?? null };
@@ -68,9 +78,36 @@ export async function handleTelegramWebhook(channelId: string, secretHeader: str
   if (!/^[0-9a-f-]{36}$/.test(channelId)) return { status: 404 as const };
   const [ch] = await sql`SELECT * FROM channels WHERE id = ${channelId} AND type = 'telegram'`;
   if (!ch || !ch.webhook_secret || !secretHeader || !safeEqual(secretHeader, ch.webhook_secret)) return { status: 401 as const };
-  await sql`UPDATE channels SET last_event_at = now() WHERE id = ${channelId}`;
+  return { status: 200 as const, result: await processTelegramUpdate(ch as never, update) };
+}
+
+async function processTelegramUpdate(ch: { id: string; project_id: string }, update: telegram.TgUpdate) {
+  await sql`UPDATE channels SET last_event_at = now() WHERE id = ${ch.id}`;
   const norm = telegram.normalizeTelegramUpdate(update);
-  if (!norm) return { status: 200 as const, result: "ignored" };
+  if (!norm) return "ignored";
   const r = await ingest({ ...norm, projectId: ch.project_id, channelId: ch.id });
-  return { status: 200 as const, result: r.status };
+  return r.status;
+}
+
+const pollOffsets = new Map<string, number>();
+
+/** Polling mode: fetch new messages for every active Telegram bot and feed them through the same pipeline as the webhook. Returns how many updates were handled. */
+export async function pollTelegramOnce(): Promise<number> {
+  const channels = await sql`SELECT * FROM channels WHERE type = 'telegram' AND status = 'active'`;
+  let handled = 0;
+  for (const ch of channels) {
+    try {
+      const updates = await telegram.getUpdates(decrypt(ch.credentials_enc), pollOffsets.get(ch.id));
+      for (const u of updates) {
+        pollOffsets.set(ch.id, u.update_id + 1);
+        await processTelegramUpdate(ch as never, u);
+        handled++;
+      }
+      if (ch.last_error) await sql`UPDATE channels SET last_error = NULL WHERE id = ${ch.id}`;
+    } catch (e) {
+      // 409 = a webhook is set for this bot; 401 = the token was revoked. Show it in the dashboard instead of failing the worker.
+      await sql`UPDATE channels SET last_error = ${(e as Error).message.slice(0, 300)} WHERE id = ${ch.id}`;
+    }
+  }
+  return handled;
 }

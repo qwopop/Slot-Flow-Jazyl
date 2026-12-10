@@ -26,6 +26,26 @@ npm run dev:all                   # web on :3000 + worker
 
 Without `OPENAI_API_KEY` the app runs with a deterministic offline provider (simple rules over your price list, FAQ and knowledge base), so everything can be tried without any external service.
 
+The "Create bot" page is a chat: the assistant asks about the business, services and prices, hours, address and phone, fills a card live, and builds the bot from the answers. With an AI key the model chooses the questions; without one a fixed set of questions is used.
+
+### Using Google Gemini instead of OpenAI
+
+Get a key at https://aistudio.google.com/apikey and put this in `.env`:
+
+```
+LLM_PROVIDER=openai
+OPENAI_API_KEY=<your Gemini key>
+OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+DEFAULT_MODEL=gemini-3.5-flash-lite
+EMBEDDING_MODEL=gemini-embedding-001
+```
+
+(Voice-message transcription is OpenAI-only and stays off with Gemini.)
+
+### Telegram on your own computer
+
+On `localhost` the app uses **polling**: the worker (`npm run dev:all` starts it) asks Telegram for new messages every ~1.5 seconds, so no tunnel or public URL is needed. On a public HTTPS `APP_URL` it switches to webhooks automatically. Force one with `TELEGRAM_MODE=polling` or `TELEGRAM_MODE=webhook`.
+
 ## Configuration
 
 See `.env.example`. The important ones:
@@ -36,7 +56,7 @@ See `.env.example`. The important ones:
 | `OPENAI_API_KEY`, `DEFAULT_MODEL` | real AI replies (low-cost default model) |
 | `DAILY_AI_REPLY_QUOTA` | free daily AI replies per bot (default 200) |
 | `MAX_BOTS_PER_IP_PER_DAY`, `AI_KILL_SWITCH` | abuse protection |
-| `NOTIFY_BOT_TOKEN`, `NOTIFY_BOT_USERNAME`, `NOTIFY_BOT_WEBHOOK_SECRET` | platform Telegram bot for owner alerts; then run `npm run notify:setup` |
+| `NOTIFY_BOT_TOKEN`, `NOTIFY_BOT_USERNAME`, `NOTIFY_BOT_WEBHOOK_SECRET` | platform Telegram bot for owner alerts; then run `npm run notify:setup` (on localhost only `NOTIFY_BOT_TOKEN` is needed; the worker polls it) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile; otherwise a built-in proof-of-work CAPTCHA is used |
 
 Secrets are never committed (`.env*` is git-ignored except `.env.example`).
@@ -57,15 +77,90 @@ Tests: `createdb slotflow_test`, `npm run db:migrate -- --url postgres://postgre
 ## Architecture
 
 - `src/server/engine/` – message pipeline: ingest → debounce → context building (rules, instruction, facts, hours, prices, FAQ, RAG) → LLM tool loop (save lead, handoff, schedule follow-up, booking, custom tools) → send. Every answer stores a trace shown as "Why this answer?".
-- `src/server/channels/` – channel adapters (Telegram implemented; WhatsApp/Instagram are shown as "soon").
+- `src/server/channels/` – channel adapters (Telegram, WhatsApp, Instagram, Messenger, email and the website widget).
 - `src/server/admin-api.ts` – the owner API behind the dashboard; `/api/v1/*` exposes a documented subset; `/api/mcp` is an MCP server for ChatGPT/Claude (no deletion, customer messages need a code sent to the owner's Telegram).
 - `src/worker/` – job runner: replies, follow-ups, knowledge indexing, notifications, webhooks, 90-day maintenance.
 - `src/i18n/` – typed dictionaries; `src/content/` – niche pages, docs, blog, legal texts in all three languages.
 
 ## Not implemented (yet)
 
-WhatsApp and Instagram channels, Kaspi invoices, CRM integrations (amoCRM, Bitrix24, …) and Google Calendar OAuth (an iCal feed is provided instead). Landing counters are real data from the database; sample cases are labelled as demo.
+CRM integrations (amoCRM, Bitrix24, …) and Google Calendar OAuth (an iCal feed is provided instead). Landing counters are real data from the database. SlotFlow takes no payments by design: bookings are logged and the owner is notified instead.
 
 ## Deploy notes
 
 Run the web process and the worker (`npm run worker`) against the same database, behind HTTPS. Set `APP_URL`, run `npm run db:migrate` on each release, and `npm run notify:setup` once for the notification bot.
+
+## Website chat widget
+
+Dashboard → Channels → "Website chat" creates a public key and an embed snippet:
+
+```html
+<script src="https://YOUR-APP/widget.js" data-key="PUBLIC_KEY" async></script>
+```
+
+The script (`public/widget.js`) adds a chat button; the chat itself is the page `/widget/<key>` shown in an iframe (the only page allowed to be framed). Visitors are identified by a random session id kept in their browser; replies are read by polling `/api/widget/<key>`. Needs `npm run db:migrate` (migration `002_web_channel.sql`) and the worker running, like any other channel.
+
+## Email channel
+
+Dashboard → Channels → "Email": enter the business mailbox address and its password (Gmail, Yandex, Mail.ru, iCloud, Outlook/Hotmail, Yahoo are autofilled; for your own domain open "Advanced" and set the IMAP/SMTP hosts). Gmail, Yandex, iCloud and Mail.ru need an *app password* (not the normal login password) and IMAP enabled in the mailbox settings.
+
+How it works: the worker checks the inbox over IMAP every `EMAIL_POLL_SECONDS` (default 30) and answers through SMTP in the same thread (`Re:` subject, `In-Reply-To`/`References`). Rules:
+
+- Only mail that arrives **after** connecting is answered; the existing inbox is never read or touched.
+- Newsletters, bounces, auto-replies, mailing lists and the mailbox's own mail are ignored; replies carry `Auto-Submitted: auto-replied`.
+- Quoted history is stripped; attachments are not read; at most 30 mails per sender per day.
+- No reminder / follow-up emails are sent. The mailbox password is stored encrypted (`ENCRYPTION_KEY`).
+- On a login failure the dashboard shows the error and polling backs off for 5 minutes.
+
+Needs `npm install` (imapflow, mailparser, nodemailer), `npm run db:migrate` (migration `003_email_channel.sql`) and the worker running. Mail hosts on private/loopback addresses are refused in production unless `EMAIL_ALLOW_PRIVATE_HOSTS=1`.
+
+## WhatsApp channel (official Cloud API)
+
+Dashboard → Channels → "WhatsApp". Uses Meta's WhatsApp Business Cloud API (free to set up; Meta charges only for messages the business starts, which this bot never does).
+
+1. At developers.facebook.com create an app of type "Business" and add the WhatsApp product.
+2. WhatsApp → API Setup: copy the **Phone number ID**. Create a permanent token (Business settings → System users → Generate token, permission `whatsapp_business_messaging`). App settings → Basic: copy the **App secret**.
+3. Paste the three values in the dashboard and press Connect (the token is checked with Meta right away; token and secret are stored encrypted).
+4. WhatsApp → Configuration → Webhook: paste the **Callback URL** and **Verify token** shown in the dashboard and subscribe to the `messages` field.
+
+The webhook (`/api/whatsapp/<channelId>`) must be reachable from the internet over https, so `APP_URL` has to be a public address (for local testing use a tunnel such as ngrok or cloudflared). Every call is checked against the app secret (`X-Hub-Signature-256`).
+
+Rules the bot follows: it only answers people who wrote first, and only within 24 hours of their last message (WhatsApp's customer-service window) — follow-up reminders that would fall outside the window are not scheduled. Voice messages, photos and documents are understood; reactions and other types are ignored. No database migration is needed for WhatsApp. `META_API_BASE` (default Meta's Graph API; `WHATSAPP_API_BASE` still works) exists for tests.
+
+## Instagram and Facebook Messenger
+
+Dashboard → Channels → "Instagram" and "Facebook Messenger". Both use Meta's Graph API with the same setup as WhatsApp (one Meta app can serve all three):
+
+- **Messenger:** add the Messenger product, connect your Facebook Page and generate its access token. You need the **Page ID**, the **Page access token** and the app's **App secret**.
+- **Instagram:** the account must be Professional (Business/Creator) and linked to a Facebook Page; add the Instagram product (API setup with Facebook login), generate the Page access token. You need the **Instagram account ID**, the **Page access token** and the **App secret**. In the Instagram app, allow access to messages for connected tools.
+- Paste the values in the dashboard (they are checked with Meta right away and stored encrypted), then in the Meta app's Webhooks settings paste the **Callback URL** (`/api/meta/<channelId>`) and **Verify token** shown in the dashboard and subscribe to `messages` (Messenger: also `messaging_postbacks`).
+
+Same rules as WhatsApp: the webhook needs a public https `APP_URL`, every call is verified with the app secret, the bot only answers people who wrote first and only within 24 hours of their last message (so no reminders are planned outside that window), photos / voice / files are understood, and stories, reels and reactions are ignored. While the Meta app is in Development mode only people with a role in the app can message it; real customers need the app switched to Live (Meta's app review for `pages_messaging` / `instagram_manage_messages` applies). Needs `npm run db:migrate` (migration `004_messenger_channel.sql`).
+
+## WhatsApp on a personal number (QR code)
+
+Dashboard → Channels → "WhatsApp — personal number (QR code)". The owner links SlotFlow as a *linked device* by scanning a QR code (WhatsApp → Settings → Linked devices), exactly like WhatsApp Web; no Meta account is needed. It uses the unofficial library `@whiskeysockets/baileys` (pinned, optional dependency) and **is against WhatsApp's terms: the number can be restricted or banned.** The dashboard shows this and requires an acknowledgement before the QR code appears.
+
+How it works: the WebSocket session lives in the **worker** (`npm run dev:all` / `npm run worker`), which must run permanently. The login keys are stored encrypted (`ENCRYPTION_KEY`) in table `wa_auth`, so a restart does not need a new scan. One worker holds a session at a time (a lease on the channel row); WhatsApp disconnects a session that is opened twice.
+
+Safety rules built in: only people who wrote first are answered; no follow-up reminders; groups, broadcasts, statuses and old/history messages are ignored; replies are paced like a human (typing indicator, 10-40 s); at most 250 messages per hour; the phone keeps its push notifications (the session does not mark itself "online"). When the owner types in a chat from the phone, the bot switches that conversation to human mode until it is handed back in Dialogs. Voice messages, photos and documents are understood.
+
+Settings: `WHATSAPP_QR_ENABLED=0` switches the feature off (for a public server you may prefer this), `WHATSAPP_QR_MAX_SESSIONS` (default 20) limits how many numbers one worker holds. Needs `npm install` and `npm run db:migrate` (migration `005_whatsapp_qr.sql`). The library's signal dependency (`libsignal`) is installed from GitHub over https and is GPL-3.0 licensed; keep that in mind if you distribute the software.
+
+## Google Sheets
+
+Dashboard → Integrations → "Google Sheets". Every lead is written as a row into the owner's own Google spreadsheet and the same row is updated when the lead changes (created by the bot, edited or re-statused in the dashboard). No Google Cloud project or OAuth is needed: SlotFlow generates a small Google Apps Script (with a per-project secret) that the owner pastes into Extensions → Apps Script and deploys as a Web app (Execute as: Me, access: Anyone). The owner pastes the resulting `…/exec` URL; SlotFlow sends a test call, stores the URL, and sends all existing leads.
+
+Details: rows are matched by lead ID (column A), so re-sending never duplicates; cells are written as plain text (a phone starting with `+` or text starting with `=` stays literal); the header row and sheet name follow the project's language; leads from the dashboard test chat are skipped; failed sends are retried by the job queue and the last error is shown in the panel. Only the URL host `script.google.com` is accepted and redirects are followed only to Google domains. Only leads are sent (not bookings or chats). Needs `npm run db:migrate` (migration `006_google_sheets.sql`) and the worker running.
+
+## amoCRM
+
+Dashboard → Integrations → "amoCRM". Every lead becomes a **contact (name, phone) and a deal** in the owner's amoCRM, with a note containing the request, channel and details. The deal is updated when the lead changes (name, phone, status); a returning customer's new lead reuses their contact. SlotFlow statuses map to pipeline stages: new → first stage, in progress → second stage, won / lost → amoCRM's fixed "Closed – won / lost" stages (142 / 143); the owner can pick the pipeline and each stage in the dashboard.
+
+Setup for the owner (no OAuth app on our side): in amoCRM create a **private integration** (Settings → Integrations), allow access to contacts and deals, create a **long-lived token** on its "Keys and access" tab and paste the account address (`name.amocrm.ru`, `.amocrm.com` or `.kommo.com`) and the token in the dashboard. The token is stored encrypted (`ENCRYPTION_KEY`) and never returned by the API; only those three hostnames are accepted and redirects are never followed. Existing (non-test) leads are sent when connecting; "Send all leads again" updates existing deals and creates missing ones. Changes made in amoCRM are not copied back. Failed sends (including amoCRM's rate limit) are retried by the job queue and the last error is shown in the panel. Needs `npm run db:migrate` (migration `007_amocrm.sql`) and the worker running.
+
+## Bitrix24
+
+Dashboard → Integrations → "Bitrix24" (cloud Bitrix24 only). The owner creates an **inbound webhook** in Bitrix24 (Developer resources → Other → Inbound webhook) with access to **CRM** and pastes its address (`https://<account>.bitrix24.<ru|com|kz|…>/rest/<user>/<code>/`); no app registration is needed. Two modes, chosen in the dashboard: **CRM leads** (classic CRM; name, phone, title, comment with request / channel / details, source "SlotFlow") or **contact + deal** ("Simple CRM" without leads; one contact per customer, deals in a chosen pipeline). The record is updated when the lead changes; SlotFlow statuses map to Bitrix24 statuses / stages (defaults are picked from the account's own stages, the owner can change them). A changed phone replaces the stored number instead of adding a second one.
+
+The webhook address contains the secret code, so it is stored encrypted (`ENCRYPTION_KEY`) and never returned by the API; only `*.bitrix24.*` hosts are accepted and redirects are never followed. Customer text is HTML-escaped in comments. Existing (non-test) leads are sent when connecting (spread out because Bitrix24 allows about 2 requests a second); "Send all leads again" updates existing records and creates missing ones. Changes made in Bitrix24 are not copied back. Failed sends (including the rate limit) are retried by the job queue and the last error is shown in the panel. Needs `npm run db:migrate` (migration `008_bitrix24.sql`) and the worker running.

@@ -13,13 +13,17 @@ import { downloadLink } from "@/components/dashboard/LinkTab";
 import { NotifySetup } from "@/components/dashboard/NotificationsTab";
 import { CopyButton, DashCtx, errorText, f, type ProjectInfo } from "@/components/dashboard/shared";
 import { TestChat } from "@/components/dashboard/TestChat";
+import { PriceInput } from "@/components/PriceInput";
+import { InterviewChat, type Profile } from "./InterviewChat";
 
 type Price = { name: string; price: string };
 
-export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
+export function CreateWizard({ locale, t, seed }: { locale: Locale; t: Dict; seed?: string }) {
   const c = t.create;
   const [step, setStep] = useState(0);
+  const [manual, setManual] = useState(false);
   const [desc, setDesc] = useState("");
+  const [website, setWebsite] = useState("");
   const detectedTz = useBrowserValue(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Almaty", "Asia/Almaty");
   const [tzInput, setTz] = useState<string | null>(null);
   const tz = tzInput ?? detectedTz;
@@ -30,6 +34,8 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
   const [confirmed, setConfirmed] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [prices, setPrices] = useState<Price[]>([]);
+  const [newName, setNewName] = useState("");
+  const [newPrice, setNewPrice] = useState("");
   const [tgUser, setTgUser] = useState<string | null>(null);
   const captchaBox = useRef<HTMLDivElement>(null);
   const api = useMemo(() => (token ? makeAdminApi(token) : null), [token]);
@@ -41,8 +47,8 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
     setInfo(await api.get<ProjectInfo>("project"));
   }
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
+  async function create(e: React.FormEvent | null, profile?: Profile) {
+    e?.preventDefault();
     setErr(null);
     try {
       setBusy(c.captchaWorking);
@@ -51,7 +57,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
       const res = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description: desc, locale, timezone: tz, captcha }),
+        body: JSON.stringify({ description: profile?.business || desc, locale, timezone: tz, captcha, website: profile?.website || website.trim() || undefined, profile }),
       });
       const data = await res.json();
       if (!res.ok) throw new ApiError(res.status, data.error || "error", data.message || "");
@@ -88,7 +94,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
 
   const steps = c.steps;
   const body = (
-    <>
+    <div className={step === 0 && !manual ? "" : "max-w-3xl"}>
       <ol className="mb-8 flex flex-wrap gap-2" aria-label="steps">
         {steps.map((s, i) => (
           <li key={s} aria-current={i === step ? "step" : undefined} className={`chip ${i === step ? "bg-brand text-white" : i < step ? "bg-brand-soft text-brand" : ""}`}>
@@ -97,8 +103,15 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
         ))}
       </ol>
 
-      {step === 0 && (
-        <form onSubmit={create} className="card p-6">
+      {step === 0 && !manual && (
+        <>
+          <InterviewChat seed={seed} locale={locale} t={t} busy={busy} onCreate={(p) => create(null, p)} onManual={() => setManual(true)} />
+          <div ref={captchaBox} className="mt-4" />
+        </>
+      )}
+
+      {step === 0 && manual && (
+        <form onSubmit={(e) => create(e)} className="card p-6">
           <h2 className="text-xl font-bold">{c.describeTitle}</h2>
           <p className="mt-1 text-sm text-muted">{c.describeHint}</p>
           <label htmlFor="desc" className="sr-only">{c.describeTitle}</label>
@@ -108,10 +121,14 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
               <button key={x} type="button" className="chip hover:bg-brand-soft" onClick={() => setDesc(x)}>{x}</button>
             ))}
           </div>
+          <label className="label mt-4" htmlFor="website">{c.websiteLabel}</label>
+          <input id="website" className="input max-w-md" type="text" inputMode="url" autoComplete="url" maxLength={300} placeholder={c.websitePlaceholder} value={website} onChange={(e) => setWebsite(e.target.value)} />
+          <p className="mt-1 text-xs text-muted">{c.websiteHint}</p>
           <label className="label mt-4" htmlFor="tz">{c.timezone}</label>
           <input id="tz" className="input max-w-xs" value={tz} onChange={(e) => setTz(e.target.value)} />
           <div ref={captchaBox} className="mt-4" />
           <button className="btn-primary mt-4" disabled={!!busy || desc.trim().length < 3}>{busy || c.generate}</button>
+          <button type="button" className="ml-3 mt-4 text-sm text-muted underline-offset-2 hover:text-brand hover:underline" onClick={() => setManual(false)}>{c.interview.chat}</button>
         </form>
       )}
 
@@ -134,23 +151,64 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
       )}
 
       {step === 2 && (
-        <div className="card p-6">
-          <h2 className="text-xl font-bold">{c.reviewTitle}</h2>
-          <p className="mt-1 text-sm text-muted">{c.reviewHint}</p>
-          <label className="label mt-4" htmlFor="prompt">{c.promptLabel}</label>
-          <textarea id="prompt" className="input min-h-64 font-mono text-xs" maxLength={100000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-          <p className="label mt-4">{c.servicesLabel}</p>
-          <div className="space-y-2">
-            {prices.map((p, i) => (
-              <div key={i} className="flex gap-2">
-                <input aria-label={c.servicePlaceholder} className="input" placeholder={c.servicePlaceholder} value={p.name} onChange={(e) => setPrices(prices.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                <input aria-label={c.pricePlaceholder} className="input max-w-48" placeholder={c.pricePlaceholder} value={p.price} onChange={(e) => setPrices(prices.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} />
-                <button type="button" className="btn-ghost btn-sm" aria-label={t.common.remove} onClick={() => setPrices(prices.filter((_, j) => j !== i))}>✕</button>
-              </div>
-            ))}
+        <div className="space-y-6">
+          <div className="card p-6">
+            <h2 className="text-xl font-medium tracking-[-0.01em]">{c.reviewTitle}</h2>
+            <p className="mt-1 text-sm text-muted">{c.reviewHint}</p>
           </div>
-          <button type="button" className="btn-secondary btn-sm mt-2" onClick={() => setPrices([...prices, { name: "", price: "" }])}>+ {c.addService}</button>
-          <div className="mt-6 flex gap-2">
+
+          <section className="card overflow-hidden" aria-labelledby="prompt-title">
+            <div className="border-b border-line px-6 py-4">
+              <h3 id="prompt-title" className="font-medium">{c.promptLabel}</h3>
+            </div>
+            <div className="p-4">
+              <label className="sr-only" htmlFor="prompt">{c.promptLabel}</label>
+              <textarea id="prompt" className="input min-h-64 font-mono text-xs leading-relaxed" maxLength={100000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+            </div>
+          </section>
+
+          <section className="card overflow-hidden" aria-labelledby="services-title">
+            <div className="flex items-center justify-between border-b border-line px-6 py-4">
+              <h3 id="services-title" className="font-medium">{c.servicesLabel}</h3>
+              <span className="text-xs tabular-nums text-muted">{f(c.servicesCount, { n: prices.filter((p) => p.name.trim()).length })}</span>
+            </div>
+            {prices.length === 0 ? (
+              <p className="px-6 py-6 text-sm text-muted">{c.servicesEmpty}</p>
+            ) : (
+              <>
+              <div className="flex items-center gap-2 px-4 pt-3 text-xs text-muted" aria-hidden>
+                <span className="flex-1 px-1">{c.servicePlaceholder}</span>
+                <span className="w-32 shrink-0 px-1 sm:w-44">{c.pricePlaceholder.split(",")[0]}</span>
+                <span className="w-9 shrink-0" />
+              </div>
+              <ul className="divide-y divide-line">
+                {prices.map((p, i) => (
+                  <li key={i} className="flex items-center gap-2 px-4 py-3">
+                    <input aria-label={c.servicePlaceholder} className="input min-w-0 flex-1" placeholder={c.servicePlaceholder} value={p.name} onChange={(e) => setPrices(prices.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                    <PriceInput label={c.pricePlaceholder} placeholder="10 000" value={p.price} onChange={(v) => setPrices(prices.map((x, j) => (j === i ? { ...x, price: v } : x)))} />
+                    <button type="button" className="btn-ghost btn-sm w-9 shrink-0" aria-label={t.common.remove} onClick={() => setPrices(prices.filter((_, j) => j !== i))}>✕</button>
+                  </li>
+                ))}
+              </ul>
+              </>
+            )}
+            <form
+              className="flex flex-wrap items-center gap-2 border-t border-line bg-page px-4 py-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newName.trim()) return;
+                setPrices([...prices, { name: newName.trim(), price: newPrice }]);
+                setNewName("");
+                setNewPrice("");
+              }}
+            >
+              <input aria-label={c.servicePlaceholder} className="input min-w-48 flex-1" placeholder={c.servicePlaceholder} value={newName} maxLength={120} onChange={(e) => setNewName(e.target.value)} />
+              <PriceInput label={c.pricePlaceholder} placeholder="10 000" value={newPrice} onChange={setNewPrice} />
+              <button className="btn-secondary shrink-0" disabled={!newName.trim()}>+ {c.addService}</button>
+            </form>
+          </section>
+
+          <div className="flex gap-2">
             <button type="button" className="btn-primary" disabled={!!busy} onClick={saveReview}>{busy || t.common.next}</button>
           </div>
         </div>
@@ -192,7 +250,7 @@ export function CreateWizard({ locale, t }: { locale: Locale; t: Dict }) {
       )}
 
       {err && <p className="mt-4 text-sm text-danger" role="alert">{err}</p>}
-    </>
+    </div>
   );
 
   if (!api || !info || !token) return body;

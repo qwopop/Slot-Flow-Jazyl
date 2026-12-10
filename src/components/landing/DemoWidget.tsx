@@ -35,6 +35,11 @@ export function DemoWidget({ locale, t, preset }: { locale: Locale; t: Dict; pre
   const scroller = useRef<HTMLDivElement>(null);
 
   const used = turns.filter((x) => x.role === "user").length;
+  const userMsgs = turns.filter((x) => x.role === "user");
+  const business = preset || userMsgs[0]?.content || "";
+  const customerMsgs = preset ? userMsgs.filter((x) => !x.hidden) : userMsgs.slice(1);
+  const leadRequest = customerMsgs.at(-1)?.content.slice(0, 80) ?? "";
+  const leadPhone = userMsgs.map((x) => x.content.match(/\+?\d[\d\s()-]{8,}\d/)?.[0]).find(Boolean);
   const left = Math.max(0, MAX - used);
   const isFirst = !preset && used === 0;
 
@@ -75,7 +80,7 @@ export function DemoWidget({ locale, t, preset }: { locale: Locale; t: Dict; pre
   }
 
   return (
-    <div className="card flex h-[34rem] flex-col overflow-hidden shadow-xl shadow-slate-200/60">
+    <div className="card flex h-[34rem] flex-col overflow-hidden shadow-[0_24px_48px_-24px_rgba(15,23,42,0.16)]">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden />
@@ -83,7 +88,8 @@ export function DemoWidget({ locale, t, preset }: { locale: Locale; t: Dict; pre
         </div>
         <span className="text-xs text-muted" aria-live="polite">{f(t.demo.counter, { n: left })}</span>
       </div>
-      <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 px-4 py-4" role="log" aria-live="polite">
+      {!preset && business && <p className="truncate border-b border-line bg-brand-soft px-5 py-2 text-xs font-medium text-brand">{f(t.demo.botFor, { business })}</p>}
+      <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto bg-page px-4 py-4" role="log" aria-live="polite">
         {turns.filter((x) => !x.hidden).map((x, i) => (
           <div key={i} className={`flex ${x.role === "user" ? "justify-end" : "justify-start"}`}>
             <p className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed animate-fade-up ${x.role === "user" ? "rounded-br-md bg-brand text-white" : "rounded-bl-md border border-line bg-white"}`}>
@@ -138,6 +144,18 @@ export function DemoWidget({ locale, t, preset }: { locale: Locale; t: Dict; pre
         />
         <button className="btn-primary" disabled={busy || left === 0 || !input.trim()}>{t.common.send}</button>
       </form>
+      {customerMsgs.length > 0 && (
+        <div className="animate-fade-up border-t border-line bg-white px-5 py-3 text-xs">
+          <p className="font-medium text-brand">{t.demo.leadTitle}</p>
+          <p className="mt-1 truncate"><span className="text-muted">{t.demo.leadRequest}: </span>{leadRequest}</p>
+          {leadPhone && <p className="truncate"><span className="text-muted">{t.demo.leadPhone}: </span>{leadPhone}</p>}
+        </div>
+      )}
+      {business && !preset && (
+        <div className="border-t border-line bg-white p-3">
+          <Link href={`/${locale}/create?business=${encodeURIComponent(business.slice(0, 200))}`} className="btn-primary w-full">{t.demo.build}</Link>
+        </div>
+      )}
       <p className="border-t border-line bg-white px-4 py-2 text-[11px] text-muted">{t.demo.pricesNote}</p>
     </div>
   );

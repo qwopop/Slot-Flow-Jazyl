@@ -20,6 +20,10 @@ interface NotifyUpdate {
  */
 export async function handleNotifyBotUpdate(secretHeader: string | null, update: NotifyUpdate) {
   if (!env.notifyBotWebhookSecret || !secretHeader || !safeEqual(secretHeader, env.notifyBotWebhookSecret)) return { status: 401 };
+  return processNotifyUpdate(update);
+}
+
+async function processNotifyUpdate(update: NotifyUpdate) {
   const m = update.message;
   if (!m?.text || !env.notifyBotToken) return { status: 200 };
   const chatId = String(m.chat.id);
@@ -44,4 +48,43 @@ export async function handleNotifyBotUpdate(secretHeader: string | null, update:
   }
   if (m.chat.type === "private") await telegram.sendMessage(env.notifyBotToken, chatId, HELP[lang]);
   return { status: 200 };
+}
+
+let cachedUsername: string | null = null;
+/** The notification bot's @username: from NOTIFY_BOT_USERNAME, otherwise asked from Telegram once (so only the token is needed). */
+export async function notifyBotUsername(): Promise<string> {
+  if (env.notifyBotUsername) return env.notifyBotUsername;
+  if (!env.notifyBotToken) return "";
+  if (cachedUsername === null) {
+    try {
+      cachedUsername = (await telegram.getMe(env.notifyBotToken)).username || "";
+    } catch {
+      return ""; // not cached: try again next time (bad token or Telegram unreachable)
+    }
+  }
+  return cachedUsername;
+}
+
+let pollOffset: number | undefined;
+let webhookCleared = false;
+/**
+ * Local development (no public https APP_URL): Telegram cannot call us, so the worker asks the notification bot for new
+ * messages, exactly like it does for customers' bots. Returns how many updates were handled.
+ */
+export async function pollNotifyBotOnce(): Promise<number> {
+  if (!env.notifyBotToken) return 0;
+  try {
+    if (!webhookCleared) {
+      await telegram.deleteWebhook(env.notifyBotToken); // a leftover webhook would block getUpdates
+      webhookCleared = true;
+    }
+    const updates = await telegram.getUpdates(env.notifyBotToken, pollOffset);
+    for (const u of updates) {
+      pollOffset = u.update_id + 1;
+      await processNotifyUpdate(u as NotifyUpdate);
+    }
+    return updates.length;
+  } catch {
+    return 0; // bad token / no network: the dashboard simply keeps working without alerts
+  }
 }

@@ -52,7 +52,14 @@ export async function searchKnowledge(projectId: string, query: string, k = 5, m
   if (!query.trim()) return [];
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM knowledge_chunks WHERE project_id = ${projectId}`;
   if (!n) return [];
-  const [e] = await getProvider().embed([query]);
+  let e: number[];
+  try {
+    [e] = await getProvider().embed([query]);
+  } catch (err) {
+    // An unavailable embedding model must not stop the bot from answering; it just answers without the knowledge base.
+    console.error("knowledge search skipped: embedding failed", err instanceof Error ? err.message : err);
+    return [];
+  }
   const rows = await sql`
     SELECT c.id, c.document_id, d.title, c.content, 1 - (c.embedding <=> ${vec(e)}::vector) AS score
     FROM knowledge_chunks c JOIN knowledge_documents d ON d.id = c.document_id

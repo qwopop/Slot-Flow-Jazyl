@@ -142,7 +142,14 @@ function extractName(text: string): string | undefined {
     text.match(/(?:[Mm]y name is|I am|I'm)\s+([A-Z][a-z]+)/) ||
     text.match(/(?:[Мм]еня зовут|(?:^|\s)[Яя])\s+([А-ЯЁ][а-яё]+)/) ||
     text.match(/(?:[Аа]тым|[Ее]сімім)\s+([А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+)/);
-  return m?.[1];
+  if (m) return m[1];
+  // A bare "Name Surname +7 700 123 45 67": whatever is left after removing the phone is the name.
+  const rest = text.replace(PHONE_RE, " ").replace(/[\d+()\-:,;.!?]/g, " ").replace(/\s+/g, " ").trim();
+  const NOT_NAME = /^(hi|hello|hey|phone|number|call|please|привет|здравствуйте|здравствуй|добрый|номер|телефон|звоните|пожалуйста|сәлем|сәлеметсіз|нөмір|телефон)(?![\p{L}])/iu;
+  if (/^[\p{L}'’-]{2,}(?: [\p{L}'’-]{2,}){0,3}$/u.test(rest) && rest.length <= 60 && !NOT_NAME.test(rest)) {
+    return rest.split(" ").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+  }
+  return undefined;
 }
 
 let callCounter = 0;
@@ -203,7 +210,7 @@ export function mockChat(req: ChatRequest): ChatResult {
       case "note_missing_info":
         return result(T.unknown[lang]);
       case "get_free_slots": {
-        const slots = (data.slots as { label: string }[] | undefined) || [];
+        const slots = (data.slots as { label: string; time_range?: string }[] | undefined) || [];
         if (!slots.length) return result(T.noSlots[lang]);
         return result(fill(T.slots[lang], { slots: slots.slice(0, 3).map((s) => s.label).join(", ") }));
       }

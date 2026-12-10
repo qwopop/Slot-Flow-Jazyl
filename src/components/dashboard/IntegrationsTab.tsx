@@ -1,7 +1,84 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CopyButton, errorText, Panel, useDash, useLoad } from "./shared";
+
+type SheetsInfo = { enabled: false } | { enabled: true; connected: boolean; script: string; last_error: string | null; last_sync_at: string | null; synced_count: number };
+
+function SheetsPanel() {
+  const { api, t } = useDash();
+  const s = t.dash.integrations.sheets;
+  const [info, setInfo] = useState<SheetsInfo | undefined>(undefined);
+  const [url, setUrl] = useState("");
+  const [showScript, setShowScript] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api.get<SheetsInfo>("integrations/google-sheets").then((d) => alive && setInfo(d), () => alive && setInfo({ enabled: false }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function act(fn: () => Promise<SheetsInfo | { ok: boolean; error?: string | null } | void>, okText?: string) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fn();
+      if (r && "enabled" in r) setInfo(r);
+      if (r && "ok" in r && !r.ok) setMsg({ ok: false, text: r.error || t.common.error });
+      else if (okText) setMsg({ ok: true, text: okText });
+      if (!r || !("enabled" in r)) setInfo(await api.get<SheetsInfo>("integrations/google-sheets"));
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(t, e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={s.title} hint={s.hint}>
+      {info === undefined && <p className="text-sm text-muted">…</p>}
+      {info && !info.enabled && <button type="button" className="btn-secondary btn-sm w-fit" disabled={busy} onClick={() => act(() => api.post<SheetsInfo>("integrations/google-sheets"))}>{s.start}</button>}
+      {info && info.enabled && (
+        <div className="space-y-3">
+          {info.connected ? (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">✓ {s.connected}</p>
+              <p className="text-sm text-muted">{s.lastSync}: {info.last_sync_at ? new Date(info.last_sync_at).toLocaleString() : s.never} · {s.rows}: {info.synced_count}</p>
+              {info.last_error && <p className="text-sm text-danger">{s.lastError}: {info.last_error}</p>}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => act(async () => { const r = await api.post<{ ok: boolean; error: string | null }>("integrations/google-sheets/check"); return r; }, s.checkOk)}>{s.check}</button>
+                <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => act(async () => { await api.post("integrations/google-sheets/resync"); }, s.resyncDone)}>{s.resync}</button>
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setShowScript(!showScript)}>{s.showScript}</button>
+                <button type="button" className="btn-danger btn-sm ml-auto" disabled={busy} onClick={() => act(() => api.del<SheetsInfo>("integrations/google-sheets"))}>{s.disconnect}</button>
+              </div>
+            </div>
+          ) : (
+            <ol className="list-decimal space-y-1 pl-5 text-sm">{s.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+          )}
+          {(!info.connected || showScript) && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-sm font-medium">{s.script}<CopyButton text={info.script} label={t.common.copy} copied={t.common.copied} /></div>
+              <textarea readOnly aria-label={s.script} className="input h-40 w-full font-mono text-xs" value={info.script} onFocus={(e) => e.currentTarget.select()} />
+            </div>
+          )}
+          {!info.connected && (
+            <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); act(() => api.post<SheetsInfo>("integrations/google-sheets/connect", { url })); }}>
+              <input aria-label={s.urlLabel} className="input min-w-0 flex-1" required type="url" placeholder="https://script.google.com/macros/s/…/exec" value={url} onChange={(e) => setUrl(e.target.value)} />
+              <button className="btn-primary btn-sm" disabled={busy}>{s.connect}</button>
+            </form>
+          )}
+          <p className="text-xs text-muted">{s.note}</p>
+        </div>
+      )}
+      {msg && <p className={`mt-2 text-sm ${msg.ok ? "" : "text-danger"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+    </Panel>
+  );
+}
 
 interface Data {
   tools: { id: string; name: string; description: string; url: string; method: string; enabled: boolean }[];
@@ -11,6 +88,226 @@ interface Data {
   api_base: string;
 }
 const EVENTS = ["lead.created", "booking.created", "handoff.requested"];
+
+interface AmoStage { id: number; name: string }
+type AmoInfo = { enabled: false } | {
+  enabled: true; base_url: string; account_name: string | null; pipeline_id: number | null;
+  status_map: Partial<Record<"new" | "in_progress" | "won" | "lost", number | null>>;
+  pipelines: { id: number; name: string; stages: AmoStage[] }[];
+  last_error: string | null; last_sync_at: string | null; synced_count: number;
+};
+const AMO_STATUSES = ["new", "in_progress", "won", "lost"] as const;
+
+function AmoPanel() {
+  const { api, t } = useDash();
+  const a = t.dash.integrations.amocrm;
+  const [info, setInfo] = useState<AmoInfo | undefined>(undefined);
+  const [url, setUrl] = useState("");
+  const [token, setToken] = useState("");
+  const [pipeline, setPipeline] = useState<number | null>(null);
+  const [map, setMap] = useState<Partial<Record<(typeof AMO_STATUSES)[number], number | null>>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  function adopt(d: AmoInfo) {
+    setInfo(d);
+    if (d.enabled) {
+      setPipeline(d.pipeline_id);
+      setMap(d.status_map);
+    }
+  }
+  useEffect(() => {
+    let alive = true;
+    api.get<AmoInfo>("integrations/amocrm").then((d) => alive && adopt(d), () => alive && setInfo({ enabled: false }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function act(fn: () => Promise<AmoInfo | { ok: boolean; error?: string | null } | void>, okText?: string) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fn();
+      if (r && "enabled" in r) adopt(r);
+      if (r && "ok" in r && !r.ok) setMsg({ ok: false, text: r.error || t.common.error });
+      else if (okText) setMsg({ ok: true, text: okText });
+      if (!r || !("enabled" in r)) adopt(await api.get<AmoInfo>("integrations/amocrm"));
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(t, e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const current = info && info.enabled ? info.pipelines.find((p) => p.id === pipeline) : undefined;
+  return (
+    <Panel title={a.title} hint={a.hint}>
+      {info === undefined && <p className="text-sm text-muted">…</p>}
+      {info && !info.enabled && (
+        <div className="space-y-3">
+          <ol className="list-decimal space-y-1 pl-5 text-sm">{a.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+          <form className="grid gap-2 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); act(async () => { const r = await api.post<AmoInfo>("integrations/amocrm/connect", { url, token }); setToken(""); return r; }); }}>
+            <input aria-label={a.urlLabel} className="input" required placeholder={`${a.urlLabel}: mybiz.amocrm.ru`} value={url} onChange={(e) => setUrl(e.target.value)} />
+            <input aria-label={a.tokenLabel} className="input font-mono" required type="password" autoComplete="off" placeholder={a.tokenLabel} value={token} onChange={(e) => setToken(e.target.value)} />
+            <button className="btn-primary btn-sm w-fit" disabled={busy}>{a.connect}</button>
+          </form>
+        </div>
+      )}
+      {info && info.enabled && (
+        <div className="space-y-3">
+          <p className="text-sm font-medium">✓ {a.connected}: {info.account_name ? `${info.account_name} · ` : ""}{info.base_url.replace("https://", "")}</p>
+          <p className="text-sm text-muted">{a.lastSync}: {info.last_sync_at ? new Date(info.last_sync_at).toLocaleString() : a.never} · {a.rows}: {info.synced_count}</p>
+          {info.last_error && <p className="text-sm text-danger">{a.lastError}: {info.last_error}</p>}
+          {info.pipelines.length > 0 && (
+            <div className="space-y-2">
+              <label className="block text-sm"><span className="label">{a.pipeline}</span>
+                <select className="input max-w-sm" value={pipeline ?? ""} onChange={(e) => { const id = Number(e.target.value); setPipeline(id); const p = info.pipelines.find((x) => x.id === id); if (p) setMap({ new: p.stages[0]?.id ?? null, in_progress: p.stages[1]?.id ?? p.stages[0]?.id ?? null, won: 142, lost: 143 }); }}>
+                  {info.pipelines.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {AMO_STATUSES.map((k) => (
+                  <label key={k} className="block text-sm"><span className="label">{t.dash.leads.statuses[k]}</span>
+                    <select className="input" value={map[k] ?? ""} onChange={(e) => setMap({ ...map, [k]: e.target.value ? Number(e.target.value) : null })}>
+                      <option value="">—</option>
+                      {(current?.stages ?? []).map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted">{a.stagesHint}</p>
+              <button type="button" className="btn-secondary btn-sm" disabled={busy || !pipeline} onClick={() => act(() => api.put<AmoInfo>("integrations/amocrm", { pipeline_id: pipeline, status_map: map }), a.saved)}>{a.save}</button>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => act(() => api.post<{ ok: boolean; error: string | null }>("integrations/amocrm/check"), a.checkOk)}>{a.check}</button>
+            <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => act(async () => { await api.post("integrations/amocrm/resync"); }, a.resyncDone)}>{a.resync}</button>
+            <button type="button" className="btn-danger btn-sm ml-auto" disabled={busy} onClick={() => act(() => api.del<AmoInfo>("integrations/amocrm"))}>{a.disconnect}</button>
+          </div>
+          <p className="text-xs text-muted">{a.note}</p>
+        </div>
+      )}
+      {msg && <p className={`mt-2 text-sm ${msg.ok ? "" : "text-danger"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+    </Panel>
+  );
+}
+
+type BxInfo = { enabled: false } | {
+  enabled: true; host: string; entity: "lead" | "deal"; pipeline_id: string;
+  status_map: Partial<Record<"new" | "in_progress" | "won" | "lost", string | null>>;
+  pipelines: { id: string; name: string; stages: { id: string; name: string }[] }[];
+  last_error: string | null; last_sync_at: string | null; synced_count: number;
+};
+
+function BitrixPanel() {
+  const { api, t } = useDash();
+  const a = t.dash.integrations.bitrix;
+  const [info, setInfo] = useState<BxInfo | undefined>(undefined);
+  const [hook, setHook] = useState("");
+  const [entity, setEntity] = useState<"lead" | "deal">("lead");
+  const [pipeline, setPipeline] = useState("");
+  const [map, setMap] = useState<Partial<Record<(typeof AMO_STATUSES)[number], string | null>>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  function adopt(d: BxInfo) {
+    setInfo(d);
+    if (d.enabled) {
+      setEntity(d.entity);
+      setPipeline(d.pipeline_id);
+      setMap(d.status_map);
+    }
+  }
+  useEffect(() => {
+    let alive = true;
+    api.get<BxInfo>("integrations/bitrix24").then((d) => alive && adopt(d), () => alive && setInfo({ enabled: false }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function act(fn: () => Promise<BxInfo | { ok: boolean; error?: string | null } | void>, okText?: string) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fn();
+      if (r && "enabled" in r) adopt(r);
+      if (r && "ok" in r && !r.ok) setMsg({ ok: false, text: r.error || t.common.error });
+      else if (okText) setMsg({ ok: true, text: okText });
+      if (!r || !("enabled" in r)) adopt(await api.get<BxInfo>("integrations/bitrix24"));
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(t, e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const entityPicker = (value: "lead" | "deal", onChange: (v: "lead" | "deal") => void) => (
+    <label className="block text-sm"><span className="label">{a.entityLabel}</span>
+      <select className="input max-w-sm" value={value} onChange={(e) => onChange(e.target.value as "lead" | "deal")}>
+        <option value="lead">{a.entityLead}</option>
+        <option value="deal">{a.entityDeal}</option>
+      </select>
+    </label>
+  );
+  const current = info && info.enabled ? info.pipelines.find((p) => p.id === pipeline) : undefined;
+  return (
+    <Panel title={a.title} hint={a.hint}>
+      {info === undefined && <p className="text-sm text-muted">…</p>}
+      {info && !info.enabled && (
+        <div className="space-y-3">
+          <ol className="list-decimal space-y-1 pl-5 text-sm">{a.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); act(async () => { const r = await api.post<BxInfo>("integrations/bitrix24/connect", { webhook: hook, entity }); setHook(""); return r; }); }}>
+            <input aria-label={a.webhookLabel} className="input font-mono" required type="password" autoComplete="off" placeholder={`${a.webhookLabel}: https://mybiz.bitrix24.com/rest/1/…/`} value={hook} onChange={(e) => setHook(e.target.value)} />
+            {entityPicker(entity, setEntity)}
+            <button className="btn-primary btn-sm w-fit" disabled={busy}>{a.connect}</button>
+          </form>
+        </div>
+      )}
+      {info && info.enabled && (
+        <div className="space-y-3">
+          <p className="text-sm font-medium">✓ {a.connected}: {info.host}</p>
+          <p className="text-sm text-muted">{a.lastSync}: {info.last_sync_at ? new Date(info.last_sync_at).toLocaleString() : a.never} · {a.rows}: {info.synced_count}</p>
+          {info.last_error && <p className="text-sm text-danger">{a.lastError}: {info.last_error}</p>}
+          <div className="space-y-2">
+            {entityPicker(entity, (v) => { setEntity(v); setPipeline(""); setMap({}); })}
+            {entity === "deal" && info.entity === "deal" && info.pipelines.length > 0 && (
+              <label className="block text-sm"><span className="label">{a.pipeline}</span>
+                <select className="input max-w-sm" value={pipeline} onChange={(e) => { setPipeline(e.target.value); setMap({}); }}>
+                  {info.pipelines.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+            )}
+            {entity === info.entity ? (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {AMO_STATUSES.map((k) => (
+                  <label key={k} className="block text-sm"><span className="label">{t.dash.leads.statuses[k]}</span>
+                    <select className="input" value={map[k] ?? ""} onChange={(e) => setMap({ ...map, [k]: e.target.value || null })}>
+                      <option value="">—</option>
+                      {(current?.stages ?? []).map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            ) : null}
+            <p className="text-xs text-muted">{a.stagesHint}</p>
+            <button type="button" className="btn-secondary btn-sm" disabled={busy || (entity === info.entity && !current)} onClick={() => act(() => api.put<BxInfo>("integrations/bitrix24", { entity, pipeline_id: entity === info.entity ? pipeline : entity === "lead" ? "" : "0", status_map: entity === info.entity ? map : {} }), a.saved)}>{a.save}</button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => act(() => api.post<{ ok: boolean; error: string | null }>("integrations/bitrix24/check"), a.checkOk)}>{a.check}</button>
+            <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => act(async () => { await api.post("integrations/bitrix24/resync"); }, a.resyncDone)}>{a.resync}</button>
+            <button type="button" className="btn-danger btn-sm ml-auto" disabled={busy} onClick={() => act(() => api.del<BxInfo>("integrations/bitrix24"))}>{a.disconnect}</button>
+          </div>
+          <p className="text-xs text-muted">{a.note}</p>
+        </div>
+      )}
+      {msg && <p className={`mt-2 text-sm ${msg.ok ? "" : "text-danger"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+    </Panel>
+  );
+}
 
 export function IntegrationsTab() {
   const { api, t } = useDash();
@@ -81,6 +378,9 @@ export function IntegrationsTab() {
           <button className="btn-secondary btn-sm">+ {t.dash.integrations.addWebhook}</button>
         </form>
       </Panel>
+      <AmoPanel />
+      <BitrixPanel />
+      <SheetsPanel />
       <p className="text-sm text-muted">{t.dash.integrations.soon}</p>
     </div>
   );

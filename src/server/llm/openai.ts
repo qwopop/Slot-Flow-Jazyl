@@ -61,8 +61,9 @@ export function createOpenAIProvider(apiKey: string): LLMProvider {
       const body: Record<string, unknown> = {
         model: req.model,
         messages: req.messages.map(toOpenAI),
-        max_completion_tokens: req.maxTokens ?? 800,
       };
+      // Google's OpenAI-compatible endpoint (Gemini) expects the older max_tokens name.
+      body[env.openaiBaseUrl.includes("generativelanguage.googleapis.com") ? "max_tokens" : "max_completion_tokens"] = (req.maxTokens ?? 800) + (env.openaiBaseUrl.includes("openrouter.ai") ? 1500 : 0); // OpenRouter reasoning models spend part of the budget on thinking
       if (info.supportsTemperature) body.temperature = req.temperature ?? 0.4;
       if (req.tools?.length) {
         body.tools = req.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } }));

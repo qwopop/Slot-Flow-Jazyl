@@ -1,11 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
+import { Onest } from "next/font/google";
 import "../globals.css";
 import { Footer } from "@/components/site/Footer";
 import { Header } from "@/components/site/Header";
 import { isLocale, locales, localeTags } from "@/i18n/config";
 import { getDict } from "@/i18n";
 import { pageMeta } from "@/lib/meta";
+
+const onest = Onest({ subsets: ["latin", "cyrillic", "cyrillic-ext"], variable: "--font-onest", display: "swap" });
 
 export function generateStaticParams() {
   return locales.map((lang) => ({ lang }));
@@ -24,7 +27,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   if (!isLocale(lang)) notFound();
   const t = getDict(lang);
   return (
-    <html lang={localeTags[lang]}>
+    <html lang={localeTags[lang]} className={onest.variable}>
       <body className="min-h-screen">
         <Header locale={lang} t={t} />
         <main id="main" tabIndex={-1} className="outline-none">

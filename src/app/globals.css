@@ -10,12 +10,17 @@
   --color-brand-soft: #e3f4ef;
   --color-accent: #f59e0b;
   --color-danger: #dc2626;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   --radius-card: 1.25rem;
 }
 
 html {
   scroll-behavior: smooth;
+  /* Page scrolls as usual, the scrollbar itself is hidden. */
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
 }
 
 body {
@@ -36,6 +41,13 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* The hero entrance is a one-time reveal; keep it visible even with reduced motion. */
+  .sf-word > span {
+    animation-duration: 0.95s !important;
+  }
+  .sf-soft-in {
+    animation-duration: 0.9s !important;
+  }
 }
 
 @utility container-x {
@@ -44,8 +56,11 @@ body {
 @utility card {
     @apply rounded-[var(--radius-card)] border border-line bg-white;
   }
+@utility card-soft {
+    @apply rounded-3xl border border-line/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-16px_rgba(15,23,42,0.12)];
+  }
 @utility btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50;
   }
 @utility btn-primary {
     @apply btn bg-brand text-white hover:bg-brand-dark;
@@ -66,13 +81,13 @@ body {
     @apply w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20;
   }
 @utility label {
-    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-muted;
+    @apply mb-1 block text-xs font-medium text-muted;
   }
 @utility eyebrow {
-    @apply text-xs font-bold uppercase tracking-[0.14em] text-brand;
+    @apply text-sm font-medium text-brand;
   }
 @utility h2 {
-    @apply text-3xl font-extrabold tracking-tight sm:text-4xl;
+    @apply text-balance text-3xl font-semibold tracking-[-0.03em] sm:text-4xl;
   }
 @utility chip {
     @apply inline-flex items-center rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-muted;
@@ -133,4 +148,96 @@ body {
 }
 .typing-dot {
   animation: sf-typing 1.2s infinite;
+}
+
+@keyframes sf-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+.sf-progress {
+  animation: sf-progress linear forwards;
+}
+
+@keyframes sf-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+.sf-bounce {
+  animation: sf-bounce 1s infinite ease-in-out;
+}
+@keyframes sf-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.sf-caret {
+  animation: sf-caret 0.9s steps(1) infinite;
+}
+
+.sf-wallpaper {
+  background-color: #efe7dc;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none' stroke='%23d6cdbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M30 28c-4-7-14-3-12 5 2 8 12 13 12 13s10-5 12-13c2-8-8-12-12-5z'/><path d='M112 18l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z'/><rect x='104' y='96' width='30' height='22' rx='7'/><path d='M112 118l-3 8 9-8'/><circle cx='36' cy='104' r='9'/><path d='M32 103h.01M40 103h.01M32 108c2 2 6 2 8 0'/><path d='M78 62l-6 12h8l-5 12'/><circle cx='142' cy='60' r='5'/><path d='M70 132c5-7 12-7 17 0'/><path d='M14 142l8-8m0 8l-8-8'/><path d='M84 18c0 0 5 2 7 7'/></svg>");
+  background-size: 160px 160px;
+}
+
+/* Hero text reveal: each word rises out of a mask, then the rest fades in. */
+@keyframes sf-rise {
+  from {
+    transform: translateY(112%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes sf-soft-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sf-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+.sf-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding: 0.1em 0.04em 0.16em;
+  margin: -0.1em -0.04em -0.16em;
+}
+.sf-word > span {
+  display: inline-block;
+  will-change: transform;
+  animation: sf-rise 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0s);
+}
+.sf-soft-in {
+  animation: sf-soft-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0s);
+}
+.sf-draw {
+  transform-origin: left;
+  animation: sf-draw 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0s);
 }

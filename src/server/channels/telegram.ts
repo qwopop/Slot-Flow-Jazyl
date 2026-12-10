@@ -37,6 +37,10 @@ export async function setWebhook(token: string, url: string, secret: string) {
   });
 }
 
+export async function getUpdates(token: string, offset: number | undefined, limit = 50) {
+  return tg<TgUpdate[] & { update_id?: number }[]>(token, "getUpdates", { offset, limit, timeout: 0, allowed_updates: ["message", "edited_message"] }) as Promise<(TgUpdate & { update_id: number })[]>;
+}
+
 export async function deleteWebhook(token: string) {
   return tg(token, "deleteWebhook", {});
 }
