@@ -4,6 +4,7 @@ import { housekeeping, processInactiveProjects } from "@/server/engine/maintenan
 import { deliverNotification, deliverWebhook } from "@/server/engine/notify";
 import { processReplyJob } from "@/server/engine/reply";
 import { sendQueuedWaMessage } from "@/server/channels/whatsapp-qr";
+import { syncLeadToAmo } from "@/server/integrations/amocrm";
 import { syncLeadToSheet } from "@/server/integrations/google-sheets";
 import { indexDocument } from "@/server/knowledge";
 import { reportError } from "@/server/logger";
@@ -24,6 +25,9 @@ export async function handleJob(job: Job) {
       return;
     case "webhook.deliver":
       await deliverWebhook(p);
+      return;
+    case "amo.sync":
+      await syncLeadToAmo(p);
       return;
     case "sheets.sync":
       await syncLeadToSheet(p);

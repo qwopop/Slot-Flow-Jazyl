@@ -6,12 +6,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
+import { leadChanged } from "./integrations";
+import { checkAmo, connectAmo, disconnectAmo, resyncAmo, saveAmoSettings, amoInfo } from "./integrations/amocrm";
 import { notifyBotUsername } from "./notify-bot";
 import { getDict } from "@/i18n";
 import { SHEET_TEXT } from "./integrations/sheets-script";
 import { zonedParts } from "./time";
 import { buildXlsx, excelSerial } from "./xlsx";
-import { CHANNEL_LABELS, leadDetails, checkSheets, connectSheets, disconnectSheets, queueSheetSync, resyncSheets, sheetsInfo, startSheets } from "./integrations/google-sheets";
+import { CHANNEL_LABELS, leadDetails, checkSheets, connectSheets, disconnectSheets, resyncSheets, sheetsInfo, startSheets } from "./integrations/google-sheets";
 import { disconnectWhatsappQr, startWhatsappQr, whatsappQrInfo } from "./channels/whatsapp-qr";
 import { connectMeta, connectSchema as metaConnectSchema, disconnectMeta, metaHealth, metaInfo, type MetaKind } from "./channels/meta-messaging";
 import { connectSchema as whatsappConnectSchema, connectWhatsapp, disconnectWhatsapp, whatsappHealth, whatsappInfo } from "./channels/whatsapp";
@@ -306,7 +308,7 @@ const routes: Record<string, Handler> = {
         phone = CASE WHEN ${data.phone !== undefined} THEN NULLIF(${data.phone ?? ""}, '') ELSE phone END
         WHERE id = ${lead.customer_id}`;
     }
-    await queueSheetSync(p.id, lead.id);
+    await leadChanged(p.id, lead.id);
     return { ok: true };
   },
   /** Excel file with the leads: readable headers in the owner's language, real dates in the project's time zone, status and channel as words. */
@@ -483,6 +485,22 @@ const routes: Record<string, Handler> = {
   "POST integrations/google-sheets/resync": async ({ p }) => resyncSheets(p.id),
   "DELETE integrations/google-sheets": async ({ p }) => {
     await disconnectSheets(p.id);
+    return { enabled: false };
+  },
+  "GET integrations/amocrm": async ({ p }) => amoInfo(p.id),
+  "POST integrations/amocrm/connect": async ({ req, p }) => {
+    const b = await body(req, z.object({ url: z.string().trim().max(200), token: z.string().trim().max(4000) }));
+    return connectAmo(p.id, b.url, b.token);
+  },
+  "PUT integrations/amocrm": async ({ req, p }) => {
+    const nullable = z.number().int().positive().nullable().optional();
+    const b = await body(req, z.object({ pipeline_id: z.number().int().positive(), status_map: z.object({ new: nullable, in_progress: nullable, won: nullable, lost: nullable }) }));
+    return saveAmoSettings(p.id, b);
+  },
+  "POST integrations/amocrm/check": async ({ p }) => checkAmo(p.id),
+  "POST integrations/amocrm/resync": async ({ p }) => resyncAmo(p.id),
+  "DELETE integrations/amocrm": async ({ p }) => {
+    await disconnectAmo(p.id);
     return { enabled: false };
   },
   "POST integrations/tools": async ({ req, p }) => {

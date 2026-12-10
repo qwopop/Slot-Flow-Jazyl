@@ -6,7 +6,7 @@ import type { Project } from "../projects";
 import { safeFetch } from "../safe-fetch";
 import { channelLabel, createBooking, describeBooking, freeSlots } from "./booking";
 import { cancelFollowups, scheduleCustomFollowup } from "./followups";
-import { queueSheetSync } from "../integrations/google-sheets";
+import { leadChanged } from "../integrations";
 import { dashboardLink, emitEvent, notifyOwner } from "./notify";
 
 export interface ToolContext {
@@ -141,7 +141,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
         leadId = existing[0].id;
         await sql`UPDATE leads SET phone = COALESCE(NULLIF(${phone}, ''), phone), name = COALESCE(NULLIF(${leadName}, ''), name),
           request = COALESCE(NULLIF(${request}, ''), request), fields = fields || ${sql.json(extra)}::jsonb, updated_at = now() WHERE id = ${leadId}`;
-        await queueSheetSync(p.id, leadId);
+        await leadChanged(p.id, leadId);
       } else {
         const [l] = await sql`INSERT INTO leads (project_id, conversation_id, customer_id, name, phone, request, fields)
           VALUES (${p.id}, ${ctx.conversationId}, ${ctx.customerId}, ${leadName || null}, ${phone || null}, ${request || null}, ${sql.json(extra)}::jsonb) RETURNING id`;
@@ -153,7 +153,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
           link: dashboardLink(p.ui_language, ctx.conversationId),
         });
         await emitEvent(p.id, "lead.created", { lead_id: leadId, name: leadName, phone, request, fields: extra, conversation_id: ctx.conversationId });
-        await queueSheetSync(p.id, leadId);
+        await leadChanged(p.id, leadId);
       }
       await sql`UPDATE customers SET phone = COALESCE(NULLIF(${phone}, ''), phone), name = COALESCE(NULLIF(${leadName}, ''), name) WHERE id = ${ctx.customerId}`;
       await sql`UPDATE conversations SET has_lead = true WHERE id = ${ctx.conversationId}`;
