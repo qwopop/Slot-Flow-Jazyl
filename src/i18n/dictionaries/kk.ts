@@ -40,7 +40,7 @@ export const kk: Dict = {
     free: "Тегін",
     demo: "Демо",
     learnMore: "Толығырақ",
-    allNiches: "Барлық 35 сала",
+    allNiches: "Барлық 25 сала",
     error: "Бірдеңе дұрыс болмады. Қайталап көріңіз.",
     minutes: "мин",
     hours: "сағ",

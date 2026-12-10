@@ -43,7 +43,7 @@ export const en = {
     free: "Free",
     demo: "Demo",
     learnMore: "Learn more",
-    allNiches: "All 35 niches",
+    allNiches: "All 25 niches",
     error: "Something went wrong. Please try again.",
     minutes: "min",
     hours: "h",

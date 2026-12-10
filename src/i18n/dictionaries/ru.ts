@@ -40,7 +40,7 @@ export const ru: Dict = {
     free: "Бесплатно",
     demo: "Демо",
     learnMore: "Подробнее",
-    allNiches: "Все 35 ниш",
+    allNiches: "Все 25 ниш",
     error: "Что-то пошло не так. Попробуйте ещё раз.",
     minutes: "мин",
     hours: "ч",
