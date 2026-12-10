@@ -10,7 +10,7 @@ export function getSql(): Sql {
   if (!g.__slotflowSql) {
     g.__slotflowSql = postgres(env.databaseUrl, {
       max: Number(process.env.DB_POOL_MAX || 10),
-      idle_timeout: 30,
+      idle_timeout: 300,
       transform: { undefined: null },
       onnotice: () => {},
     });

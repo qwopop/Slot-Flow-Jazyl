@@ -73,13 +73,16 @@ async function body<T>(req: Request, schema: z.ZodType<T>): Promise<T> {
 const routes: Record<string, Handler> = {
   // ---------- project ----------
   "GET project": async ({ p }) => {
-    const usage = await usageToday(p);
-    const channels = await sql`SELECT id, type, external_name, status, last_error, last_event_at FROM channels WHERE project_id = ${p.id} AND type <> 'test'`;
-    const dests = await sql`SELECT id, chat_id, title, created_at FROM notification_destinations WHERE project_id = ${p.id} ORDER BY created_at`;
-    const [counts] = await sql`SELECT
+    // Independent queries run in parallel: with a remote database each sequential await costs a full round trip.
+    const [usage, channels, dests, [counts]] = await Promise.all([
+      usageToday(p),
+      sql`SELECT id, type, external_name, status, last_error, last_event_at FROM channels WHERE project_id = ${p.id} AND type <> 'test'`,
+      sql`SELECT id, chat_id, title, created_at FROM notification_destinations WHERE project_id = ${p.id} ORDER BY created_at`,
+      sql`SELECT
       (SELECT count(*)::int FROM conversations WHERE project_id = ${p.id} AND needs_human) AS needs_human,
       (SELECT count(*)::int FROM leads WHERE project_id = ${p.id} AND status = 'new') AS new_leads,
-      (SELECT count(*)::int FROM unanswered_questions WHERE project_id = ${p.id} AND NOT resolved) AS unanswered`;
+      (SELECT count(*)::int FROM unanswered_questions WHERE project_id = ${p.id} AND NOT resolved) AS unanswered`,
+    ]);
     return {
       project: publicProject(p),
       usage,
