@@ -56,16 +56,21 @@ These hold for every row and are enforced by the schema (constraints below) or b
 export async function renderDataModel(sql: Sql): Promise<string> {
   const cols = await sql`
     SELECT table_name, column_name, data_type, udt_name, is_nullable, column_default, character_maximum_length
-    FROM information_schema.columns WHERE table_schema = 'public' ORDER BY table_name, ordinal_position`;
-  const cons = await sql`
+    FROM information_schema.columns WHERE table_schema = 'public' ORDER BY ordinal_position`;
+  const cons0 = await sql`
     SELECT c.conrelid::regclass::text AS table_name, c.contype AS kind, c.conname AS name, pg_get_constraintdef(c.oid) AS def,
       (SELECT array_agg(a.attname ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)) AS columns
-    FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' ORDER BY 1, 2, 3`;
-  const idx = await sql`
+    FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public'`;
+  const idx0 = await sql`
     SELECT tablename AS table_name, indexname AS name, indexdef AS def FROM pg_indexes
-    WHERE schemaname = 'public' AND indexname NOT IN (SELECT conname FROM pg_constraint WHERE contype IN ('p', 'u')) ORDER BY 1, 2`;
+    WHERE schemaname = 'public' AND indexname NOT IN (SELECT conname FROM pg_constraint WHERE contype IN ('p', 'u'))`;
 
-  const tables = [...new Set(cols.map((c) => c.table_name as string))].sort();
+  // Sorted here, by code point, because the database's own collation differs between machines (this broke CI once).
+  const cmp = (a: unknown, b: unknown) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
+  const cons = [...cons0].sort((a, b) => cmp(a.table_name, b.table_name) || cmp(a.kind, b.kind) || cmp(a.name, b.name));
+  const idx = [...idx0].sort((a, b) => cmp(a.table_name, b.table_name) || cmp(a.name, b.name));
+
+  const tables = [...new Set(cols.map((c) => c.table_name as string))].sort(cmp);
   const missing = tables.filter((t) => !PURPOSES[t]);
   if (missing.length) throw new Error(`Add a one-line purpose to PURPOSES in scripts/lib/data-model.ts for: ${missing.join(", ")}`);
   const unknown = Object.keys(PURPOSES).filter((t) => !tables.includes(t));
