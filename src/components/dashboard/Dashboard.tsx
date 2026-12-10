@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dict } from "@/i18n";
@@ -7,22 +8,25 @@ import type { Locale } from "@/i18n/config";
 import { makeAdminApi, ApiError } from "@/lib/admin-client";
 import { loadBots, saveBot, updateBotName } from "@/lib/bots-storage";
 import { useHash } from "@/lib/browser-hooks";
-import { AnalyticsTab } from "./AnalyticsTab";
-import { AutomationTab } from "./AutomationTab";
-import { BookingsTab } from "./BookingsTab";
-import { ChannelsTab } from "./ChannelsTab";
 import { DialogsTab } from "./DialogsTab";
-import { IntegrationsTab } from "./IntegrationsTab";
-import { KnowledgeTab } from "./KnowledgeTab";
 import { LeadsTab } from "./LeadsTab";
-import { LinkTab } from "./LinkTab";
-import { MissingTab } from "./MissingTab";
-import { NotificationsTab } from "./NotificationsTab";
-import { ScheduleTab } from "./ScheduleTab";
-import { SettingsTab } from "./SettingsTab";
 import { DashCtx, type ProjectInfo } from "./shared";
-import { TestChat } from "./TestChat";
 import { UsageMeter, UsageTab } from "./UsageTab";
+
+// Tabs are loaded on demand, so the dashboard opens faster and only ships the code of the tab you use.
+const tabLoading = () => <p className="text-sm text-muted">…</p>;
+const AnalyticsTab = dynamic(() => import("./AnalyticsTab").then((m) => m.AnalyticsTab), { loading: tabLoading });
+const AutomationTab = dynamic(() => import("./AutomationTab").then((m) => m.AutomationTab), { loading: tabLoading });
+const BookingsTab = dynamic(() => import("./BookingsTab").then((m) => m.BookingsTab), { loading: tabLoading });
+const ChannelsTab = dynamic(() => import("./ChannelsTab").then((m) => m.ChannelsTab), { loading: tabLoading });
+const IntegrationsTab = dynamic(() => import("./IntegrationsTab").then((m) => m.IntegrationsTab), { loading: tabLoading });
+const KnowledgeTab = dynamic(() => import("./KnowledgeTab").then((m) => m.KnowledgeTab), { loading: tabLoading });
+const LinkTab = dynamic(() => import("./LinkTab").then((m) => m.LinkTab), { loading: tabLoading });
+const MissingTab = dynamic(() => import("./MissingTab").then((m) => m.MissingTab), { loading: tabLoading });
+const NotificationsTab = dynamic(() => import("./NotificationsTab").then((m) => m.NotificationsTab), { loading: tabLoading });
+const ScheduleTab = dynamic(() => import("./ScheduleTab").then((m) => m.ScheduleTab), { loading: tabLoading });
+const SettingsTab = dynamic(() => import("./SettingsTab").then((m) => m.SettingsTab), { loading: tabLoading });
+const TestChat = dynamic(() => import("./TestChat").then((m) => m.TestChat), { loading: tabLoading });
 
 const TABS = ["dialogs", "leads", "bookings", "settings", "knowledge", "channels", "automation", "schedule", "integrations", "test", "analytics", "usage", "missing", "notifications", "link"] as const;
 type Tab = (typeof TABS)[number];

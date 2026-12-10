@@ -100,7 +100,8 @@ export function useLoad<T>(path: string | null, deps: unknown[] = []) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, ...deps]);
   async function reload() {
-    setLoading(true);
+    // Keep showing the current data while refreshing (no flicker); only show "loading" when there is nothing yet.
+    if (data === null) setLoading(true);
     await fetchData();
   }
   return { data, setData, error, loading, reload };

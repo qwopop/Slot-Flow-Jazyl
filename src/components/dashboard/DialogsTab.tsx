@@ -43,6 +43,7 @@ export function DialogsTab({ initial }: { initial?: string }) {
   // Live-ish updates: poll every 5 s.
   useEffect(() => {
     const id = setInterval(() => {
+      if (document.hidden) return; // nothing to refresh while the browser tab is in the background
       list.reload();
       if (selected) detail.reload();
     }, 5000);
