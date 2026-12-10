@@ -18,7 +18,7 @@ function pad(n: number) {
 /** Free slots from the project's working hours minus existing bookings. */
 export async function freeSlots(
   p: Pick<Project, "id" | "timezone" | "working_hours" | "booking" | "ui_language">,
-  opts: { from?: Date; days?: number; durationMinutes?: number; limit?: number } = {},
+  opts: { from?: Date; days?: number; durationMinutes?: number; limit?: number; db?: typeof sql } = {},
 ): Promise<Slot[]> {
   const tz = p.timezone || "Asia/Almaty";
   const slotMin = opts.durationMinutes || p.booking?.slot_minutes || 60;
@@ -26,7 +26,8 @@ export async function freeSlots(
   const days = Math.min(opts.days ?? 7, p.booking?.days_ahead || 14);
   const minStart = new Date(from.getTime() + 60 * 60 * 1000); // at least 1h notice
   const until = new Date(from.getTime() + (days + 1) * 86400000);
-  const existing = await sql`SELECT starts_at, ends_at FROM bookings WHERE project_id = ${p.id} AND status = 'confirmed'
+  const q = opts.db ?? sql;
+  const existing = await q`SELECT starts_at, ends_at FROM bookings WHERE project_id = ${p.id} AND status = 'confirmed'
     AND ends_at > ${from} AND starts_at < ${until}`;
   const busy = existing.map((b) => [new Date(b.starts_at).getTime(), new Date(b.ends_at).getTime()]);
   const out: Slot[] = [];
@@ -67,12 +68,20 @@ export async function createBooking(
   const tz = p.timezone || "Asia/Almaty";
   const start = zonedToUtc(+m[1], +m[2], +m[3], +m[4], +m[5], tz);
   const dur = args.durationMinutes || p.booking?.slot_minutes || 60;
-  const slots = await freeSlots(p, { from: new Date(start.getTime() - 2 * 86400000), days: 4, durationMinutes: dur, limit: 500 });
-  if (!slots.some((s) => s.starts_at === start.toISOString())) return { ok: false as const, error: "slot_not_available" };
   const end = new Date(start.getTime() + dur * 60000);
-  const [b] = await sql`INSERT INTO bookings (project_id, conversation_id, customer_id, service, customer_name, phone, starts_at, ends_at)
-    VALUES (${p.id}, ${args.conversationId ?? null}, ${args.customerId ?? null}, ${args.service ?? null}, ${args.customerName ?? null}, ${args.phone ?? null}, ${start}, ${end})
-    RETURNING *`;
+  // Check and insert under one per-project lock, so two simultaneous requests for the same
+  // slot cannot both pass the free-slot check (#5). The check reads through the same
+  // transaction connection, so the pool never needs a second connection while the lock is held.
+  const b = await sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${"booking:" + p.id}))`;
+    const slots = await freeSlots(p, { from: new Date(start.getTime() - 2 * 86400000), days: 4, durationMinutes: dur, limit: 500, db: tx as unknown as typeof sql });
+    if (!slots.some((s) => s.starts_at === start.toISOString())) return null;
+    const [row] = await tx`INSERT INTO bookings (project_id, conversation_id, customer_id, service, customer_name, phone, starts_at, ends_at)
+      VALUES (${p.id}, ${args.conversationId ?? null}, ${args.customerId ?? null}, ${args.service ?? null}, ${args.customerName ?? null}, ${args.phone ?? null}, ${start}, ${end})
+      RETURNING *`;
+    return row;
+  });
+  if (!b) return { ok: false as const, error: "slot_not_available" };
   if (args.conversationId) await sql`UPDATE conversations SET booked = true WHERE id = ${args.conversationId}`;
   return { ok: true as const, booking: b, label: formatLocal(start, tz, p.ui_language === "en" ? "en-GB" : p.ui_language === "kk" ? "kk-KZ" : "ru-RU") };
 }
