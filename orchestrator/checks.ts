@@ -1,0 +1,29 @@
+import { exec } from "node:child_process";
+import type { QaCheck } from "./types";
+
+export interface Checks {
+  /** Runs one shell command in `cwd` and reports whether it passed. */
+  run(name: string, command: string, cwd: string): Promise<QaCheck>;
+}
+
+/** The same gate CI runs. Order matters: cheap checks first so a failing run stops early. */
+export const QA_COMMANDS: { name: string; command: string }[] = [
+  { name: "typecheck", command: "npm run typecheck" },
+  { name: "lint", command: "npm run lint" },
+  { name: "dead code", command: "npm run knip" },
+  { name: "api contract", command: "npm run api:check" },
+  { name: "i18n", command: "npm run i18n:check" },
+  { name: "tests", command: "npm test" },
+];
+
+export class ShellChecks implements Checks {
+  run(name: string, command: string, cwd: string): Promise<QaCheck> {
+    const t0 = Date.now();
+    return new Promise((resolve) => {
+      exec(command, { cwd, timeout: 20 * 60_000, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
+        const out = `${stdout}${stderr}`.trim();
+        resolve({ name, command, ok: !err, ms: Date.now() - t0, tail: out.split("\n").slice(-25).join("\n").slice(-3000) });
+      });
+    });
+  }
+}

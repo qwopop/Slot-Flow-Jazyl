@@ -1,0 +1,79 @@
+/** Shared types of the orchestrator. It is independent of the web app: it only needs git, gh and an agent CLI. */
+
+export type Kind = "feature" | "bug" | "docs" | "spec" | "security" | "infra" | "test";
+export type Role = "intake" | "pm" | "eng_review" | "repro" | "dev" | "redteam";
+
+export interface Usage {
+  tokensIn: number;
+  tokensOut: number;
+  costUsd: number;
+}
+export const NO_USAGE: Usage = { tokensIn: 0, tokensOut: 0, costUsd: 0 };
+
+export interface Budget {
+  /** How many times QA may send work back to dev. */
+  maxQaRetries: number;
+  maxSteps: number;
+  maxTokens: number;
+  maxCostUsd: number;
+  maxWallMs: number;
+}
+export const DEFAULT_BUDGET: Budget = { maxQaRetries: 3, maxSteps: 40, maxTokens: 400_000, maxCostUsd: 5, maxWallMs: 60 * 60_000 };
+
+export interface RunInput {
+  request: string;
+  source: "cli" | "phone";
+  chatId?: string;
+}
+
+type Status = "running" | "awaiting_approval" | "done" | "escalated" | "clarify" | "rejected" | "failed" | "budget_exceeded";
+
+export interface QaCheck {
+  name: string;
+  command: string;
+  ok: boolean;
+  ms: number;
+  tail: string;
+}
+export interface Finding {
+  severity: "low" | "medium" | "high";
+  text: string;
+}
+export interface QaReport {
+  ok: boolean;
+  checks: QaCheck[];
+  findings: Finding[];
+}
+
+export interface Step {
+  node: string;
+  startedAt: string;
+  ms: number;
+  next: string | null;
+  note?: string;
+  usage: Usage;
+}
+
+export interface RunState {
+  id: string;
+  input: RunInput;
+  status: Status;
+  node: string;
+  kind?: Kind;
+  title?: string;
+  issue?: { number: number; url: string; labels: string[] };
+  spec?: string;
+  review?: { risks: string[] };
+  branch?: string;
+  worktree?: string;
+  testFile?: string;
+  pr?: { number: number; url: string };
+  preview?: string | null;
+  qa?: QaReport;
+  message?: string;
+  attempts: Record<string, number>;
+  usage: Usage;
+  steps: Step[];
+  createdAt: string;
+  updatedAt: string;
+}

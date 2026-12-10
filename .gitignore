@@ -43,3 +43,6 @@ next-env.d.ts
 # allow the example env
 !.env.example
 evals/last-report.json
+
+.worktrees/
+orchestrator/runs/

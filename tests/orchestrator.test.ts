@@ -1,0 +1,463 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Agent, AgentReply } from "../orchestrator/agents";
+import { parseJson } from "../orchestrator/agents";
+import type { Checks } from "../orchestrator/checks";
+import { renderFinOps, summarize } from "../orchestrator/finops";
+import { assertAgentBranch, branchName } from "../orchestrator/git";
+import type { Git } from "../orchestrator/git";
+import type { GitHub } from "../orchestrator/github";
+import { GRAPH, approveRun, graphMermaid } from "../orchestrator/nodes";
+import type { Deps } from "../orchestrator/nodes";
+import { geminiTranscriber, handlePhoneUpdate, summary } from "../orchestrator/phone";
+import type { PhoneDeps, TgUpdate } from "../orchestrator/phone";
+import { approve, resumeRun, startRun } from "../orchestrator/run";
+import { RunStore } from "../orchestrator/store";
+import { DEFAULT_BUDGET } from "../orchestrator/types";
+import type { QaCheck, Role, RunState } from "../orchestrator/types";
+
+// ---------- fakes: no network, no git, no model ----------
+type Script = Partial<Record<Role, (prompt: string, n: number) => string | { text: string; costUsd?: number }>>;
+
+class ScriptedAgent implements Agent {
+  calls: { role: Role; prompt: string }[] = [];
+  constructor(private script: Script) {}
+  async run(role: Role, prompt: string): Promise<AgentReply> {
+    const n = this.calls.filter((c) => c.role === role).length + 1;
+    this.calls.push({ role, prompt });
+    const f = this.script[role];
+    if (!f) throw new Error(`no script for ${role}`);
+    const out = f(prompt, n);
+    const o = typeof out === "string" ? { text: out } : out;
+    return { text: o.text, usage: { tokensIn: 1000, tokensOut: 500, costUsd: o.costUsd ?? 0.1 } };
+  }
+}
+
+class FakeGit implements Git {
+  pushed: string[] = [];
+  committed: string[] = [];
+  constructor(private dir: string) {}
+  async createWorktree() {
+    return this.dir;
+  }
+  async commitAll(_c: string, m: string) {
+    this.committed.push(m);
+    return true;
+  }
+  async push(_c: string, branch: string) {
+    assertAgentBranch(branch);
+    this.pushed.push(branch);
+  }
+  async diff() {
+    return "diff --git a/x b/x\n+console.log(1)";
+  }
+}
+
+class FakeGitHub implements GitHub {
+  issues: { title: string; body: string; labels: string[] }[] = [];
+  prs: { title: string; body: string; head: string; base: string }[] = [];
+  async createIssue(i: { title: string; body: string; labels: string[] }) {
+    this.issues.push(i);
+    return { number: 100 + this.issues.length, url: `https://github.test/issues/${100 + this.issues.length}` };
+  }
+  async createPullRequest(p: { title: string; body: string; head: string; base: string }) {
+    this.prs.push(p);
+    return { number: 200 + this.prs.length, url: `https://github.test/pull/${200 + this.prs.length}` };
+  }
+}
+
+class FakeChecks implements Checks {
+  log: string[] = [];
+  constructor(private failing: (name: string, n: number) => boolean = () => false) {}
+  async run(name: string, command: string): Promise<QaCheck> {
+    const n = this.log.filter((x) => x === name).length + 1;
+    this.log.push(name);
+    const bad = this.failing(name, n);
+    return { name, command, ok: !bad, ms: 5, tail: bad ? `${name} exploded` : "ok" };
+  }
+}
+
+const approved = JSON.stringify({ verdict: "approved", reason: "customers asked for it", kind: "feature", title: "Add CSV export" });
+const goodScript = (extra: Script = {}): Script => ({
+  intake: () => approved,
+  pm: () => "## Spec\nExport bookings.",
+  eng_review: () => JSON.stringify({ ok: true, risks: [] }),
+  dev: () => "Implemented the export.",
+  redteam: () => JSON.stringify({ findings: [{ severity: "low", text: "consider rate limit" }] }),
+  ...extra,
+});
+
+let dir: string;
+let store: RunStore;
+let gh: FakeGitHub;
+let git: FakeGit;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "orch-"));
+  store = new RunStore(join(dir, "runs"));
+  gh = new FakeGitHub();
+  git = new FakeGit(join(dir, "wt"));
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+const mkDeps = (agent: Agent, checks: Checks = new FakeChecks(), over: Partial<Deps> = {}): Deps => ({ agent, github: gh, git, checks, budget: { ...DEFAULT_BUDGET }, ...over });
+const request = "Please add a CSV export of bookings to the dashboard";
+
+describe("orchestrator graph", () => {
+  it("runs the whole pipeline to a pull request and stops at the human approval gate", async () => {
+    const agent = new ScriptedAgent(goodScript());
+    const s = await startRun({ request, source: "cli" }, mkDeps(agent), { store });
+
+    expect(s.status).toBe("awaiting_approval");
+    expect(s.steps.map((x) => x.node)).toEqual(["intake", "pm", "eng_review", "dev", "qa", "deploy_dev", "promote"]);
+    expect(gh.issues[0].labels.sort()).toEqual(["ai-agent", "feature"]);
+    expect(gh.prs[0]).toMatchObject({ head: expect.stringMatching(/^ai\//), base: "main" });
+    expect(gh.prs[0].body).toContain("Closes #101");
+    expect(gh.prs[0].body).toContain("| tests | passed |");
+    expect(git.pushed).toEqual([s.branch]);
+    expect(s.pr?.number).toBe(201);
+    // 5 agent calls (intake, pm, eng_review, dev, redteam) at 1500 tokens and $0.10 each
+    expect(s.usage).toEqual({ tokensIn: 5000, tokensOut: 2500, costUsd: expect.closeTo(0.5, 5) });
+
+    // durable: reload from disk, with a trace line per step
+    expect(store.load(s.id)?.status).toBe("awaiting_approval");
+    expect(store.list()).toHaveLength(1);
+
+    const done = await approve(s.id, {}, store);
+    expect(done.status).toBe("done");
+    expect(store.load(s.id)?.status).toBe("done");
+  });
+
+  it("labels a phone-triggered run so the issue shows where it came from", async () => {
+    await startRun({ request, source: "phone", chatId: "1" }, mkDeps(new ScriptedAgent(goodScript())), { store });
+    expect(gh.issues[0].labels).toContain("phone-triggered");
+    expect(gh.issues[0].body).toContain("phone message");
+  });
+
+  it("asks for clarification on a vague request without spending a single token", async () => {
+    const agent = new ScriptedAgent(goodScript());
+    const s = await startRun({ request: "fix it", source: "cli" }, mkDeps(agent), { store });
+    expect(s.status).toBe("clarify");
+    expect(agent.calls).toHaveLength(0);
+    expect(s.usage.costUsd).toBe(0);
+    expect(gh.issues).toHaveLength(0);
+  });
+
+  it("does not open an issue when the intake agent rejects the request", async () => {
+    const agent = new ScriptedAgent(goodScript({ intake: () => JSON.stringify({ verdict: "rejected", reason: "out of scope: we do not do payroll" }) }));
+    const s = await startRun({ request: "Please add payroll processing for our customers", source: "cli" }, mkDeps(agent), { store });
+    expect(s.status).toBe("rejected");
+    expect(s.message).toContain("payroll");
+    expect(gh.issues).toHaveLength(0);
+    expect(agent.calls.map((c) => c.role)).toEqual(["intake"]);
+  });
+
+  it("relays the agent's clarifying questions", async () => {
+    const agent = new ScriptedAgent(goodScript({ intake: () => JSON.stringify({ verdict: "clarify", questions: ["Which channel?", "For which plan?"] }) }));
+    const s = await startRun({ request: "Improve the notifications for owners", source: "cli" }, mkDeps(agent), { store });
+    expect(s.status).toBe("clarify");
+    expect(s.message).toContain("- Which channel?");
+    expect(gh.issues).toHaveLength(0);
+  });
+
+  it("sends a failed QA back to dev with the failure output, then ships", async () => {
+    const agent = new ScriptedAgent(goodScript());
+    const checks = new FakeChecks((name, n) => name === "tests" && n === 1);
+    const s = await startRun({ request, source: "cli" }, mkDeps(agent, checks), { store });
+    expect(s.status).toBe("awaiting_approval");
+    expect(s.attempts.dev).toBe(2);
+    const second = agent.calls.filter((c) => c.role === "dev")[1].prompt;
+    expect(second).toContain("tests exploded");
+    expect(s.pr).toBeDefined();
+  });
+
+  it("stops cheap: a failing typecheck skips the slow checks and the red-team review", async () => {
+    const agent = new ScriptedAgent(goodScript());
+    const checks = new FakeChecks((name, n) => name === "typecheck" && n === 1);
+    await startRun({ request, source: "cli" }, mkDeps(agent, checks), { store });
+    expect(checks.log.slice(0, 2)).toEqual(["typecheck", "typecheck"]); // first run broke at typecheck, second run passed it
+    expect(agent.calls.filter((c) => c.role === "redteam")).toHaveLength(1); // only after green
+  });
+
+  it("escalates to a human when QA keeps failing, and never opens a PR", async () => {
+    const agent = new ScriptedAgent(goodScript());
+    const checks = new FakeChecks((name) => name === "lint");
+    const s = await startRun({ request, source: "cli" }, mkDeps(agent, checks), { store });
+    expect(s.status).toBe("escalated");
+    expect(s.message).toContain("lint");
+    expect(s.attempts.dev).toBe(DEFAULT_BUDGET.maxQaRetries + 1);
+    expect(gh.prs).toHaveLength(0);
+    expect(git.pushed).toHaveLength(0);
+  });
+
+  it("a high-severity red-team finding blocks the PR and is fed back to dev", async () => {
+    const agent = new ScriptedAgent(goodScript({ redteam: (_p, n) => JSON.stringify({ findings: n === 1 ? [{ severity: "high", text: "IDOR on /api/bookings/:id" }] : [] }) }));
+    const s = await startRun({ request, source: "cli" }, mkDeps(agent), { store });
+    expect(s.status).toBe("awaiting_approval");
+    expect(s.attempts.dev).toBe(2);
+    expect(agent.calls.filter((c) => c.role === "dev")[1].prompt).toContain("IDOR on /api/bookings/:id");
+  });
+
+  it("sends the spec back to the PM when the architect rejects it, but only twice", async () => {
+    let n = 0;
+    const agent = new ScriptedAgent(goodScript({ eng_review: () => (++n < 2 ? JSON.stringify({ ok: false, risks: ["no tenant filter"] }) : JSON.stringify({ ok: true })) }));
+    const s = await startRun({ request, source: "cli" }, mkDeps(agent), { store });
+    expect(s.attempts.pm).toBe(2);
+    expect(agent.calls.filter((c) => c.role === "pm")[1].prompt).toContain("no tenant filter");
+    expect(s.status).toBe("awaiting_approval");
+
+    const prsBefore = gh.prs.length;
+    const stubborn = new ScriptedAgent(goodScript({ eng_review: () => JSON.stringify({ ok: false, risks: ["still bad"] }) }));
+    const e = await startRun({ request, source: "cli" }, mkDeps(stubborn), { store });
+    expect(e.status).toBe("escalated");
+    expect(gh.prs).toHaveLength(prsBefore);
+  });
+
+  it("bug flow: the reproducing test must fail first; a passing 'repro' is sent back", async () => {
+    const agent = new ScriptedAgent(goodScript({ intake: () => JSON.stringify({ verdict: "approved", kind: "bug", title: "Fix double booking" }), repro: () => JSON.stringify({ testFile: "tests/bug.test.ts" }) }));
+    const checks = new FakeChecks((name, n) => name === "reproducing test" && n === 2);
+    const s = await startRun({ request: "Two people can book the same slot at once", source: "cli" }, mkDeps(agent, checks), { store });
+    expect(s.steps.map((x) => x.node).slice(0, 7)).toEqual(["intake", "pm", "eng_review", "repro", "repro", "dev", "qa"]);
+    expect(s.testFile).toBe("tests/bug.test.ts");
+    expect(agent.calls.find((c) => c.role === "dev")!.prompt).toContain("must pass");
+    expect(gh.issues[0].labels).toContain("bug");
+  });
+
+  it("bug flow escalates if no failing test can be produced", async () => {
+    const agent = new ScriptedAgent(goodScript({ intake: () => JSON.stringify({ verdict: "approved", kind: "bug", title: "Fix it" }), repro: () => JSON.stringify({ testFile: "tests/x.test.ts" }) }));
+    const s = await startRun({ request: "Something is broken in the booking flow", source: "cli" }, mkDeps(agent, new FakeChecks()), { store });
+    expect(s.status).toBe("escalated");
+    expect(s.message).toContain("reproduces the bug");
+    expect(agent.calls.some((c) => c.role === "dev")).toBe(false);
+  });
+
+  it("stops when the cost budget is used up", async () => {
+    const agent = new ScriptedAgent(goodScript({ pm: () => ({ text: "spec", costUsd: 6 }) }));
+    const s = await startRun({ request, source: "cli" }, mkDeps(agent), { store });
+    expect(s.status).toBe("budget_exceeded");
+    expect(s.message).toContain("cost budget");
+    expect(gh.prs).toHaveLength(0);
+  });
+
+  it("stops on the step budget so a loop cannot run away", async () => {
+    const agent = new ScriptedAgent(goodScript({ eng_review: () => JSON.stringify({ ok: false }) }));
+    const s = await startRun({ request, source: "cli" }, mkDeps(agent, new FakeChecks(), { budget: { ...DEFAULT_BUDGET, maxSteps: 4 } }), { store });
+    expect(s.status).toBe("budget_exceeded");
+    expect(s.steps.length).toBe(4);
+  });
+
+  it("fails the run on an illegal transition instead of following it", async () => {
+    const bad = { ...GRAPH, nodes: { ...GRAPH.nodes, pm: async () => ({ next: "deploy_dev" }) } };
+    const { runGraph } = await import("../orchestrator/graph");
+    const { newRun } = await import("../orchestrator/run");
+    const state = newRun({ request, source: "cli" });
+    state.node = "pm";
+    state.issue = { number: 1, url: "u", labels: [] };
+    const s = await runGraph(bad, state, mkDeps(new ScriptedAgent(goodScript())), { store, budget: DEFAULT_BUDGET });
+    expect(s.status).toBe("failed");
+    expect(s.message).toContain("Illegal transition pm -> deploy_dev");
+  });
+
+  it("a thrown node fails the run with a message, and the run can be resumed from that node", async () => {
+    let boom = true;
+    const agent = new ScriptedAgent(goodScript({ pm: () => { if (boom) throw new Error("network down"); return "spec"; } }));
+    const d = mkDeps(agent);
+    const s = await startRun({ request, source: "cli" }, d, { store });
+    expect(s.status).toBe("failed");
+    expect(s.message).toContain("network down");
+    expect(store.load(s.id)?.node).toBe("pm");
+
+    // a crash mid-run leaves status "running" on disk; resume continues from the saved node
+    const crashed = { ...store.load(s.id)!, status: "running" as const };
+    store.save(crashed);
+    boom = false;
+    const again = await resumeRun(s.id, d, { store });
+    expect(again.status).toBe("awaiting_approval");
+    expect(gh.issues).toHaveLength(1); // the issue was not created twice
+    expect(await resumeRun(s.id, d, { store })).toMatchObject({ status: "awaiting_approval" }); // finished runs are left alone
+    await expect(resumeRun("nope", d, { store })).rejects.toThrow(/no such run/);
+  });
+
+  it("only approves a run that is waiting for approval", async () => {
+    const s = await startRun({ request: "x", source: "cli" }, mkDeps(new ScriptedAgent(goodScript())), { store });
+    await expect(approveRun(s, {})).rejects.toThrow(/not awaiting approval/);
+  });
+
+  it("calls the promote hook only on approval, and records the preview URL when a dev deploy is configured", async () => {
+    let promoted = 0;
+    const d = mkDeps(new ScriptedAgent(goodScript()), new FakeChecks(), { deployDev: async () => "https://dev.example/preview", promoteProd: async () => void promoted++ });
+    const s = await startRun({ request, source: "cli" }, d, { store });
+    expect(promoted).toBe(0);
+    expect(s.preview).toBe("https://dev.example/preview");
+    expect(gh.prs[0].body).toContain("Preview: https://dev.example/preview");
+    await approve(s.id, d, store);
+    expect(promoted).toBe(1);
+  });
+
+  it("does not claim a preview when no dev environment is configured", async () => {
+    const s = await startRun({ request, source: "cli" }, mkDeps(new ScriptedAgent(goodScript())), { store });
+    expect(s.preview).toBeNull();
+    expect(gh.prs[0].body).toContain("no dev environment is configured");
+  });
+
+  it("every node has declared edges, and the diagram is generated from them", () => {
+    for (const n of Object.keys(GRAPH.nodes)) expect(GRAPH.edges).toHaveProperty(n);
+    const m = graphMermaid();
+    expect(m).toContain("qa --> deploy_dev");
+    expect(m).toContain("eng_review --> pm");
+  });
+});
+
+describe("branch guard", () => {
+  it("only allows ai/* branches and never main or master", () => {
+    expect(() => assertAgentBranch("ai/12-add-csv")).not.toThrow();
+    for (const b of ["main", "master", "ai/main", "ai/x/master", "feature/x", "", "ai/", "ai/../main", "HEAD", "claude/foo"]) expect(() => assertAgentBranch(b), b).toThrow();
+  });
+  it("builds safe branch names from titles", () => {
+    expect(branchName(7, "Add CSV export!! (for ALL)")).toBe("ai/7-add-csv-export-for-all");
+    expect(() => assertAgentBranch(branchName(7, "../../main"))).not.toThrow();
+    expect(branchName(7, "???")).toBe("ai/7-change");
+  });
+  it("the push in the graph is refused if a node ever produced a bad branch", async () => {
+    const d = mkDeps(new ScriptedAgent(goodScript()));
+    await expect(d.git.push("/x", "main")).rejects.toThrow(/ai\/\*/);
+  });
+});
+
+describe("agent output parsing", () => {
+  it("extracts JSON from prose and code fences, and rejects text without JSON", () => {
+    expect(parseJson<{ a: number }>('Sure!\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(() => parseJson("no json here")).toThrow(/no JSON/);
+  });
+});
+
+describe("phone pipeline", () => {
+  const upd = (chat: number, m: Partial<NonNullable<TgUpdate["message"]>>): TgUpdate => ({ update_id: 1, message: { message_id: 1, chat: { id: chat }, ...m } });
+  const mkPhone = (over: Partial<PhoneDeps> = {}) => {
+    const sent: string[] = [];
+    const started: string[] = [];
+    const d: PhoneDeps = {
+      allowedChats: new Set(["42"]),
+      send: async (_c, t) => void sent.push(t),
+      downloadVoice: async () => ({ buf: Buffer.from("ogg"), mime: "audio/ogg" }),
+      transcribe: async () => "add a csv export of bookings please",
+      start: async (input, onStep) => {
+        started.push(input.request);
+        const s = await startRun(input, mkDeps(new ScriptedAgent(goodScript())), { store, onStep });
+        return s;
+      },
+      approve: async (id) => approve(id, {}, store),
+      ...over,
+    };
+    return { d, sent, started };
+  };
+
+  it("ignores a chat that is not on the allow-list: no reply, no run, no tokens", async () => {
+    const { d, sent, started } = mkPhone();
+    await handlePhoneUpdate(upd(7, { text: "add a csv export of bookings please" }), d);
+    await handlePhoneUpdate(upd(7, { text: "approve run-abc-123" }), d);
+    expect(sent).toEqual([]);
+    expect(started).toEqual([]);
+    expect(gh.issues).toHaveLength(0);
+  });
+
+  it("runs a text request, reports progress per step and ends with a summary with the PR and the approve command", async () => {
+    const { d, sent, started } = mkPhone();
+    await handlePhoneUpdate(upd(42, { text: request }), d);
+    expect(started).toEqual([request]);
+    expect(gh.issues[0].labels).toContain("phone-triggered");
+    expect(sent.some((m) => m.includes("2/7 spec"))).toBe(true);
+    expect(sent.some((m) => m.includes("5/7 tests and security review"))).toBe(true);
+    const last = sent.at(-1)!;
+    expect(last).toContain("Pull request: https://github.test/pull/201");
+    expect(last).toContain("✔ tests");
+    expect(last).toMatch(/approve run-/);
+    expect(last).toContain("$0.50");
+  });
+
+  it("transcribes a voice note, echoes what it heard, and then works like text", async () => {
+    const { d, sent, started } = mkPhone();
+    await handlePhoneUpdate(upd(42, { voice: { file_id: "f1", duration: 4 } }), d);
+    expect(sent).toContain('I heard: "add a csv export of bookings please"');
+    expect(started).toEqual(["add a csv export of bookings please"]);
+  });
+
+  it("says so when a voice note is empty or transcription fails, and does not start a run", async () => {
+    const empty = mkPhone({ transcribe: async () => "  " });
+    await handlePhoneUpdate(upd(42, { voice: { file_id: "f" } }), empty.d);
+    expect(empty.sent.at(-1)).toContain("could not make out");
+    expect(empty.started).toEqual([]);
+
+    const broken = mkPhone({ transcribe: async () => { throw new Error("speech-to-text failed (500)"); } });
+    await handlePhoneUpdate(upd(42, { voice: { file_id: "f" } }), broken.d);
+    expect(broken.sent.at(-1)).toContain("Something went wrong: speech-to-text failed (500)");
+    expect(broken.started).toEqual([]);
+  });
+
+  it("approves a finished run only from an allowed chat", async () => {
+    const { d, sent } = mkPhone();
+    await handlePhoneUpdate(upd(42, { text: request }), d);
+    const id = store.list()[0].id;
+    await handlePhoneUpdate(upd(99, { text: `approve ${id}` }), d); // stranger
+    expect(store.load(id)?.status).toBe("awaiting_approval");
+    await handlePhoneUpdate(upd(42, { text: `approve ${id}` }), d);
+    expect(store.load(id)?.status).toBe("done");
+    expect(sent.at(-1)).toContain("Approved");
+  });
+
+  it("answers /help, and unsupported messages, with instructions", async () => {
+    const { d, sent } = mkPhone();
+    await handlePhoneUpdate(upd(42, { text: "/start" }), d);
+    await handlePhoneUpdate(upd(42, {}), d);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toContain("voice message");
+  });
+
+  it("reports a pushed-back request in plain words", async () => {
+    const { d, sent } = mkPhone({ start: async (input, onStep) => startRun(input, mkDeps(new ScriptedAgent(goodScript({ intake: () => JSON.stringify({ verdict: "rejected", reason: "duplicate of #3" }) }))), { store, onStep }) });
+    await handlePhoneUpdate(upd(42, { text: request }), d);
+    expect(sent.at(-1)).toContain("duplicate of #3");
+  });
+
+  it("summary() shows what failed when a run escalates", () => {
+    const s = { id: "run-1", status: "escalated", message: "Escalated to a human: QA still fails", usage: { tokensIn: 1, tokensOut: 1, costUsd: 1.234 } } as RunState;
+    expect(summary(s)).toContain("QA still fails");
+    expect(summary(s)).toContain("$1.23");
+  });
+
+  it("the Gemini transcriber sends the audio inline with the key in a header, never in the URL", async () => {
+    let seen: { url: string; headers: Record<string, string>; body: string } | undefined;
+    const f = (async (url: string, init: RequestInit) => {
+      seen = { url, headers: init.headers as Record<string, string>, body: String(init.body) };
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: " hello " }] } }] }));
+    }) as unknown as typeof fetch;
+    expect(await geminiTranscriber("k-123", "m", f)(Buffer.from("abc"), "audio/ogg")).toBe("hello");
+    expect(seen!.url).not.toContain("k-123");
+    expect(seen!.headers["x-goog-api-key"]).toBe("k-123");
+    expect(seen!.body).toContain(Buffer.from("abc").toString("base64"));
+    const bad = (async () => new Response("no", { status: 500 })) as unknown as typeof fetch;
+    await expect(geminiTranscriber("k", "m", bad)(Buffer.from("a"), "audio/ogg")).rejects.toThrow(/500/);
+  });
+});
+
+describe("agent FinOps", () => {
+  const run = (over: Partial<RunState>): RunState => ({ id: "r", input: { request: "x", source: "cli" }, status: "done", node: "promote", attempts: { dev: 1 }, usage: { tokensIn: 100, tokensOut: 50, costUsd: 1 }, steps: [], createdAt: "", updatedAt: "", ...over });
+
+  it("is honest when nothing has shipped", () => {
+    const f = summarize([]);
+    expect(f.usdPerFeature).toBeNull();
+    expect(renderFinOps(f)).toContain("n/a (no run has produced a pull request yet)");
+  });
+
+  it("divides all spend, including failed runs, by the number of shipped features", () => {
+    const f = summarize([run({ id: "a", pr: { number: 1, url: "u" }, usage: { tokensIn: 0, tokensOut: 0, costUsd: 1 }, attempts: { dev: 3 } }), run({ id: "b", pr: { number: 2, url: "u" }, usage: { tokensIn: 0, tokensOut: 0, costUsd: 2 } }), run({ id: "c", status: "escalated", usage: { tokensIn: 0, tokensOut: 0, costUsd: 3 } })]);
+    expect(f.shipped).toBe(2);
+    expect(f.totalUsd).toBe(6);
+    expect(f.usdPerFeature).toBe(3);
+    expect(f.retries).toBe(2);
+    expect(f.failureRate).toBeCloseTo(1 / 3);
+    expect(renderFinOps(f)).toContain("$3.00");
+  });
+});

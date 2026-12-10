@@ -25,6 +25,7 @@ npm run dev:all        # web :3000 + worker
 - `src/server/llm/` providers (OpenAI, Gemini, OpenRouter, Groq) with automatic fallback
 - `src/worker/` job runner · `src/server/queue.ts` job types · `db/migrations/` schema
 - `src/i18n/dictionaries/` en, kk, ru (all three are required for every user-facing string)
+- `orchestrator/` agent graph (intake → PM → architect → dev → QA → PR) and the phone/Telegram trigger; independent of `src/`, see `docs/agents/ORCHESTRATOR.md`
 - `docs/` specs, product evidence, agent harness, infra, load tests · `.agents/skills/` custom skills
 
 ## Rules

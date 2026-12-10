@@ -1,0 +1,213 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { Agent } from "./agents";
+import { parseJson } from "./agents";
+import type { Checks } from "./checks";
+import { QA_COMMANDS } from "./checks";
+import type { GraphDef, NodeResult } from "./graph";
+import type { Git } from "./git";
+import { branchName } from "./git";
+import type { GitHub } from "./github";
+import type { Budget, Finding, Kind, QaReport, RunState } from "./types";
+import { NO_USAGE } from "./types";
+
+export interface Deps {
+  agent: Agent;
+  github: GitHub;
+  git: Git;
+  checks: Checks;
+  budget: Budget;
+  /** Optional: deploy the branch to a dev environment and return its URL. Not configured means no preview is claimed. */
+  deployDev?: (state: RunState) => Promise<string | null>;
+  /** Optional: promote an approved run to production. Without it, approval only records the decision and the PR is merged by a human. */
+  promoteProd?: (state: RunState) => Promise<void>;
+}
+
+const KINDS: Kind[] = ["feature", "bug", "docs", "spec", "security", "infra", "test"];
+
+const bump = (s: RunState, key: string) => (s.attempts[key] = (s.attempts[key] ?? 0) + 1);
+const stop = (s: RunState, status: RunState["status"], message: string): NodeResult => {
+  s.status = status;
+  s.message = message;
+  return { next: null, note: message };
+};
+const escalate = (s: RunState, why: string) => stop(s, "escalated", `Escalated to a human: ${why}`);
+
+// ---------- 1. intake & necessity validator ----------
+async function intake(s: RunState, d: Deps): Promise<NodeResult> {
+  const text = s.input.request.trim();
+  // Free pre-check: do not spend tokens on an empty or one-word request.
+  if (text.length < 12 || text.split(/\s+/).length < 3) return stop(s, "clarify", "That is too short to act on. What should change, for whom, and how will we know it works?");
+
+  const r = await d.agent.run("intake", `Request from the team:\n"""${text}"""\nProduct: SlotFlow, an AI sales assistant for messengers. Scope and rules are in docs/specs/PRD.md and CLAUDE.md.`);
+  const v = parseJson<{ verdict: string; reason?: string; kind?: string; title?: string; questions?: string[] }>(r.text);
+  if (v.verdict === "rejected") return { ...stop(s, "rejected", `Not worth building: ${v.reason ?? "out of scope"}`), usage: r.usage };
+  if (v.verdict !== "approved") return { ...stop(s, "clarify", ["I need a bit more before I spend any effort:", ...(v.questions ?? [v.reason ?? "what exactly should change?"]).map((q) => `- ${q}`)].join("\n")), usage: r.usage };
+
+  s.kind = KINDS.includes(v.kind as Kind) ? (v.kind as Kind) : "feature";
+  s.title = (v.title ?? text).slice(0, 90);
+  // Every run is anchored to a labeled GitHub issue; nothing is built without one.
+  const labels = [...new Set([s.kind, "ai-agent", ...(s.input.source === "phone" ? ["phone-triggered"] : [])])];
+  const issue = await d.github.createIssue({
+    title: s.title,
+    body: `Requested ${s.input.source === "phone" ? "from a phone message" : "from the command line"}:\n\n> ${text.replace(/\n/g, "\n> ")}\n\nAccepted by the intake agent: ${v.reason ?? "worth building"}.\nOrchestrator run: \`${s.id}\`.`,
+    labels,
+  });
+  s.issue = { ...issue, labels };
+  return { next: "pm", note: `issue #${issue.number} [${labels.join(", ")}]`, usage: r.usage };
+}
+
+// ---------- 2. PM & spec ----------
+async function pm(s: RunState, d: Deps): Promise<NodeResult> {
+  bump(s, "pm");
+  const feedback = s.review?.risks.length ? `\nThe architect raised these risks, address them:\n${s.review.risks.map((x) => `- ${x}`).join("\n")}` : "";
+  const r = await d.agent.run("pm", `Issue #${s.issue!.number}: ${s.title}\nKind: ${s.kind}\nRequest: ${s.input.request}${feedback}`);
+  s.spec = r.text;
+  return { next: "eng_review", usage: r.usage };
+}
+
+// ---------- 3. architect / eng review ----------
+async function engReview(s: RunState, d: Deps): Promise<NodeResult> {
+  const r = await d.agent.run("eng_review", `Spec for issue #${s.issue!.number}:\n\n${s.spec}`);
+  const v = parseJson<{ ok: boolean; risks?: string[]; required_changes?: string[] }>(r.text);
+  s.review = { risks: [...(v.risks ?? []), ...(v.required_changes ?? [])] };
+  if (!v.ok) {
+    if ((s.attempts.pm ?? 0) >= 2) return { ...escalate(s, "the architect still rejects the spec after two rewrites"), usage: r.usage };
+    return { next: "pm", note: "spec sent back to PM", usage: r.usage };
+  }
+  return { next: s.kind === "bug" ? "repro" : "dev", usage: r.usage };
+}
+
+async function ensureWorktree(s: RunState, d: Deps) {
+  if (s.worktree) return s.worktree;
+  s.branch = branchName(s.issue!.number, s.title ?? "change");
+  s.worktree = await d.git.createWorktree(s.id, s.branch);
+  const specFile = join(s.worktree, "docs", "specs", "features", `issue-${s.issue!.number}.md`);
+  mkdirSync(dirname(specFile), { recursive: true });
+  writeFileSync(specFile, `# ${s.title}\n\nIssue #${s.issue!.number}\n\n${s.spec}\n`);
+  return s.worktree;
+}
+
+// ---------- 4a. bugs: the reproducing test must fail first ----------
+async function repro(s: RunState, d: Deps): Promise<NodeResult> {
+  const cwd = await ensureWorktree(s, d);
+  if (bump(s, "repro") > 2) return escalate(s, "could not produce a test that reproduces the bug");
+  const r = await d.agent.run("repro", `Bug, issue #${s.issue!.number}: ${s.title}\n\n${s.spec}`, { cwd, maxBudgetUsd: 1 });
+  const { testFile } = parseJson<{ testFile: string }>(r.text);
+  s.testFile = testFile;
+  const run = await d.checks.run("reproducing test", `npx vitest run ${JSON.stringify(testFile)}`, cwd);
+  if (run.ok) return { next: "repro", note: `${testFile} passes, so it does not reproduce the bug; asking again`, usage: r.usage };
+  return { next: "dev", note: `${testFile} fails as it should`, usage: r.usage };
+}
+
+// ---------- 4. dev (isolated branch) ----------
+async function dev(s: RunState, d: Deps): Promise<NodeResult> {
+  const cwd = await ensureWorktree(s, d);
+  const attempt = bump(s, "dev");
+  const failures = s.qa && !s.qa.ok ? `\nThe last QA run failed, fix exactly this:\n${[...s.qa.checks.filter((c) => !c.ok).map((c) => `${c.name}:\n${c.tail}`), ...s.qa.findings.filter((f) => f.severity === "high").map((f) => `security: ${f.text}`)].join("\n\n")}` : "";
+  const bugRule = s.kind === "bug" && s.testFile ? `\nThe failing test ${s.testFile} must pass; do not weaken or delete it.` : "";
+  const r = await d.agent.run("dev", `Implement issue #${s.issue!.number}: ${s.title}\n\nSpec: docs/specs/features/issue-${s.issue!.number}.md${bugRule}${failures}\n(attempt ${attempt})`, { cwd, maxBudgetUsd: Math.max(0.5, d.budget.maxCostUsd / 2) });
+  return { next: "qa", note: r.text.slice(0, 200), usage: r.usage };
+}
+
+// ---------- 5. QA & security ----------
+async function qa(s: RunState, d: Deps): Promise<NodeResult> {
+  const cwd = s.worktree!;
+  const checks = [];
+  for (const c of QA_COMMANDS) {
+    const result = await d.checks.run(c.name, c.command, cwd);
+    checks.push(result);
+    if (!result.ok) break; // cheap checks first: no point running the slow ones on broken code
+  }
+  let findings: Finding[] = [];
+  let usage = NO_USAGE;
+  if (checks.every((c) => c.ok)) {
+    // The adversarial reviewer only reads the diff after everything else is green.
+    const diff = (await d.git.diff(cwd)).slice(0, 60_000);
+    const r = await d.agent.run("redteam", `Diff of issue #${s.issue!.number} (${s.title}):\n\n${diff}`, { cwd, maxBudgetUsd: 1 });
+    findings = parseJson<{ findings?: Finding[] }>(r.text).findings ?? [];
+    usage = r.usage;
+  }
+  const high = findings.filter((f) => f.severity === "high");
+  const report: QaReport = { ok: checks.every((c) => c.ok) && high.length === 0, checks, findings };
+  s.qa = report;
+  if (report.ok) return { next: "deploy_dev", note: `${checks.length} checks passed, ${findings.length} low/medium findings`, usage };
+  if ((s.attempts.dev ?? 0) > d.budget.maxQaRetries) return { ...escalate(s, `QA still fails after ${d.budget.maxQaRetries} attempts: ${checks.filter((c) => !c.ok).map((c) => c.name).concat(high.map(() => "security")).join(", ")}`), usage };
+  return { next: "dev", note: `QA failed: ${checks.filter((c) => !c.ok).map((c) => c.name).concat(high.map(() => "red-team")).join(", ")}`, usage };
+}
+
+// ---------- 6. branch, preview and PR with evidence ----------
+function evidence(s: RunState): string {
+  const rows = (s.qa?.checks ?? []).map((c) => `| ${c.name} | ${c.ok ? "passed" : "FAILED"} | ${(c.ms / 1000).toFixed(1)} s |`).join("\n");
+  const findings = (s.qa?.findings ?? []).map((f) => `- **${f.severity}**: ${f.text}`).join("\n") || "- none";
+  return [
+    `Closes #${s.issue!.number}`,
+    "",
+    "## Spec",
+    `docs/specs/features/issue-${s.issue!.number}.md`,
+    "",
+    "## Automated proof",
+    "| Check | Result | Time |",
+    "|---|---|---|",
+    rows,
+    "",
+    "## Adversarial review (red-team agent)",
+    findings,
+    "",
+    "## Agent run",
+    `Run \`${s.id}\`, ${s.steps.length} steps, ${s.usage.tokensIn + s.usage.tokensOut} tokens, **$${s.usage.costUsd.toFixed(2)}**.`,
+    s.preview ? `\nPreview: ${s.preview}` : "\nPreview: no dev environment is configured.",
+    "",
+    "---",
+    "_Opened by the orchestrator. A human approves and merges._",
+  ].join("\n");
+}
+
+async function deployDev(s: RunState, d: Deps): Promise<NodeResult> {
+  const cwd = s.worktree!;
+  await d.git.commitAll(cwd, `${s.title}\n\nCloses #${s.issue!.number}`);
+  await d.git.push(cwd, s.branch!); // only ever the run's own ai/* branch
+  s.preview = d.deployDev ? await d.deployDev(s) : null;
+  const pr = await d.github.createPullRequest({ title: s.title!, body: evidence(s), head: s.branch!, base: "main" });
+  s.pr = pr;
+  return { next: "promote", note: `PR #${pr.number}` };
+}
+
+// ---------- 7. human approval gate ----------
+async function promote(s: RunState): Promise<NodeResult> {
+  s.status = "awaiting_approval";
+  s.message = "Waiting for a human to approve.";
+  return { next: null, note: "awaiting approval" };
+}
+
+/** The human approval. Only this moves a run to production; the orchestrator never merges by itself. */
+export async function approveRun(s: RunState, d: Pick<Deps, "promoteProd">): Promise<RunState> {
+  if (s.status !== "awaiting_approval") throw new Error(`run ${s.id} is ${s.status}, not awaiting approval`);
+  if (d.promoteProd) await d.promoteProd(s);
+  s.status = "done";
+  s.message = d.promoteProd ? "Approved and promoted." : "Approved. Merge the pull request to ship it.";
+  return s;
+}
+
+export const GRAPH: GraphDef<Deps> = {
+  start: "intake",
+  nodes: { intake, pm, eng_review: engReview, repro, dev, qa, deploy_dev: deployDev, promote },
+  edges: {
+    intake: ["pm"],
+    pm: ["eng_review"],
+    eng_review: ["pm", "dev", "repro"],
+    repro: ["repro", "dev"],
+    dev: ["qa"],
+    qa: ["dev", "deploy_dev"],
+    deploy_dev: ["promote"],
+    promote: [],
+  },
+};
+
+/** Mermaid source of the graph, generated from the definition so the diagram cannot drift from the code. */
+export function graphMermaid(g: GraphDef<Deps> = GRAPH): string {
+  const lines = ["flowchart LR"];
+  for (const [from, tos] of Object.entries(g.edges)) for (const to of tos) lines.push(`  ${from} --> ${to}`);
+  lines.push("  intake -. clarify / rejected .-> stop1[stop: ask or push back]", "  qa -. retries used up .-> stop2[escalate to human]", "  promote -. approval .-> stop3[human merges]");
+  return lines.join("\n");
+}
