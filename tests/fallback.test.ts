@@ -10,6 +10,7 @@ describe("multi-provider models with automatic fallback", () => {
     vi.stubEnv("GEMINI_API_KEY", "g-key");
     vi.stubEnv("OPENROUTER_API_KEY", "o-key");
     vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "q-key");
     resetModelCooldowns();
   });
   afterEach(() => {
@@ -23,6 +24,16 @@ describe("multi-provider models with automatic fallback", () => {
     expect(ids).toContain("nvidia/nemotron-3.5-super-vl:free");
     vi.stubEnv("GEMINI_API_KEY", "");
     expect(offeredModels().map((m) => m.id)).not.toContain("gemini-3.5-flash");
+  });
+
+  it("routes Groq models to the Groq endpoint and hides them without a key", async () => {
+    const f = vi.fn().mockResolvedValue(ok("from groq"));
+    vi.stubGlobal("fetch", f);
+    const r = await chatWithFallback({ ...req, model: "openai/gpt-oss-120b" });
+    expect(r.model).toBe("openai/gpt-oss-120b");
+    expect(String(f.mock.calls[0][0])).toContain("api.groq.com");
+    vi.stubEnv("GROQ_API_KEY", "");
+    expect(offeredModels().map((m) => m.id)).not.toContain("openai/gpt-oss-120b");
   });
 
   it("chain starts with the chosen model and skips unavailable providers", () => {

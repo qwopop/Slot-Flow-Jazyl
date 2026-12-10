@@ -82,6 +82,10 @@ export function createOpenRouterProvider(apiKey: string): LLMProvider {
   return createCompatProvider({ name: "openrouter", baseUrl: env.openrouterBaseUrl, minOutputTokens: 2048 }, apiKey);
 }
 
+export function createGroqProvider(apiKey: string): LLMProvider {
+  return createCompatProvider({ name: "groq", baseUrl: env.groqBaseUrl, minOutputTokens: 2048 }, apiKey);
+}
+
 function createCompatProvider(ep: Endpoint, apiKey: string): LLMProvider {
   return {
     name: ep.name,

@@ -43,6 +43,12 @@ export const env = {
   get openrouterBaseUrl() {
     return (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, "");
   },
+  get groqKey() {
+    return process.env.GROQ_API_KEY || "";
+  },
+  get groqBaseUrl() {
+    return (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, "");
+  },
   get defaultModel() {
     return process.env.DEFAULT_MODEL || "gpt-4.1-mini";
   },

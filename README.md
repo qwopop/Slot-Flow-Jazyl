@@ -35,6 +35,7 @@ See `.env.example`. The important ones:
 | `DATABASE_URL`, `ENCRYPTION_KEY`, `APP_URL` | required; `APP_URL` must be public HTTPS for Telegram webhooks |
 | `OPENAI_API_KEY`, `DEFAULT_MODEL` | real AI replies (low-cost default model) |
 | `GEMINI_API_KEY` | enables the Gemini models (Google) in the model picker |
+| `GROQ_API_KEY` | enables the Groq models (GPT-OSS, Qwen) in the model picker |
 | `OPENROUTER_API_KEY` | enables the OpenRouter models (free Nemotron) in the model picker |
 
 A model appears in the picker only if its provider key is set. If the chosen model fails (rate limit, timeout, outage, bad key) the next available model answers instead, and the failing model is skipped for a while; the message trace records `requestedModel` and the `model` that actually answered. Embeddings and voice transcription still use OpenAI.

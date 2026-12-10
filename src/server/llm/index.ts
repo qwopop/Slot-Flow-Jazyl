@@ -1,7 +1,7 @@
 import { env } from "../env";
 import { createMockProvider } from "./mock";
 import { log } from "../logger";
-import { createGeminiProvider, createOpenAIProvider, createOpenRouterProvider } from "./openai";
+import { createGeminiProvider, createGroqProvider, createOpenAIProvider, createOpenRouterProvider } from "./openai";
 import { FALLBACK_ORDER, FREE_TIER_MODELS, MODELS, modelInfo, type ModelInfo, type ProviderId } from "./models";
 import type { ChatRequest, ChatResult, LLMProvider } from "./types";
 
@@ -26,12 +26,14 @@ export function getProvider(ownApiKey?: string | null): LLMProvider {
 function keyFor(provider: ProviderId, ownApiKey?: string | null): string {
   if (provider === "openai") return ownApiKey || env.openaiKey;
   if (provider === "gemini") return env.geminiKey;
+  if (provider === "groq") return env.groqKey;
   return env.openrouterKey;
 }
 
 function createProvider(provider: ProviderId, key: string): LLMProvider {
   if (provider === "gemini") return createGeminiProvider(key);
   if (provider === "openrouter") return createOpenRouterProvider(key);
+  if (provider === "groq") return createGroqProvider(key);
   return createOpenAIProvider(key);
 }
 
