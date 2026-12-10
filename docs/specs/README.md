@@ -7,5 +7,15 @@ Single source of truth for what the system does. Change the spec in the same PR 
 | `PRD.md` | product requirements and acceptance criteria | todo |
 | `ARCHITECTURE.md` | components, data flow, failure modes | todo |
 | `DATA_MODEL.md` | tables and invariants (see `db/migrations/`) | todo |
-| `openapi.yaml` | OpenAPI 3.1 contract + CI drift check | todo |
+| `openapi.yaml` | OpenAPI 3.1 contract: every route; typed responses for the public, owner REST, widget and health endpoints | done (#1) |
 | `../adr/` | architecture decision records (copy `0000-template.md`) | started |
+
+## Contract gates (zero drift)
+
+`tests/openapi.test.ts` and CI fail when:
+- the spec is not valid OpenAPI 3.1, or an `operationId` is missing or duplicated;
+- a route exists in code but not in the spec, or the other way round (Next.js route files, the `/api/v1` route list in `src/server/v1-routes.ts`, and the dashboard route table in `src/server/admin-api.ts`);
+- a real response (run against the test database after a real customer flow) no longer matches its schema;
+- `src/lib/api-types.ts` (generated with `npm run api:types`) is stale (`npm run api:check`).
+
+Workflow for an API change: edit `openapi.yaml` in the same PR, run `npm run api:types`, run `npm test`. Dashboard (`/api/admin/*`) bodies are still permissive objects; tighten them endpoint by endpoint.

@@ -547,6 +547,9 @@ const routes: Record<string, Handler> = {
   },
 };
 
+/** "METHOD pattern" keys of every admin route (used by the OpenAPI drift test). */
+export const ADMIN_ROUTE_KEYS: string[] = Object.keys(routes);
+
 /** Match "METHOD a/b/:id" patterns against the path segments. */
 export function resolveRoute(method: string, segments: string[]): { handler: Handler; params: string[] } | null {
   for (const [key, handler] of Object.entries(routes)) {

@@ -1,0 +1,1768 @@
+openapi: 3.1.0
+info:
+  title: SlotFlow API
+  version: 0.1.0
+  summary: HTTP API of the SlotFlow AI sales assistant
+  description: |
+    Single source of truth for the HTTP API (course requirement "OpenAPI contract").
+    `tests/openapi.test.ts` fails CI when a route is added or removed in code without updating this file,
+    when a documented response stops matching the real response, or when `src/lib/api-types.ts` is stale
+    (`npm run api:types` regenerates it).
+
+    **Auth.** There are no accounts. A bot is managed with its secret admin token, sent as
+    `Authorization: Bearer <token>` or `X-Admin-Token: <token>`. Webhooks are authenticated by the
+    channel provider's secret or signature header.
+
+    **Errors.** Failures are JSON `{ "error": "<code>", "message": "<text>" }` with an HTTP status.
+    The dashboard API (`/api/admin/*`) responses are documented with permissive object schemas for now;
+    the public, owner REST (`/api/v1/*`), widget and health endpoints are fully typed.
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - { name: Public, description: "Unauthenticated site endpoints (bot creation, demo, stats, health)" }
+  - { name: Owner REST API, description: "Public REST API for bot owners, /api/v1 (a documented subset of the dashboard API)" }
+  - { name: Dashboard API, description: "Owner dashboard backend, /api/admin (same auth as the REST API)" }
+  - { name: Widget, description: "Website chat widget (CORS-open, key in the path)" }
+  - { name: Webhooks, description: "Inbound provider webhooks (Telegram, WhatsApp, Meta, notification bot)" }
+  - { name: MCP, description: "Model Context Protocol endpoint for ChatGPT / Claude connectors" }
+paths:
+  /api/health:
+    get:
+      tags: [Public]
+      summary: Liveness and dependency check (database, worker heartbeat, queue backlog)
+      operationId: getHealth
+      responses:
+        "200": { description: Healthy or degraded worker, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+        "503": { description: Database unreachable, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+  /api/stats:
+    get:
+      tags: [Public]
+      summary: Public landing-page counters (real data)
+      operationId: getStats
+      responses:
+        "200": { description: Counters, content: { application/json: { schema: { $ref: "#/components/schemas/Stats" } } } }
+  /api/captcha:
+    get:
+      tags: [Public]
+      summary: Get a CAPTCHA challenge (proof-of-work, or Cloudflare Turnstile when configured)
+      operationId: getCaptcha
+      responses:
+        "200": { description: Challenge, content: { application/json: { schema: { $ref: "#/components/schemas/Captcha" } } } }
+  /api/projects:
+    post:
+      tags: [Public]
+      summary: Create a bot anonymously; returns the secret admin token once
+      operationId: createProject
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateProjectRequest" } } }
+      responses:
+        "200": { description: Bot created, content: { application/json: { schema: { $ref: "#/components/schemas/CreateProjectResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/demo:
+    post:
+      tags: [Public]
+      summary: Landing-page demo chat turn
+      operationId: demoChat
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DemoRequest" } } }
+      responses:
+        "200": { description: Bot reply, content: { application/json: { schema: { $ref: "#/components/schemas/DemoResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { description: AI paused, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/interview:
+    post:
+      tags: [Public]
+      summary: One turn of the onboarding interview that builds a bot profile
+      operationId: interviewTurn
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/InterviewRequest" } } }
+      responses:
+        "200": { description: Next question and updated profile, content: { application/json: { schema: { $ref: "#/components/schemas/InterviewResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { description: AI paused, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/ical/{token}:
+    get:
+      tags: [Public]
+      summary: Calendar feed (iCalendar) of a bot's bookings
+      operationId: getCalendarFeed
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9_-]{16,64}$" } }
+      responses:
+        "200": { description: iCalendar, content: { text/calendar: { schema: { type: string } } } }
+        "404": { description: Unknown token, content: { text/plain: { schema: { type: string } } } }
+  /api/v1/project:
+    get:
+      tags: [Owner REST API]
+      summary: Bot settings, today's usage, channels and counters
+      operationId: v1GetProject
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { description: Bot, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/conversations:
+    get:
+      tags: [Owner REST API]
+      summary: Recent conversations (up to 200, newest first)
+      operationId: v1ListConversations
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: filter, in: query, schema: { type: string, enum: [all, human, leads, unread, test], default: all } }
+        - { name: q, in: query, description: "Search by name, phone or username", schema: { type: string } }
+      responses:
+        "200": { description: Conversations, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ConversationSummary" } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/conversations/{id}:
+    get:
+      tags: [Owner REST API]
+      summary: One conversation with its messages, leads, bookings and scheduled follow-ups
+      operationId: v1GetConversation
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Conversation, content: { application/json: { schema: { $ref: "#/components/schemas/ConversationDetail" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/leads:
+    get:
+      tags: [Owner REST API]
+      summary: Leads (up to 1000, newest first)
+      operationId: v1ListLeads
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { description: Leads, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Lead" } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/leads/{id}:
+    patch:
+      tags: [Owner REST API]
+      summary: Change a lead's status, name, phone or request (an empty string clears a text field)
+      operationId: v1PatchLead
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/LeadPatch" } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Ok" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/bookings:
+    get:
+      tags: [Owner REST API]
+      summary: Upcoming bookings, free slots for the next 7 days and the calendar feed URL
+      operationId: v1ListBookings
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { description: Bookings, content: { application/json: { schema: { $ref: "#/components/schemas/BookingsResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/analytics:
+    get:
+      tags: [Owner REST API]
+      summary: Totals and daily statistics
+      operationId: v1GetAnalytics
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: days, in: query, schema: { type: integer, default: 30 } }
+      responses:
+        "200": { description: Analytics, content: { application/json: { schema: { $ref: "#/components/schemas/Analytics" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/usage:
+    get:
+      tags: [Owner REST API]
+      summary: AI usage today, 30-day history and per-conversation usage
+      operationId: v1GetUsage
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { description: Usage, content: { application/json: { schema: { $ref: "#/components/schemas/UsageResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/widget/{key}:
+    get:
+      tags: [Widget]
+      summary: Widget settings and a visitor's messages (poll with session and after)
+      operationId: widgetGet
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+        - { name: session, in: query, description: Visitor session id; without it only the settings are returned, schema: { type: string } }
+        - { name: after, in: query, description: Only messages newer than this ISO time, schema: { type: string, format: date-time } }
+      responses:
+        "200": { description: Settings and messages, content: { application/json: { schema: { $ref: "#/components/schemas/WidgetState" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    post:
+      tags: [Widget]
+      summary: Store the visitor's message and queue the AI reply
+      operationId: widgetSend
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/WidgetSendRequest" } } }
+      responses:
+        "200": { description: Accepted, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/telegram/{channelId}:
+    post:
+      tags: [Webhooks]
+      summary: Telegram Bot API webhook (checked with X-Telegram-Bot-Api-Secret-Token)
+      operationId: telegramWebhook
+      parameters:
+        - { name: channelId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Telegram-Bot-Api-Secret-Token, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        "200": { description: Update accepted, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "400": { description: Invalid JSON, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "401": { description: Bad secret, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "404": { description: Unknown channel, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "500": { description: Processing failed; Telegram retries, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+  /api/whatsapp/{channelId}:
+    get:
+      tags: [Webhooks]
+      summary: Meta webhook handshake (echoes hub.challenge when the verify token matches)
+      operationId: whatsappVerify
+      parameters:
+        - { name: channelId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: hub.mode, in: query, schema: { type: string } }
+        - { name: hub.verify_token, in: query, schema: { type: string } }
+        - { name: hub.challenge, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Challenge, content: { text/plain: { schema: { type: string } } } }
+        "403": { description: Verify token mismatch, content: { text/plain: { schema: { type: string } } } }
+    post:
+      tags: [Webhooks]
+      summary: WhatsApp Cloud API events (signature in X-Hub-Signature-256)
+      operationId: whatsappWebhook
+      parameters:
+        - { name: channelId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Hub-Signature-256, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        "200": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "400": { description: Malformed payload, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "401": { description: Bad signature, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "404": { description: Unknown channel, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "413": { description: Body too large, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "500": { description: Processing failed; Meta retries, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+  /api/meta/{channelId}:
+    get:
+      tags: [Webhooks]
+      summary: Instagram / Messenger webhook handshake
+      operationId: metaVerify
+      parameters:
+        - { name: channelId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: hub.mode, in: query, schema: { type: string } }
+        - { name: hub.verify_token, in: query, schema: { type: string } }
+        - { name: hub.challenge, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Challenge, content: { text/plain: { schema: { type: string } } } }
+        "403": { description: Verify token mismatch, content: { text/plain: { schema: { type: string } } } }
+    post:
+      tags: [Webhooks]
+      summary: Instagram / Messenger events (signature in X-Hub-Signature-256)
+      operationId: metaWebhook
+      parameters:
+        - { name: channelId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Hub-Signature-256, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        "200": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "400": { description: Malformed payload, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "401": { description: Bad signature, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "404": { description: Unknown channel, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "413": { description: Body too large, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "500": { description: Processing failed; Meta retries, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+  /api/notify-bot:
+    post:
+      tags: [Webhooks]
+      summary: Telegram webhook of the platform notification bot (secret header)
+      operationId: notifyBotWebhook
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        "200": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "401": { description: Bad secret, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "500": { description: Processing failed, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+  /api/mcp:
+    post:
+      tags: [MCP]
+      summary: JSON-RPC 2.0 endpoint (MCP) for ChatGPT / Claude connectors; a batch of up to 20 messages
+      operationId: mcpRpc
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { oneOf: [{ type: object }, { type: array, items: { type: object }, maxItems: 20 }] } } } }
+      responses:
+        "200": { description: JSON-RPC response (single or batch), content: { application/json: { schema: { oneOf: [{ type: object }, { type: array, items: { type: object } }] } } } }
+        "202": { description: "Notifications only, nothing to return" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    get:
+      tags: [MCP]
+      summary: Always 405; use POST
+      operationId: mcpGet
+      responses:
+        "405": { description: Method not allowed, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  # ---------------------------------------------------------------- dashboard (owner) API
+  /api/admin/analytics:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Totals and daily statistics (query: days)"
+      operationId: get_admin_analytics
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/api-key:
+    put:
+      tags: ["Dashboard API"]
+      summary: "Save the owner's own AI API key (encrypted)"
+      operationId: put_admin_api_key
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Remove the owner's own AI API key"
+      operationId: delete_admin_api_key
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/bookings:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Upcoming bookings, free slots and the calendar feed URL"
+      operationId: get_admin_bookings
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/bookings/export:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Download bookings as an Excel file"
+      operationId: get_admin_bookings_export
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { description: Excel workbook, content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, contentEncoding: binary } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/bookings/log:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Bookings table"
+      operationId: get_admin_bookings_log
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/bookings/{id}:
+    patch:
+      tags: ["Dashboard API"]
+      summary: "Change a booking (e.g. cancel)"
+      operationId: patch_admin_bookings_by_id
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/email:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Email channel status"
+      operationId: get_admin_channels_email
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: ["Dashboard API"]
+      summary: "Connect a mailbox (IMAP/SMTP)"
+      operationId: post_admin_channels_email
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Disconnect the mailbox"
+      operationId: delete_admin_channels_email
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/email/check:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Test the mailbox connection"
+      operationId: post_admin_channels_email_check
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/health:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Health of all connected channels"
+      operationId: get_admin_channels_health
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/instagram:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Instagram channel status"
+      operationId: get_admin_channels_instagram
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: ["Dashboard API"]
+      summary: "Connect Instagram (Meta Graph API)"
+      operationId: post_admin_channels_instagram
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Disconnect Instagram"
+      operationId: delete_admin_channels_instagram
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/instagram/check:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Test the Instagram connection"
+      operationId: post_admin_channels_instagram_check
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/messenger:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Facebook Messenger channel status"
+      operationId: get_admin_channels_messenger
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: ["Dashboard API"]
+      summary: "Connect Messenger (Meta Graph API)"
+      operationId: post_admin_channels_messenger
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Disconnect Messenger"
+      operationId: delete_admin_channels_messenger
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/messenger/check:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Test the Messenger connection"
+      operationId: post_admin_channels_messenger_check
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/telegram:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Connect a Telegram bot by token"
+      operationId: post_admin_channels_telegram
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Disconnect Telegram"
+      operationId: delete_admin_channels_telegram
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/web:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Website chat widget settings"
+      operationId: get_admin_channels_web
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: ["Dashboard API"]
+      summary: "Enable the website chat widget"
+      operationId: post_admin_channels_web
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: ["Dashboard API"]
+      summary: "Update the website chat widget"
+      operationId: put_admin_channels_web
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Remove the website chat widget"
+      operationId: delete_admin_channels_web
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/whatsapp:
+    get:
+      tags: ["Dashboard API"]
+      summary: "WhatsApp / Instagram / Messenger (Meta) channel status"
+      operationId: get_admin_channels_whatsapp
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: ["Dashboard API"]
+      summary: "Connect a Meta channel"
+      operationId: post_admin_channels_whatsapp
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Disconnect a Meta channel"
+      operationId: delete_admin_channels_whatsapp
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/whatsapp-qr:
+    get:
+      tags: ["Dashboard API"]
+      summary: "WhatsApp (QR) link state and QR code"
+      operationId: get_admin_channels_whatsapp_qr
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: ["Dashboard API"]
+      summary: "Start linking a WhatsApp number"
+      operationId: post_admin_channels_whatsapp_qr
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Unlink the WhatsApp number"
+      operationId: delete_admin_channels_whatsapp_qr
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/whatsapp/check:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Test the Meta connection"
+      operationId: post_admin_channels_whatsapp_check
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/conversations:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Conversation list (filters: filter, q)"
+      operationId: get_admin_conversations
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/conversations/{id}:
+    get:
+      tags: ["Dashboard API"]
+      summary: "One conversation with messages, leads, bookings and follow-ups"
+      operationId: get_admin_conversations_by_id
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/conversations/{id}/return:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Give the conversation back to the bot"
+      operationId: post_admin_conversations_by_id_return
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/conversations/{id}/send:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Send a message as the owner"
+      operationId: post_admin_conversations_by_id_send
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/conversations/{id}/takeover:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Switch the conversation to a human"
+      operationId: post_admin_conversations_by_id_takeover
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/faq:
+    get:
+      tags: ["Dashboard API"]
+      summary: "FAQ items"
+      operationId: get_admin_faq
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: ["Dashboard API"]
+      summary: "Replace the FAQ items"
+      operationId: put_admin_faq
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Integrations overview (webhooks, tools, CRM and Sheets state)"
+      operationId: get_admin_integrations
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/amocrm:
+    get:
+      tags: ["Dashboard API"]
+      summary: "amoCRM state"
+      operationId: get_admin_integrations_amocrm
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: ["Dashboard API"]
+      summary: "amoCRM settings (pipeline, stages)"
+      operationId: put_admin_integrations_amocrm
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Disconnect amoCRM"
+      operationId: delete_admin_integrations_amocrm
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/amocrm/check:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Test amoCRM"
+      operationId: post_admin_integrations_amocrm_check
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/amocrm/connect:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Connect amoCRM (long-lived token)"
+      operationId: post_admin_integrations_amocrm_connect
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/amocrm/resync:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Re-send all leads to amoCRM"
+      operationId: post_admin_integrations_amocrm_resync
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/bitrix24:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Bitrix24 state"
+      operationId: get_admin_integrations_bitrix24
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: ["Dashboard API"]
+      summary: "Bitrix24 settings (mode, stages)"
+      operationId: put_admin_integrations_bitrix24
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Disconnect Bitrix24"
+      operationId: delete_admin_integrations_bitrix24
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/bitrix24/check:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Test Bitrix24"
+      operationId: post_admin_integrations_bitrix24_check
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/bitrix24/connect:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Connect Bitrix24 (inbound webhook)"
+      operationId: post_admin_integrations_bitrix24_connect
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/bitrix24/resync:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Re-send all leads to Bitrix24"
+      operationId: post_admin_integrations_bitrix24_resync
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/google-sheets:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Google Sheets state"
+      operationId: get_admin_integrations_google_sheets
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: ["Dashboard API"]
+      summary: "Prepare a Google Sheets connection"
+      operationId: post_admin_integrations_google_sheets
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Disconnect Google Sheets"
+      operationId: delete_admin_integrations_google_sheets
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/google-sheets/check:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Test Google Sheets"
+      operationId: post_admin_integrations_google_sheets_check
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/google-sheets/connect:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Connect Google Sheets (Apps Script URL)"
+      operationId: post_admin_integrations_google_sheets_connect
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/google-sheets/resync:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Re-send all leads to Google Sheets"
+      operationId: post_admin_integrations_google_sheets_resync
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/tools:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Add a custom tool the bot can call"
+      operationId: post_admin_integrations_tools
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/tools/{id}:
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Remove a custom tool"
+      operationId: delete_admin_integrations_tools_by_id
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/webhooks:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Add an outgoing webhook"
+      operationId: post_admin_integrations_webhooks
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/webhooks/{id}:
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Remove an outgoing webhook"
+      operationId: delete_admin_integrations_webhooks_by_id
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/knowledge:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Knowledge documents"
+      operationId: get_admin_knowledge
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: ["Dashboard API"]
+      summary: "Add a document: uploaded file (multipart), link or text (JSON)"
+      operationId: post_admin_knowledge
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { file: { type: string, contentEncoding: base64 } } }
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/knowledge/{id}:
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Delete a document"
+      operationId: delete_admin_knowledge_by_id
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/knowledge/{id}/reindex:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Re-read and re-index a document"
+      operationId: post_admin_knowledge_by_id_reindex
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/leads:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Leads"
+      operationId: get_admin_leads
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/leads/export:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Download leads as an Excel file"
+      operationId: get_admin_leads_export
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { description: Excel workbook, content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, contentEncoding: binary } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/leads/{id}:
+    patch:
+      tags: ["Dashboard API"]
+      summary: "Edit a lead (status, name, phone, request)"
+      operationId: patch_admin_leads_by_id
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/messages/{id}/trace:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Why-this-answer trace of a bot message"
+      operationId: get_admin_messages_by_id_trace
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/notifications:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Notification destinations"
+      operationId: get_admin_notifications
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/notifications/destinations/{id}:
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Remove a notification destination"
+      operationId: delete_admin_notifications_destinations_by_id
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/prices:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Price list"
+      operationId: get_admin_prices
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: ["Dashboard API"]
+      summary: "Replace the price list"
+      operationId: put_admin_prices
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/project:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Bot settings, today's usage, channels, model list"
+      operationId: get_admin_project
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: ["Dashboard API"]
+      summary: "Update bot settings"
+      operationId: patch_admin_project
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/testchat:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Send a message to the bot as a test customer"
+      operationId: post_admin_testchat
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/testchat/reset:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Clear the test conversation"
+      operationId: post_admin_testchat_reset
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/token/rotate:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Issue a new admin token (the old one stops working)"
+      operationId: post_admin_token_rotate
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/unanswered:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Questions the bot could not answer"
+      operationId: get_admin_unanswered
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/unanswered/{id}:
+    patch:
+      tags: ["Dashboard API"]
+      summary: "Mark an unanswered question as handled"
+      operationId: patch_admin_unanswered_by_id
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/usage:
+    get:
+      tags: ["Dashboard API"]
+      summary: "AI usage today, history and per conversation"
+      operationId: get_admin_usage
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  securitySchemes:
+    adminBearer: { type: http, scheme: bearer, description: "The bot's secret admin token" }
+    adminHeader: { type: apiKey, in: header, name: X-Admin-Token, description: "Same token, alternative header" }
+  responses:
+    JsonObject: { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+    BadRequest: { description: Invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Unauthorized: { description: Missing or invalid admin token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    RateLimited: { description: Too many requests, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string, examples: [invalid_admin_token] }
+        message: { type: string }
+    Ok:
+      type: object
+      required: [ok]
+      properties: { ok: { type: boolean } }
+    WebhookAck:
+      type: object
+      required: [ok]
+      properties: { ok: { type: boolean } }
+    Health:
+      type: object
+      required: [time, ai, database, status]
+      properties:
+        time: { type: string, format: date-time }
+        ai: { type: string, description: "paused, or the configured LLM provider (mock = offline)" }
+        database: { type: string, enum: [ok, down] }
+        worker: { type: string, enum: [ok, down] }
+        worker_last_beat_seconds: { type: [integer, "null"] }
+        queue_backlog: { type: integer }
+        status: { type: string, enum: [ok, degraded] }
+    Stats:
+      type: object
+      required: [lastNightAnswers, from, to, customerMessages, nightShare, medianWaitSeconds]
+      properties:
+        lastNightAnswers: { type: integer }
+        from: { type: string }
+        to: { type: string }
+        customerMessages: { type: integer }
+        nightShare: { type: integer }
+        medianWaitSeconds: { type: [number, "null"] }
+    Captcha:
+      oneOf:
+        - type: object
+          required: [kind, challenge, bits]
+          properties:
+            kind: { const: pow }
+            challenge: { type: string }
+            bits: { type: integer }
+        - type: object
+          required: [kind, siteKey]
+          properties:
+            kind: { const: turnstile }
+            siteKey: { type: string }
+    InterviewProfile:
+      type: object
+      properties:
+        business: { type: string, maxLength: 300 }
+        name: { type: string, maxLength: 80 }
+        services:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string, maxLength: 120 }
+              price: { type: string, maxLength: 30 }
+        hours: { type: string, maxLength: 200 }
+        address: { type: string, maxLength: 200 }
+        phone: { type: string, maxLength: 60 }
+        website: { type: string, maxLength: 300 }
+        notes: { type: string, maxLength: 600 }
+    CreateProjectRequest:
+      type: object
+      required: [description, locale, captcha]
+      properties:
+        description: { type: string, minLength: 3, maxLength: 500 }
+        locale: { type: string, enum: [en, kk, ru] }
+        timezone: { type: string, maxLength: 64 }
+        website: { type: string, maxLength: 300 }
+        profile: { $ref: "#/components/schemas/InterviewProfile" }
+        captcha: { type: string, minLength: 1, maxLength: 4000 }
+    CreateProjectResponse:
+      type: object
+      required: [token, project]
+      properties:
+        token: { type: string, description: "Secret admin token, shown once" }
+        project: { $ref: "#/components/schemas/Project" }
+    ChatTurn:
+      type: object
+      required: [role, content]
+      properties:
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string, maxLength: 1000 }
+    DemoRequest:
+      type: object
+      required: [locale, history]
+      properties:
+        locale: { type: string, enum: [en, kk, ru] }
+        history: { type: array, minItems: 1, maxItems: 17, items: { $ref: "#/components/schemas/ChatTurn" } }
+        session: { type: string, maxLength: 200 }
+        captcha: { type: string, maxLength: 4000 }
+    DemoResponse:
+      type: object
+      required: [text, remaining, session]
+      properties:
+        text: { type: string }
+        remaining: { type: integer }
+        session: { type: string }
+    InterviewRequest:
+      type: object
+      required: [locale, history]
+      properties:
+        locale: { type: string, enum: [en, kk, ru] }
+        history: { type: array, minItems: 1, maxItems: 33, items: { $ref: "#/components/schemas/ChatTurn" } }
+        profile: { $ref: "#/components/schemas/InterviewProfile" }
+        step: { type: integer, minimum: 0, maximum: 20, default: 0 }
+        session: { type: string, maxLength: 200 }
+        captcha: { type: string, maxLength: 4000 }
+    InterviewResponse:
+      type: object
+      required: [reply, profile, step, ready, suggestions, session]
+      properties:
+        reply: { type: string }
+        profile: { $ref: "#/components/schemas/InterviewProfile" }
+        step: { type: integer }
+        ready: { type: boolean }
+        suggestions: { type: array, items: { type: string } }
+        session: { type: string }
+    WidgetConfig:
+      type: object
+      required: [title, greeting, color, position, locale, active]
+      properties:
+        title: { type: string }
+        greeting: { type: [string, "null"] }
+        color: { type: string }
+        position: { type: string }
+        locale: { type: string }
+        active: { type: boolean }
+    WidgetMessage:
+      type: object
+      required: [id, role, text, at]
+      properties:
+        id: { type: string }
+        role: { type: string, enum: [visitor, agent] }
+        text: { type: string }
+        at: { type: string, format: date-time }
+    WidgetState:
+      type: object
+      required: [config, messages, waiting]
+      properties:
+        config: { $ref: "#/components/schemas/WidgetConfig" }
+        messages: { type: array, items: { $ref: "#/components/schemas/WidgetMessage" } }
+        waiting: { type: boolean, description: "The visitor's last message has no answer yet" }
+    WidgetSendRequest:
+      type: object
+      required: [session, text]
+      properties:
+        session: { type: string, description: "Random visitor session id kept in the browser" }
+        text: { type: string, minLength: 1, maxLength: 1000 }
+    Project:
+      type: object
+      additionalProperties: true
+      required: [id, name, description, ui_language, default_reply_language, timezone, model, prompt, tone, night_behavior, working_hours, booking, followups, handoff, status, ai_enabled, has_own_api_key, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        niche: { type: [string, "null"] }
+        description: { type: string }
+        ui_language: { type: string, enum: [en, kk, ru] }
+        default_reply_language: { type: string }
+        timezone: { type: string }
+        model: { type: string }
+        prompt: { type: string }
+        business_info: { type: object, additionalProperties: true }
+        tone: { type: string }
+        night_behavior: { type: string }
+        working_hours:
+          type: object
+          description: "Weekday (mon..sun) -> list of [from, to] times, e.g. [[\"09:00\",\"18:00\"]]"
+          additionalProperties: { type: array, items: { type: array, items: { type: string }, minItems: 2, maxItems: 2 } }
+        booking:
+          type: object
+          additionalProperties: true
+          properties:
+            enabled: { type: boolean }
+            slot_minutes: { type: integer }
+            days_ahead: { type: integer }
+        followups:
+          type: object
+          additionalProperties: true
+          properties:
+            enabled: { type: boolean }
+            delays_minutes: { type: array, items: { type: integer } }
+            quiet_start: { type: string }
+            quiet_end: { type: string }
+        handoff:
+          type: object
+          additionalProperties: true
+          properties:
+            keywords: { type: array, items: { type: string } }
+            on_unknown: { type: boolean }
+            on_complaint: { type: boolean }
+        status: { type: string }
+        ai_enabled: { type: boolean }
+        has_own_api_key: { type: boolean }
+        calendar_feed_token: { type: [string, "null"] }
+        last_activity_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    ChannelSummary:
+      type: object
+      required: [id, type, external_name, status, last_error, last_event_at]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string }
+        external_name: { type: [string, "null"] }
+        status: { type: string }
+        last_error: { type: [string, "null"] }
+        last_event_at: { type: [string, "null"], format: date-time }
+    ModelOption:
+      type: object
+      required: [id, provider, label, free]
+      properties:
+        id: { type: string }
+        provider: { type: string, enum: [openai, gemini, openrouter, groq] }
+        label: { type: string }
+        inPrice: { type: number }
+        outPrice: { type: number }
+        supportsTemperature: { type: boolean }
+        vision: { type: boolean }
+        free: { type: boolean, description: "The platform itself can serve this model (no own API key needed)" }
+    UsageToday:
+      type: object
+      required: [used, quota]
+      properties:
+        used: { type: integer }
+        quota: { type: integer }
+    ProjectResponse:
+      type: object
+      required: [project, usage, channels, notification_destinations, counts, models, default_model, notify_bot, llm_provider, kill_switch]
+      properties:
+        project: { $ref: "#/components/schemas/Project" }
+        usage: { $ref: "#/components/schemas/UsageToday" }
+        channels: { type: array, items: { $ref: "#/components/schemas/ChannelSummary" } }
+        notification_destinations: { type: array, items: { type: object, additionalProperties: true } }
+        counts:
+          type: object
+          required: [needs_human, new_leads, unanswered]
+          properties:
+            needs_human: { type: integer }
+            new_leads: { type: integer }
+            unanswered: { type: integer }
+        models: { type: array, items: { $ref: "#/components/schemas/ModelOption" } }
+        default_model: { type: string }
+        notify_bot:
+          oneOf:
+            - { type: "null" }
+            - { type: object, required: [username, link], properties: { username: { type: string }, link: { type: string } } }
+        llm_provider: { type: string }
+        kill_switch: { type: boolean }
+    ConversationSummary:
+      type: object
+      additionalProperties: true
+      required: [id, channel, mode, needs_human, unread_count, has_lead, booked, is_test, last_message_at, name, last_text]
+      properties:
+        id: { type: string, format: uuid }
+        channel: { type: string }
+        mode: { type: string, enum: [ai, human] }
+        needs_human: { type: boolean }
+        unread_count: { type: integer }
+        has_lead: { type: boolean }
+        booked: { type: boolean }
+        is_test: { type: boolean }
+        last_message_at: { type: string, format: date-time }
+        language: { type: [string, "null"] }
+        name: { type: [string, "null"] }
+        username: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        external_id: { type: [string, "null"] }
+        last_text: { type: [string, "null"] }
+    ConversationRecord:
+      type: object
+      description: The conversation row plus the customer's name, username, phone, external id and tags.
+      additionalProperties: true
+      required: [id, project_id, customer_id, channel, mode, needs_human, unread_count, has_lead, booked, is_test, last_message_at, created_at, name]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        customer_id: { type: string, format: uuid }
+        channel: { type: string }
+        mode: { type: string, enum: [ai, human] }
+        needs_human: { type: boolean }
+        handoff_reason: { type: [string, "null"] }
+        unread_count: { type: integer }
+        has_lead: { type: boolean }
+        booked: { type: boolean }
+        opted_out: { type: boolean }
+        language: { type: [string, "null"] }
+        summary: { type: [string, "null"] }
+        is_test: { type: boolean }
+        last_message_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        name: { type: [string, "null"] }
+        username: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        external_id: { type: [string, "null"] }
+        tags: { type: array, items: { type: string } }
+    Message:
+      type: object
+      required: [id, direction, sender, type, content, is_followup, created_at, has_trace]
+      properties:
+        id: { type: string, format: uuid }
+        direction: { type: string, enum: [in, out] }
+        sender: { type: string }
+        type: { type: string }
+        content: { type: string }
+        is_followup: { type: boolean }
+        created_at: { type: string, format: date-time }
+        has_trace: { type: boolean }
+    LeadSummary:
+      type: object
+      required: [id, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        request: { type: [string, "null"] }
+        status: { type: string, enum: [new, in_progress, won, lost] }
+        created_at: { type: string, format: date-time }
+    ConversationDetail:
+      type: object
+      required: [conversation, messages, leads, bookings, followups]
+      properties:
+        conversation: { $ref: "#/components/schemas/ConversationRecord" }
+        messages: { type: array, items: { $ref: "#/components/schemas/Message" } }
+        leads: { type: array, items: { $ref: "#/components/schemas/LeadSummary" } }
+        bookings:
+          type: array
+          items:
+            type: object
+            required: [id, starts_at, status]
+            properties:
+              id: { type: string, format: uuid }
+              service: { type: [string, "null"] }
+              starts_at: { type: string, format: date-time }
+              status: { type: string, enum: [confirmed, cancelled] }
+        followups:
+          type: array
+          items:
+            type: object
+            required: [id, step, run_at, status]
+            properties:
+              id: { type: string, format: uuid }
+              step: { type: integer }
+              run_at: { type: string, format: date-time }
+              status: { type: string }
+    Lead:
+      type: object
+      additionalProperties: true
+      required: [id, project_id, status, fields, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        conversation_id: { type: [string, "null"], format: uuid }
+        customer_id: { type: [string, "null"], format: uuid }
+        name: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        request: { type: [string, "null"] }
+        fields: { type: object, additionalProperties: true }
+        status: { type: string, enum: [new, in_progress, won, lost] }
+        channel: { type: [string, "null"] }
+        is_test: { type: [boolean, "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    LeadPatch:
+      type: object
+      description: Only the fields that are sent change.
+      properties:
+        status: { type: string, enum: [new, in_progress, won, lost] }
+        name: { type: string, maxLength: 120 }
+        phone: { type: string, maxLength: 40 }
+        request: { type: string, maxLength: 1000 }
+    Booking:
+      type: object
+      additionalProperties: true
+      required: [id, project_id, starts_at, ends_at, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        conversation_id: { type: [string, "null"], format: uuid }
+        service: { type: [string, "null"] }
+        customer_name: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        status: { type: string, enum: [confirmed, cancelled] }
+        created_at: { type: string, format: date-time }
+    Slot:
+      type: object
+      required: [starts_at, local, range, label]
+      properties:
+        starts_at: { type: string, format: date-time }
+        local: { type: string }
+        range: { type: string, examples: ["09:00-09:30"] }
+        label: { type: string }
+    BookingsResponse:
+      type: object
+      required: [bookings, slots, ical_url]
+      properties:
+        bookings: { type: array, items: { $ref: "#/components/schemas/Booking" } }
+        slots: { type: array, items: { $ref: "#/components/schemas/Slot" } }
+        ical_url: { type: [string, "null"] }
+    Analytics:
+      type: object
+      required: [days, totals, perDay, leadsPerDay]
+      properties:
+        days: { type: integer }
+        totals:
+          type: object
+          required: [incoming, bot, followups, night, cost, conversations, leads, bookings, handoffs, medianResponseSeconds, avgResponseSeconds]
+          properties:
+            incoming: { type: integer }
+            bot: { type: integer }
+            followups: { type: integer }
+            night: { type: integer }
+            cost: { type: number }
+            conversations: { type: integer }
+            leads: { type: integer }
+            bookings: { type: integer }
+            handoffs: { type: integer }
+            medianResponseSeconds: { type: [number, "null"] }
+            avgResponseSeconds: { type: [number, "null"] }
+        perDay: { type: array, items: { type: object, additionalProperties: true } }
+        leadsPerDay: { type: array, items: { type: object, additionalProperties: true } }
+    UsageResponse:
+      type: object
+      required: [today, history, byConversation, has_own_api_key]
+      properties:
+        today: { $ref: "#/components/schemas/UsageToday" }
+        history: { type: array, items: { type: object, additionalProperties: true } }
+        byConversation: { type: array, items: { type: object, additionalProperties: true } }
+        has_own_api_key: { type: boolean }

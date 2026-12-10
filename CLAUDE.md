@@ -9,6 +9,7 @@ AI sales assistant for messengers (Telegram, WhatsApp, Instagram, Messenger, ema
 ```bash
 npm run typecheck      # next typegen + tsc --noEmit (typegen creates the PageProps types a fresh checkout lacks)
 npm run lint           # eslint (no `any`)
+npm run api:check      # src/lib/api-types.ts must match docs/specs/openapi.yaml (npm run api:types regenerates)
 npm run i18n:check     # en/kk/ru dictionaries must have identical keys
 npm test               # vitest, needs Postgres: slotflow_test (see tests/setup.ts)
 npx next build
@@ -28,7 +29,7 @@ npm run dev:all        # web :3000 + worker
 1. **Issue first.** Every change starts from a labeled GitHub Issue (labels: `product`, `spec`, `feature`, `bug`, `ai-agent`, `skills`, `e2e-test`, `integration-test`, `load-test`, `infra`, `security`, `phone-triggered`, ...). Work on a branch, never push to `main` directly; the PR says `Closes #<n>`.
 2. **No secrets in git.** Never commit `.env*` (only `.env.example`), keys, tokens or passwords. CI runs gitleaks on the full history. `ENCRYPTION_KEY` must never be renamed or changed once data exists.
 3. **Tests prove it.** New behaviour needs a test; external services are tested against injected fakes (`setSheetsFetch`, `setAmoFetch`, ...), never live networks. A bug gets a failing reproducing test first.
-4. **Contract changes** update `docs/specs/` (and `openapi.yaml` once it exists) in the same PR; migrations are forward-only.
+4. **Contract changes** update `docs/specs/openapi.yaml` in the same PR and run `npm run api:types` (CI runs `npm run api:check` and `tests/openapi.test.ts`); migrations are forward-only.
 5. **Three languages.** Add every new string to en, kk and ru.
 
 ## Conventions

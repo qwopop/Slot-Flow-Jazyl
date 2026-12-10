@@ -1,0 +1,189 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import Ajv2020 from "ajv/dist/2020";
+import addFormats from "ajv-formats";
+import { validate as validateOpenApi } from "@readme/openapi-parser";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import { GET as healthGet } from "@/app/api/health/route";
+import { GET as statsGet } from "@/app/api/stats/route";
+import { GET as captchaGet } from "@/app/api/captcha/route";
+import { GET as v1Get, PATCH as v1Patch } from "@/app/api/v1/[...path]/route";
+import { GET as widgetGet } from "@/app/api/widget/[key]/route";
+import { ADMIN_ROUTE_KEYS, dispatchAdmin } from "@/server/admin-api";
+import { handleTelegramWebhook } from "@/server/channels/telegram-service";
+import { closeSql, sql } from "@/server/db";
+import { freeSlots } from "@/server/engine/booking";
+import { getProject } from "@/server/projects";
+import { V1_ROUTES } from "@/server/v1-routes";
+import { captureTelegram, drain, makeProject, resetDb, tgUpdate } from "./helpers";
+
+afterAll(closeSql);
+beforeEach(resetDb);
+
+const SPEC_PATH = join(process.cwd(), "docs/specs/openapi.yaml");
+const spec = parse(readFileSync(SPEC_PATH, "utf8")) as { paths: Record<string, Record<string, unknown>>; components: { schemas: Record<string, unknown> } };
+const METHODS = ["get", "post", "put", "patch", "delete"];
+
+/** "METHOD /path" for every operation in the spec, optionally limited to a path prefix. */
+function specOps(filter: (path: string) => boolean): string[] {
+  return Object.entries(spec.paths)
+    .filter(([path]) => filter(path))
+    .flatMap(([path, item]) => METHODS.filter((m) => m in item).map((m) => `${m.toUpperCase()} ${path}`))
+    .sort();
+}
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    return statSync(full).isDirectory() ? walk(full) : [full];
+  });
+}
+
+describe("OpenAPI contract: the document itself", () => {
+  it("is a valid OpenAPI 3.1 document", async () => {
+    const result = await validateOpenApi(SPEC_PATH);
+    expect(result.valid, JSON.stringify((result as { errors?: unknown }).errors ?? [])).toBe(true);
+    expect((spec as unknown as { openapi: string }).openapi).toBe("3.1.0");
+  });
+
+  it("gives every operation a unique operationId", () => {
+    const ids: string[] = [];
+    for (const item of Object.values(spec.paths)) for (const m of METHODS) if (m in item) ids.push((item[m] as { operationId?: string }).operationId ?? "");
+    expect(ids.every(Boolean)).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("OpenAPI contract: routes in code == routes in the spec (no drift)", () => {
+  it("every Next.js route handler is documented, and nothing documented is missing in code", () => {
+    const root = join(process.cwd(), "src/app/api");
+    const inCode: string[] = [];
+    for (const file of walk(root).filter((f) => f.endsWith(`${sep}route.ts`))) {
+      const urlPath = "/api/" + relative(root, file).split(sep).slice(0, -1).join("/").replace(/\[([^\].]+)\]/g, "{$1}");
+      if (urlPath.includes("[...")) continue; // catch-all routes (v1, admin) are checked against their route tables below
+      const source = readFileSync(file, "utf8");
+      for (const m of source.matchAll(/export\s+(?:async\s+function|function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b/g)) inCode.push(`${m[1]} ${urlPath}`);
+    }
+    const documented = specOps((p) => !p.startsWith("/api/v1/") && !p.startsWith("/api/admin/"));
+    expect(inCode.sort()).toEqual(documented);
+  });
+
+  it("the owner REST API (/api/v1) lists exactly the routes the code allows", () => {
+    const inCode = V1_ROUTES.map(([m, pattern]) => `${m} /api/v1/${pattern.replace(/:id/g, "{id}")}`).sort();
+    expect(specOps((p) => p.startsWith("/api/v1/"))).toEqual(inCode);
+  });
+
+  it("the dashboard API (/api/admin) lists exactly the routes of the admin route table", () => {
+    const inCode = ADMIN_ROUTE_KEYS.map((key) => {
+      const [m, pattern] = key.split(" ");
+      return `${m} /api/admin/${pattern.replace(/:id/g, "{id}")}`;
+    }).sort();
+    expect(specOps((p) => p.startsWith("/api/admin/"))).toEqual(inCode);
+  });
+});
+
+describe("OpenAPI contract: real responses match the documented schemas", () => {
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  addFormats(ajv);
+  ajv.addSchema({ $id: "spec", ...(spec as object) });
+  const schema = (name: string) => {
+    const v = ajv.getSchema(`spec#/components/schemas/${name}`);
+    if (!v) throw new Error(`schema ${name} not found in the spec`);
+    return v;
+  };
+  const conforms = (name: string, data: unknown) => {
+    const v = schema(name);
+    expect(v(data), `${name}: ${JSON.stringify(v.errors)}`).toBe(true);
+  };
+
+  type P = NonNullable<Awaited<ReturnType<typeof getProject>>>;
+  async function owner() {
+    captureTelegram();
+    const { project, channel, token } = await makeProject({ booking: true, prices: [["Haircut", "5000"]] });
+    const p = (await getProject(project.id)) as P;
+    await handleTelegramWebhook(channel.id, "whsecret", tgUpdate(555001, "I want to book an appointment"));
+    await drain();
+    const slots = await freeSlots(p, { days: 3, limit: 1 });
+    await handleTelegramWebhook(channel.id, "whsecret", tgUpdate(555001, `${slots[0].local} please, my name is Dana, phone +7 701 000 00 00`));
+    await drain();
+    const [conv] = await sql`SELECT id, customer_id FROM conversations WHERE project_id = ${p.id}`;
+    const [hasLead] = await sql`SELECT id FROM leads WHERE project_id = ${p.id} LIMIT 1`;
+    if (!hasLead) await sql`INSERT INTO leads (project_id, conversation_id, customer_id, name, phone, request) VALUES (${p.id}, ${conv.id}, ${conv.customer_id}, 'Dana', '+77010000000', 'haircut')`;
+    return { p, token, conversationId: conv.id as string };
+  }
+
+  const v1 = (token: string, method: "GET" | "PATCH", path: string, body?: unknown) => {
+    const req = new Request(`http://x/api/v1/${path}`, { method, headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    const ctx = { params: Promise.resolve({ path: path.split("?")[0].split("/") }) } as never;
+    return (method === "GET" ? v1Get : v1Patch)(req, ctx);
+  };
+
+  it("GET /api/v1/* returns what the spec says", async () => {
+    const { token, conversationId } = await owner();
+    const cases: [string, string][] = [
+      ["project", "ProjectResponse"],
+      ["bookings", "BookingsResponse"],
+      ["analytics", "Analytics"],
+      ["usage", "UsageResponse"],
+    ];
+    for (const [path, name] of cases) {
+      const res = await v1(token, "GET", path);
+      expect(res.status, path).toBe(200);
+      conforms(name, await res.json());
+    }
+    const list = await (await v1(token, "GET", "conversations")).json();
+    expect(list.length).toBeGreaterThan(0);
+    list.forEach((c: unknown) => conforms("ConversationSummary", c));
+    const detail = await (await v1(token, "GET", `conversations/${conversationId}`)).json();
+    conforms("ConversationDetail", detail);
+    expect(detail.messages.length).toBeGreaterThan(0);
+    const leads = await (await v1(token, "GET", "leads")).json();
+    expect(leads.length).toBeGreaterThan(0);
+    leads.forEach((l: unknown) => conforms("Lead", l));
+    const bookings = await (await v1(token, "GET", "bookings")).json();
+    expect(bookings.bookings.length).toBeGreaterThan(0);
+  });
+
+  it("PATCH /api/v1/leads/{id} accepts the documented body and rejects an undocumented status", async () => {
+    const { token } = await owner();
+    const [lead] = await (await v1(token, "GET", "leads")).json();
+    const ok = await v1(token, "PATCH", `leads/${lead.id}`, { status: "won", name: "Dana K." });
+    expect(ok.status).toBe(200);
+    conforms("Ok", await ok.json());
+    const bad = await v1(token, "PATCH", `leads/${lead.id}`, { status: "maybe" });
+    expect(bad.status).toBe(400);
+    conforms("Error", await bad.json());
+  });
+
+  it("errors use the documented shape (missing token, unknown route)", async () => {
+    const noToken = await v1Get(new Request("http://x/api/v1/project"), { params: Promise.resolve({ path: ["project"] }) } as never);
+    expect(noToken.status).toBe(401);
+    conforms("Error", await noToken.json());
+    const unknown = await v1Get(new Request("http://x/api/v1/secrets"), { params: Promise.resolve({ path: ["secrets"] }) } as never);
+    expect(unknown.status).toBe(404);
+    conforms("Error", await unknown.json());
+  });
+
+  it("public endpoints return the documented shapes", async () => {
+    conforms("Health", await (await healthGet()).json());
+    conforms("Stats", await (await statsGet()).json());
+    conforms("Captcha", await (await captchaGet()).json());
+  });
+
+  it("the widget endpoint returns the documented settings", async () => {
+    const { p } = await owner();
+    const res = await dispatchAdmin(new Request("http://x/api/admin/channels/web", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) }), p, ["channels", "web"]);
+    const key = (await res.json()).public_key as string;
+    expect(key).toBeTruthy();
+    const widget = await widgetGet(new Request(`http://x/api/widget/${key}`), { params: Promise.resolve({ key }) });
+    expect(widget.status).toBe(200);
+    conforms("WidgetState", await widget.json());
+  });
+
+  it("the gate itself works: a response with a missing or renamed field fails validation", () => {
+    expect(schema("ProjectResponse")({})).toBe(false);
+    expect(schema("Lead")({ id: "x" })).toBe(false);
+    expect(schema("Health")({ time: "2026-12-10T00:00:00Z", ai: "mock", database: "ok", status: "fine" })).toBe(false);
+  });
+});
