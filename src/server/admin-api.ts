@@ -41,7 +41,8 @@ const projectPatch = z
         return false;
       }
     }, "invalid timezone"),
-    model: z.enum(MODELS.map((m) => m.id) as [string, ...string[]]),
+    // Built-in models, plus whatever DEFAULT_MODEL is (e.g. an OpenRouter id like "openai/gpt-4.1-mini").
+    model: z.string().refine((m) => MODELS.some((x) => x.id === m) || m === env.defaultModel, "invalid model"),
     prompt: z.string().max(100_000),
     business_info: z.record(z.string(), z.string().max(2000)),
     tone: z.string().max(200),
