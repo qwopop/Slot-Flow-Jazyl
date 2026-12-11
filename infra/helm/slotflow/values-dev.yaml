@@ -1,0 +1,17 @@
+environment: dev
+config:
+  APP_URL: "https://dev.jazyl.kz"
+  REPLY_PACING: "off"
+  OTEL_TRACES_SAMPLER_ARG: "1"
+web:
+  replicas: 1
+  autoscaling: { enabled: true, minReplicas: 1, maxReplicas: 3, targetCPUUtilizationPercentage: 70 }
+  pdb: { minAvailable: 0 }
+worker:
+  autoscaling: { enabled: false }
+  pdb: { minAvailable: 0 }
+ingress:
+  enabled: true
+  clusterIssuer: letsencrypt-prod
+  hosts: { app: dev.jazyl.kz, api: "" }
+  tlsSecretName: slotflow-dev-tls

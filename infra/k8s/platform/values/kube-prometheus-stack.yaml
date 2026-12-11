@@ -1,0 +1,55 @@
+# Metrics (Prometheus), alerting (Alertmanager -> Telegram) and Grafana with Loki + Tempo data sources.
+fullnameOverride: kps
+crds: { enabled: false }   # owned by the prometheus-operator-crds release (installed first)
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    enableRemoteWriteReceiver: true        # the OTel Collector pushes application metrics here
+    enableFeatures: [exemplar-storage]     # links metric points to Tempo traces
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 1536Mi } }
+alertmanager:
+  alertmanagerSpec:
+    # Telegram receiver config comes from a Secret (bot token never in git); see observability/alertmanager-telegram.yaml
+    alertmanagerConfigSelector: { matchLabels: { slotflow.kz/alerting: "true" } }
+    alertmanagerConfigMatcherStrategy: { type: None }
+grafana:
+  adminUser: admin
+  admin: { existingSecret: grafana-admin, userKey: admin-user, passwordKey: admin-password }
+  defaultDashboardsTimezone: Asia/Almaty
+  sidecar:
+    dashboards: { enabled: true, label: grafana_dashboard, searchNamespace: ALL }
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      url: http://loki-gateway.observability
+      jsonData:
+        derivedFields:
+          - { name: trace_id, matcherRegex: '"trace_id":"(\w+)"', url: "$${__value.raw}", datasourceUid: tempo }
+    - name: Tempo
+      uid: tempo
+      type: tempo
+      url: http://tempo.observability:3200
+      jsonData:
+        tracesToLogsV2: { datasourceUid: loki, filterByTraceID: true, spanStartTimeShift: "-5m", spanEndTimeShift: "5m" }
+        serviceMap: { datasourceUid: prometheus }
+        nodeGraph: { enabled: true }
+  # obs.<domain>: Grafana behind its own login (no anonymous access, no self sign-up), TLS from cert-manager.
+  grafana.ini:
+    auth.anonymous: { enabled: false }
+    users: { allow_sign_up: false }
+    security: { cookie_secure: true, disable_gravatar: true }
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      traefik.ingress.kubernetes.io/router.entrypoints: websecure
+      traefik.ingress.kubernetes.io/router.tls: "true"
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }

@@ -1,0 +1,5 @@
+# AKS: Azure load balancer in front, two replicas spread over nodes, a PDB so node upgrades never drop the edge.
+deployment: { replicas: 2 }
+podDisruptionBudget: { enabled: true, minAvailable: 1 }
+service:
+  spec: { type: LoadBalancer, externalTrafficPolicy: Local }

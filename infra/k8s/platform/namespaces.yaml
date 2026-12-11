@@ -1,0 +1,46 @@
+# dev and prod are separate namespaces with their own quotas (3.4: strict dev/prod separation).
+apiVersion: v1
+kind: Namespace
+metadata: { name: slotflow-dev, labels: { slotflow.kz/environment: dev } }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: slotflow-prod, labels: { slotflow.kz/environment: prod } }
+
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: observability }
+# Quotas cap what each environment may reserve. CPU limits are deliberately not required (they cause throttling
+# under bursts); memory limits are, because an over-commit there means OOM kills. The LimitRange fills in defaults
+# for containers that set nothing (operator-injected init containers, for example).
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata: { name: quota, namespace: slotflow-dev }
+spec:
+  hard: { requests.cpu: "3", requests.memory: 6Gi, limits.memory: 10Gi, pods: "30" }
+---
+apiVersion: v1
+kind: LimitRange
+metadata: { name: defaults, namespace: slotflow-dev }
+spec:
+  limits:
+    - type: Container
+      defaultRequest: { cpu: 50m, memory: 64Mi }
+      default: { memory: 256Mi }
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata: { name: quota, namespace: slotflow-prod }
+spec:
+  hard: { requests.cpu: "8", requests.memory: 16Gi, limits.memory: 24Gi, pods: "60" }
+---
+apiVersion: v1
+kind: LimitRange
+metadata: { name: defaults, namespace: slotflow-prod }
+spec:
+  limits:
+    - type: Container
+      defaultRequest: { cpu: 50m, memory: 64Mi }
+      default: { memory: 256Mi }

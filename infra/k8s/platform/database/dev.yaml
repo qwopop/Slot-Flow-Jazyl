@@ -1,0 +1,97 @@
+# CloudNativePG: Postgres 16 with pgvector, one cluster per environment (dev and prod never share data).
+# The app talks to the PgBouncer Pooler (transaction mode, ADR-0007); migrations use the -rw service directly.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: slotflow-db
+  namespace: slotflow-dev
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.16-standard-bookworm@sha256:c95981f4c434a58bd28e8cbc9fa17891d195c042fc5b9b54259d7d666b4772ae
+  primaryUpdateStrategy: unsupervised
+  enablePDB: true
+  storage: { size: 5Gi }
+  walStorage: { size: 2Gi }
+  bootstrap:
+    initdb:
+      database: slotflow
+      owner: slotflow
+      postInitApplicationSQL:
+        - CREATE EXTENSION IF NOT EXISTS vector
+  postgresql:
+    parameters:
+      max_connections: "100"
+      shared_buffers: 128MB
+      log_min_duration_statement: "500"
+      pg_stat_statements.max: "5000"
+      pg_stat_statements.track: all
+    shared_preload_libraries: [pg_stat_statements]
+  monitoring:
+    enablePodMonitor: true
+    customQueriesConfigMap:
+      - { name: slotflow-queue-metrics, key: queries }
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: slotflow-db-pooler-rw
+  namespace: slotflow-dev
+spec:
+  cluster: { name: slotflow-db }
+  instances: 1
+  type: rw
+  pgbouncer:
+    poolMode: transaction
+    parameters:
+      max_client_conn: "500"
+      default_pool_size: "20"
+      reserve_pool_size: "5"
+      max_prepared_statements: "200"
+      server_idle_timeout: "300"
+  monitoring:
+    enablePodMonitor: true
+  template:
+    metadata: { labels: { app.kubernetes.io/component: pooler } }
+    spec:
+      containers:
+        - name: pgbouncer
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 128Mi }
+---
+# Queue and worker health as Prometheus metrics, read straight from the jobs table by the CNPG exporter, so they exist
+# even when the worker is down (which is exactly when they matter). Exposed as cnpg_slotflow_queue_* and
+# cnpg_slotflow_worker_*. One ConfigMap per environment namespace (the Cluster references it by name).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: slotflow-queue-metrics
+  namespace: slotflow-dev
+  labels: { cnpg.io/reload: "" }
+data:
+  queries: |
+    slotflow_queue:
+      target_databases: ["slotflow"]
+      query: |
+        SELECT
+          (SELECT count(*) FROM jobs WHERE status = 'pending' AND run_at <= now()) AS due,
+          (SELECT count(*) FROM jobs WHERE status = 'running') AS running,
+          (SELECT COALESCE(EXTRACT(EPOCH FROM now() - min(run_at)), 0) FROM jobs WHERE status = 'pending' AND run_at <= now()) AS oldest_due_seconds,
+          (SELECT count(*) FROM jobs WHERE status = 'failed' AND created_at > now() - interval '1 hour') AS failed_last_hour
+      metrics:
+        - due: { usage: GAUGE, description: "Jobs that are due and waiting for a worker" }
+        - running: { usage: GAUGE, description: "Jobs claimed by a worker" }
+        - oldest_due_seconds: { usage: GAUGE, description: "How long the oldest due job has waited" }
+        - failed_last_hour: { usage: GAUGE, description: "Jobs that ran out of attempts in the last hour" }
+    slotflow_worker:
+      target_databases: ["slotflow"]
+      query: |
+        SELECT COALESCE((SELECT EXTRACT(EPOCH FROM now() - beat_at) FROM heartbeats WHERE name = 'worker'), 1e9) AS heartbeat_age_seconds
+      metrics:
+        - heartbeat_age_seconds: { usage: GAUGE, description: "Seconds since the worker's last heartbeat" }

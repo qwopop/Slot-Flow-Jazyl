@@ -1,0 +1,109 @@
+# SLOs and alerts for SlotFlow (docs/infra/SLO.md). Recording rules first, alerts built on them.
+# Availability SLO 99.5 % of edge requests without a 5xx over 30 days -> error budget 0.5 %.
+# Burn-rate alerts follow the multi-window pattern from the Google SRE workbook (page: 14.4x over 1h and 5m).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: slotflow-slo
+  namespace: observability
+  labels: { release: kube-prometheus-stack }
+spec:
+  groups:
+    - name: slotflow.recording
+      interval: 30s
+      rules:
+        # Edge traffic per environment, from Traefik's service metrics (service = <namespace>-<svc>-<port>@kubernetes).
+        - record: slotflow:requests:rate5m
+          expr: sum by (env) (label_replace(rate(traefik_service_requests_total{service=~"slotflow-(dev|prod)-.*-web-.*"}[5m]), "env", "$1", "service", "slotflow-(dev|prod)-.*"))
+        - record: slotflow:errors:rate5m
+          expr: sum by (env) (label_replace(rate(traefik_service_requests_total{service=~"slotflow-(dev|prod)-.*-web-.*", code=~"5.."}[5m]), "env", "$1", "service", "slotflow-(dev|prod)-.*"))
+        - record: slotflow:error_ratio:rate5m
+          expr: slotflow:errors:rate5m / clamp_min(slotflow:requests:rate5m, 1e-9)
+        - record: slotflow:error_ratio:rate30m
+          expr: |
+            sum by (env) (label_replace(rate(traefik_service_requests_total{service=~"slotflow-(dev|prod)-.*-web-.*", code=~"5.."}[30m]), "env", "$1", "service", "slotflow-(dev|prod)-.*"))
+            / clamp_min(sum by (env) (label_replace(rate(traefik_service_requests_total{service=~"slotflow-(dev|prod)-.*-web-.*"}[30m]), "env", "$1", "service", "slotflow-(dev|prod)-.*")), 1e-9)
+        - record: slotflow:error_ratio:rate1h
+          expr: |
+            sum by (env) (label_replace(rate(traefik_service_requests_total{service=~"slotflow-(dev|prod)-.*-web-.*", code=~"5.."}[1h]), "env", "$1", "service", "slotflow-(dev|prod)-.*"))
+            / clamp_min(sum by (env) (label_replace(rate(traefik_service_requests_total{service=~"slotflow-(dev|prod)-.*-web-.*"}[1h]), "env", "$1", "service", "slotflow-(dev|prod)-.*")), 1e-9)
+        - record: slotflow:error_ratio:rate6h
+          expr: |
+            sum by (env) (label_replace(rate(traefik_service_requests_total{service=~"slotflow-(dev|prod)-.*-web-.*", code=~"5.."}[6h]), "env", "$1", "service", "slotflow-(dev|prod)-.*"))
+            / clamp_min(sum by (env) (label_replace(rate(traefik_service_requests_total{service=~"slotflow-(dev|prod)-.*-web-.*"}[6h]), "env", "$1", "service", "slotflow-(dev|prod)-.*")), 1e-9)
+        - record: slotflow:latency_seconds:p95_5m
+          expr: histogram_quantile(0.95, sum by (env, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{service=~"slotflow-(dev|prod)-.*-web-.*"}[5m]), "env", "$1", "service", "slotflow-(dev|prod)-.*")))
+        - record: slotflow:latency_seconds:p99_5m
+          expr: histogram_quantile(0.99, sum by (env, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{service=~"slotflow-(dev|prod)-.*-web-.*"}[5m]), "env", "$1", "service", "slotflow-(dev|prod)-.*")))
+
+    - name: slotflow.alerts
+      rules:
+        - alert: SlotflowDown
+          expr: sum by (namespace) (kube_deployment_status_replicas_available{namespace=~"slotflow-(dev|prod)", deployment=~".*-web"}) == 0
+          for: 2m
+          labels: { severity: page }
+          annotations:
+            summary: "SlotFlow web is down in {{ $labels.namespace }}: no available pods"
+            runbook: "docs/infra/RUNBOOKS.md#slotflowdown"
+        - alert: SlotflowErrorBudgetFastBurn
+          expr: slotflow:error_ratio:rate1h > (14.4 * 0.005) and slotflow:error_ratio:rate5m > (14.4 * 0.005)
+          for: 2m
+          labels: { severity: page }
+          annotations:
+            summary: "{{ $labels.env }}: 5xx ratio {{ $value | humanizePercentage }} burns the monthly error budget in about two days"
+            runbook: "docs/infra/RUNBOOKS.md#slotflowerrorbudgetburn"
+        - alert: SlotflowErrorBudgetSlowBurn
+          expr: slotflow:error_ratio:rate6h > (6 * 0.005) and slotflow:error_ratio:rate30m > (6 * 0.005)
+          for: 15m
+          labels: { severity: ticket }
+          annotations:
+            summary: "{{ $labels.env }}: elevated 5xx ratio for hours ({{ $value | humanizePercentage }})"
+            runbook: "docs/infra/RUNBOOKS.md#slotflowerrorbudgetburn"
+        - alert: SlotflowLatencyP95High
+          expr: slotflow:latency_seconds:p95_5m > 1 and slotflow:requests:rate5m > 0.1
+          for: 10m
+          labels: { severity: page }
+          annotations:
+            summary: "{{ $labels.env }}: p95 latency {{ $value | humanizeDuration }} is above the 1 s SLO"
+            runbook: "docs/infra/RUNBOOKS.md#slotflowlatencyp95high"
+        - alert: SlotflowQueueBacklog
+          expr: max by (namespace) (cnpg_slotflow_queue_oldest_due_seconds) > 120
+          for: 5m
+          labels: { severity: page }
+          annotations:
+            summary: "{{ $labels.namespace }}: customers are waiting, the oldest due job is {{ $value | humanizeDuration }} old"
+            runbook: "docs/infra/RUNBOOKS.md#slotflowqueuebacklog"
+        - alert: SlotflowWorkerStalled
+          expr: min by (namespace) (cnpg_slotflow_worker_heartbeat_age_seconds) > 120
+          for: 3m
+          labels: { severity: page }
+          annotations:
+            summary: "{{ $labels.namespace }}: no worker heartbeat for {{ $value | humanizeDuration }}"
+            runbook: "docs/infra/RUNBOOKS.md#slotflowworkerstalled"
+        - alert: SlotflowJobsFailing
+          expr: max by (namespace) (cnpg_slotflow_queue_failed_last_hour) > 10
+          for: 10m
+          labels: { severity: ticket }
+          annotations:
+            summary: "{{ $labels.namespace }}: {{ $value }} jobs ran out of retries in the last hour"
+            runbook: "docs/infra/RUNBOOKS.md#slotflowjobsfailing"
+        - alert: SlotflowDatabaseDown
+          expr: max by (namespace) (cnpg_collector_up{namespace=~"slotflow-(dev|prod)"}) == 0
+          for: 2m
+          labels: { severity: page }
+          annotations:
+            summary: "{{ $labels.namespace }}: Postgres is not answering"
+            runbook: "docs/infra/RUNBOOKS.md#slotflowdatabasedown"
+        - alert: SlotflowDatabaseDiskFilling
+          expr: kubelet_volume_stats_available_bytes{namespace=~"slotflow-(dev|prod)", persistentvolumeclaim=~"slotflow-db-.*"} / kubelet_volume_stats_capacity_bytes < 0.15
+          for: 10m
+          labels: { severity: ticket }
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}: less than 15 % disk left"
+            runbook: "docs/infra/RUNBOOKS.md#slotflowdatabasediskfilling"
+        - alert: SlotflowPodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"slotflow-(dev|prod)"}[15m]) > 3
+          labels: { severity: ticket }
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $value }} times in 15 minutes"
+            runbook: "docs/infra/RUNBOOKS.md#slotflowpodcrashlooping"

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: slotflow
+description: SlotFlow web app and worker (Next.js standalone + background worker) with probes, HPA, PDB and a pre-deploy migration Job
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
