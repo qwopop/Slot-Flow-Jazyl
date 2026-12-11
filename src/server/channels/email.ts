@@ -8,6 +8,7 @@ import { isImplicitTls, mailPreset } from "@/lib/email-presets";
 import { decrypt, encrypt } from "../crypto";
 import { sql } from "../db";
 import { env } from "../env";
+import { jittered, loadTestMode } from "../load-test";
 import { ingest } from "../engine/pipeline";
 import { HttpError } from "../http";
 import { log, reportError } from "../logger";
@@ -60,8 +61,15 @@ export function setEmailOverride(o: Overrides | null) {
   overrides.smtp = o?.smtp;
 }
 
+let fakeMailSeq = 0;
 function smtpTransport(c: EmailCreds): MailTransport {
   if (overrides.smtp) return overrides.smtp(c);
+  // Load-test mode: mail is "sent" after an SMTP-like delay and never leaves the process.
+  if (loadTestMode())
+    return {
+      sendMail: async () => (await jittered(200), { messageId: `<load-test-${++fakeMailSeq}@slotflow.invalid>` }),
+      verify: async () => true,
+    };
   return nodemailer.createTransport({
     host: c.smtpHost,
     port: c.smtpPort,

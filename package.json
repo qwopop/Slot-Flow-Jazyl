@@ -11,6 +11,7 @@
     "build:worker": "node scripts/build-worker.mjs",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx --tsconfig tsconfig.json scripts/seed.ts",
+    "loadtest:seed": "tsx --tsconfig tsconfig.json scripts/seed-load-test.ts",
     "i18n:check": "tsx --tsconfig tsconfig.json scripts/check-i18n.ts",
     "lint:baseline": "node scripts/complexity-baseline.mjs",
     "knip": "knip --no-progress",
