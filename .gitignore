@@ -46,3 +46,6 @@ evals/last-report.json
 
 .worktrees/
 orchestrator/runs/
+e2e/.seed.json
+test-results/
+playwright-report/
