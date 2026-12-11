@@ -11,6 +11,6 @@ Deliverables for Part 3 (`infra`, `observability` and `security` labels). Terraf
 | `SLO.md` | service level objectives and the alerts built on them | done (#52) |
 | `logging.md` | log and trace fields, redaction, retention | done (#35) |
 | `postmortem-01.md` | blameless postmortem from a game-day drill | todo |
-| `backup-restore-drill.md` | proof that a restore works | todo |
+| `backup-restore-drill.md` | how backups work, the restore drill with timings and results, restoring for real | done (#50) |
 | `finops.md` | idle vs. peak monthly cost | todo |
 | `dashboards/` | export of the SlotFlow RED + USE dashboard (live copy: `infra/k8s/platform/observability/`) | done (#51) |

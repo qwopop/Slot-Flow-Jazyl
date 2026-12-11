@@ -27,9 +27,15 @@ spec:
       pg_stat_statements.track: all
     shared_preload_libraries: [pg_stat_statements]
   monitoring:
-    enablePodMonitor: true
     customQueriesConfigMap:
       - { name: slotflow-queue-metrics, key: queries }
+  # Continuous WAL archiving plus base backups through the Barman Cloud plugin into ObjectStore slotflow-backups
+  # (Azure Blob on AKS, Azurite on kind). Point-in-time recovery to any second inside the retention window.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: slotflow-backups
   resources:
     requests: { cpu: 250m, memory: 768Mi }
     limits: { memory: 1536Mi }
@@ -54,8 +60,6 @@ spec:
       reserve_pool_size: "5"
       max_prepared_statements: "200"
       server_idle_timeout: "300"
-  monitoring:
-    enablePodMonitor: true
   template:
     metadata: { labels: { app.kubernetes.io/component: pooler } }
     spec:
@@ -95,3 +99,43 @@ data:
         SELECT COALESCE((SELECT EXTRACT(EPOCH FROM now() - beat_at) FROM heartbeats WHERE name = 'worker'), 1e9) AS heartbeat_age_seconds
       metrics:
         - heartbeat_age_seconds: { usage: GAUGE, description: "Seconds since the worker's last heartbeat" }
+---
+# Daily base backup at 02:00 Almaty time (21:00 UTC; six-field cron with seconds). `immediate` takes the first one
+# as soon as this is applied, so a fresh environment is never without a base backup.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: slotflow-db-daily
+  namespace: slotflow-prod
+spec:
+  schedule: "0 0 21 * * *"
+  immediate: true
+  backupOwnerReference: self
+  cluster: { name: slotflow-db }
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+---
+# Scrape targets for Prometheus (CNPG 1.31 deprecates the operator-managed PodMonitor): Postgres instances and the
+# PgBouncer pooler both expose metrics on the port named "metrics".
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: slotflow-db
+  namespace: slotflow-prod
+spec:
+  selector:
+    matchLabels: { cnpg.io/cluster: slotflow-db, cnpg.io/podRole: instance }
+  podMetricsEndpoints:
+    - port: metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: slotflow-db-pooler-rw
+  namespace: slotflow-prod
+spec:
+  selector:
+    matchLabels: { cnpg.io/podRole: pooler, cnpg.io/poolerName: slotflow-db-pooler-rw }
+  podMetricsEndpoints:
+    - port: metrics

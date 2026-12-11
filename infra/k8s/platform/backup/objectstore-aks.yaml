@@ -1,0 +1,28 @@
+# AKS: base backups and WAL go to the Terraform-managed storage account (output backup_container_url). The barman
+# sidecar authenticates with Workload Identity as id-slotflow-db-backup; install.sh annotates each cluster's service
+# account with its client id. The storage account only accepts the AKS subnet and admin IPs.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: slotflow-backups
+  namespace: slotflow-dev
+spec:
+  retentionPolicy: 14d
+  configuration:
+    destinationPath: ${BACKUP_CONTAINER_URL}/dev
+    azureCredentials: { inheritFromAzureAD: true }
+    wal: { compression: gzip, maxParallel: 2 }
+    data: { compression: gzip, jobs: 2 }
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: slotflow-backups
+  namespace: slotflow-prod
+spec:
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: ${BACKUP_CONTAINER_URL}/prod
+    azureCredentials: { inheritFromAzureAD: true }
+    wal: { compression: gzip, maxParallel: 4 }
+    data: { compression: gzip, jobs: 2 }

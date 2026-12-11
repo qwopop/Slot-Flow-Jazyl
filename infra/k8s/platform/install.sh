@@ -49,6 +49,8 @@ install traefik traefik/traefik 43.2.0 traefik "$V/traefik.yaml" "$V/traefik-$TA
 "$KUBECTL" apply -f "$DIR/issuers-$TARGET.yaml"
 
 install cnpg cnpg/cloudnative-pg 0.30.0 cnpg-system "$V/cnpg.yaml"
+# Backups and point-in-time recovery (CNPG-I plugin; the in-tree barmanObjectStore is deprecated). Needs cert-manager.
+install plugin-barman-cloud cnpg/plugin-barman-cloud 0.9.0 cnpg-system
 
 # Grafana admin password: generated once in the cluster, never in git.
 "$KUBECTL" -n observability get secret grafana-admin >/dev/null 2>&1 || \
@@ -71,9 +73,25 @@ else
   install external-secrets external-secrets/external-secrets 2.15.0 external-secrets "$V/external-secrets.yaml"
 fi
 
-# Database (CloudNativePG cluster + PgBouncer pooler) and the alert rules / dashboards.
+# Backup target first (the clusters archive WAL to it from their first minute), then the databases.
+if [ "$TARGET" = aks ]; then
+  : "${BACKUP_CONTAINER_URL:?export BACKUP_CONTAINER_URL=$(terraform -chdir=infra/terraform output -raw backup_container_url)}"
+  : "${DB_BACKUP_CLIENT_ID:?export DB_BACKUP_CLIENT_ID=$(terraform -chdir=infra/terraform output -raw db_backup_client_id)}"
+  envsubst '${BACKUP_CONTAINER_URL}' < "$DIR/backup/objectstore-aks.yaml" | "$KUBECTL" apply -f -
+else
+  "$DIR/backup/azurite-kind.sh"
+  "$KUBECTL" apply -f "$DIR/backup/azurite-kind.yaml"
+fi
+
+# Database (CloudNativePG cluster + PgBouncer pooler + daily backup) and the alert rules / dashboards.
 "$KUBECTL" apply -f "$DIR/database/dev.yaml"
 [ "$TARGET" = aks ] && "$KUBECTL" apply -f "$DIR/database/prod.yaml"
+if [ "$TARGET" = aks ]; then
+  # Workload Identity for the barman sidecar: the cluster's service account carries the backup identity's client id.
+  for ns in slotflow-dev slotflow-prod; do
+    "$KUBECTL" -n "$ns" patch cluster slotflow-db --type merge -p "{\"spec\":{\"serviceAccountTemplate\":{\"metadata\":{\"annotations\":{\"azure.workload.identity/client-id\":\"$DB_BACKUP_CLIENT_ID\"}}},\"inheritedMetadata\":{\"labels\":{\"azure.workload.identity/use\":\"true\"}}}}"
+  done
+fi
 if [ -d "$DIR/observability" ]; then "$KUBECTL" apply -f "$DIR/observability/"; fi
 # Phone alerts need the team's Telegram chat id and a bot-token Secret (see alerting/telegram.yaml).
 if [ -n "${TELEGRAM_ALERT_CHAT_ID:-}" ]; then
