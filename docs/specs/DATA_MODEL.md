@@ -393,6 +393,7 @@ Postgres-backed job queue (claimed with FOR UPDATE SKIP LOCKED): replies, follow
 | `last_error` | text | yes |  |  |
 | `locked_at` | timestamptz | yes |  |  |
 | `created_at` | timestamptz | no | `now()` |  |
+| `traceparent` | text | yes |  |  |
 
 Checks:
 

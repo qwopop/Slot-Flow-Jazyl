@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { currentTraceparent } from "./telemetry";
 
 export type JobType =
   | "reply"
@@ -21,8 +22,8 @@ export interface EnqueueOptions {
 /** Enqueue a job. With an idempotency key, a pending duplicate is not created (returns null). */
 export async function enqueue(type: JobType, payload: Record<string, unknown>, opts: EnqueueOptions = {}) {
   const rows = await sql`
-    INSERT INTO jobs (type, payload, run_at, idempotency_key, max_attempts)
-    VALUES (${type}, ${sql.json(payload)}::jsonb, ${opts.runAt ?? new Date()}, ${opts.idempotencyKey ?? null}, ${opts.maxAttempts ?? 5})
+    INSERT INTO jobs (type, payload, run_at, idempotency_key, max_attempts, traceparent)
+    VALUES (${type}, ${sql.json(payload)}::jsonb, ${opts.runAt ?? new Date()}, ${opts.idempotencyKey ?? null}, ${opts.maxAttempts ?? 5}, ${currentTraceparent()})
     ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL AND status = 'pending' DO NOTHING
     RETURNING id`;
   return rows[0]?.id ?? null;
@@ -45,6 +46,8 @@ export interface Job {
   payload: Record<string, unknown>;
   attempts: number;
   max_attempts: number;
+  /** W3C trace context of the request that enqueued the job (null when it was not traced). */
+  traceparent?: string | null;
 }
 
 /** Claim up to `limit` due jobs atomically. */
@@ -55,7 +58,7 @@ export async function claimJobs(limit = 10): Promise<Job[]> {
       SELECT id FROM jobs WHERE status = 'pending' AND run_at <= now()
       ORDER BY run_at LIMIT ${limit} FOR UPDATE SKIP LOCKED
     )
-    RETURNING id, type, payload, attempts, max_attempts`;
+    RETURNING id, type, payload, attempts, max_attempts, traceparent`;
   return rows as unknown as Job[];
 }
 

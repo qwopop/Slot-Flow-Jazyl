@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { env } from "./env";
+import { traceQuery } from "./telemetry";
 
 type Sql = ReturnType<typeof postgres>;
 
@@ -20,7 +21,7 @@ function getSql(): Sql {
 
 export const sql: Sql = new Proxy((() => {}) as unknown as Sql, {
   apply(_t, _this, args) {
-    return (getSql() as unknown as (...a: unknown[]) => unknown)(...args);
+    return traceQuery((getSql() as unknown as (...a: unknown[]) => unknown)(...args), args[0]);
   },
   get(_t, prop) {
     const s = getSql() as unknown as Record<string | symbol, unknown>;

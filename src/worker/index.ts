@@ -15,10 +15,12 @@ import { env } from "@/server/env";
 import { pollNotifyBotOnce } from "@/server/notify-bot";
 import { enqueue } from "@/server/queue";
 import { startDraining } from "@/server/lifecycle";
+import { startTelemetry } from "@/server/otel";
 import { markLoop, startHealthServer } from "./health";
 import { beat, recoverStuckJobs, tick } from "./run";
 
 let running = true;
+const telemetry = startTelemetry("slotflow-worker");
 
 async function main() {
   log.info("worker started", { telegram: env.telegramMode });
@@ -83,7 +85,8 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
-main().finally(() => {
+main().finally(async () => {
   health?.close();
+  await telemetry?.shutdown();
   log.info("worker stopped");
 });
