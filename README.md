@@ -31,6 +31,20 @@ flowchart LR
     O["Owner dashboard<br/>(Next.js, private admin link)"] <--> Q
 ```
 
+## Repository map (course deliverables)
+
+| Area | Where | Status |
+|---|---|---|
+| Specs: PRD, architecture, data model, OpenAPI, ADRs | `docs/specs/`, `docs/adr/` | done |
+| Product evidence: interview script, competitive teardown, anti-wrapper proof, unit economics | `docs/product/` | written; real interviews, validation proof and gstack outputs still to do by the team |
+| Agent harness: custom skills, orchestrator (graph, phone trigger, FinOps), evals | `.agents/skills/`, `orchestrator/`, `docs/agents/` | built and tested; no real run yet; GitHub skills inventory not started |
+| Quality gates: CI, lint ratchet, dead code, Semgrep, gitleaks, CodeQL, Trivy | `docs/infra/QUALITY_GATES.md`, `docs/infra/SECURITY_SCANNING.md` | done |
+| Tests: unit and integration (Vitest), red-team, evals, browser E2E (Playwright) | `tests/`, `e2e/`, `docs/infra/E2E.md` | done |
+| Load testing, IaC, Kubernetes, OpenTelemetry, backups, chaos, runbooks | `docs/load-testing/`, `infra/` | not started (deployment work) |
+| Defense deck and infographics | `presentation/` | not started; see `presentation/README.md` |
+
+Every change goes through a labeled GitHub Issue and its commit says `Closes #<n>`. See `CLAUDE.md` for the rules and `docs/agents/ORCHESTRATOR.md` for the agent flow.
+
 ## Stack
 
 Next.js 16 (App Router) · React 19 · Tailwind 4 · PostgreSQL 16 + pgvector · a Postgres job queue and a separate worker process · OpenAI over `fetch` (or an offline mock provider when no key is set).
