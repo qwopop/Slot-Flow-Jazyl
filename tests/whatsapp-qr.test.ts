@@ -57,6 +57,14 @@ const waitFor = async (cond: () => boolean | Promise<boolean>, ms = 10000) => {
   }
   throw new Error("waitFor timed out");
 };
+/** Run the worker until the bot has sent `n` messages: the reply job is queued a moment after the message is stored, so a single drain() can run before it exists. */
+const answered = async (sock: { sent: unknown[] }, n: number) => {
+  await waitFor(async () => {
+    await drain();
+    return sock.sent.length >= n;
+  });
+  await drain(); // and once more, so a duplicate reply would show up
+};
 const waState = async (projectId: string) => (await whatsappQrInfo(projectId)) as { enabled: boolean; state?: string; number?: string | null; qr?: string | null; last_error?: string | null };
 
 beforeEach(async () => {
@@ -267,7 +275,7 @@ describe("whatsapp qr conversations", () => {
     sock.emit("messages.upsert", { type: "notify", messages: [textMsg("IN1", "Здравствуйте! Сколько стоит стрижка бороды? Меня зовут Арман, +7 702 336 74 82")] });
     sock.emit("messages.upsert", { type: "notify", messages: [textMsg("IN1", "Здравствуйте! Сколько стоит стрижка бороды? Меня зовут Арман, +7 702 336 74 82")] }); // delivered twice
     await waitFor(async () => (await sql`SELECT 1 FROM messages WHERE project_id = ${project.id}`).length >= 1);
-    await drain();
+    await answered(sock, 1);
 
     expect(sock.sent.filter((s) => s.content.text)).toHaveLength(1);
     expect(sock.sent[0].jid).toBe(CUSTOMER);
@@ -283,7 +291,7 @@ describe("whatsapp qr conversations", () => {
     const { sock, ch } = await linked(project.id);
     sock.emit("messages.upsert", { type: "notify", messages: [textMsg("IN1", "Сколько стоит стрижка бороды?")] });
     await waitFor(async () => (await sql`SELECT 1 FROM messages WHERE project_id = ${project.id}`).length >= 1);
-    await drain();
+    await answered(sock, 1);
     expect(sock.sent).toHaveLength(1);
     const ownId = "BAE5SENT1";
 
