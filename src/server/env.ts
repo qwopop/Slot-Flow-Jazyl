@@ -116,6 +116,18 @@ export const env = {
   get whatsappQrMaxSessions() {
     return Math.max(1, num("WHATSAPP_QR_MAX_SESSIONS", 20));
   },
+  /** Port of the worker's probe server (/live, /ready); 0 switches it off. */
+  get workerHealthPort() {
+    return num("WORKER_HEALTH_PORT", 8081);
+  },
+  /** The worker counts as stuck (liveness fails) when its main loop has not turned for this long. */
+  get workerLivenessStaleMs() {
+    return Math.max(10, num("WORKER_LIVENESS_STALE_SECONDS", 120)) * 1000;
+  },
+  /** Longest a graceful worker shutdown may take before the process exits anyway (Kubernetes waits 30 s by default). */
+  get shutdownTimeoutMs() {
+    return Math.max(1, num("SHUTDOWN_TIMEOUT_SECONDS", 25)) * 1000;
+  },
   get sentryDsn() {
     return process.env.SENTRY_DSN || "";
   },

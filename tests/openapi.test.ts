@@ -6,6 +6,8 @@ import { validate as validateOpenApi } from "@readme/openapi-parser";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { GET as healthGet } from "@/app/api/health/route";
+import { GET as liveGet } from "@/app/api/live/route";
+import { GET as readyGet } from "@/app/api/ready/route";
 import { GET as statsGet } from "@/app/api/stats/route";
 import { GET as captchaGet } from "@/app/api/captcha/route";
 import { GET as v1Get, PATCH as v1Patch } from "@/app/api/v1/[...path]/route";
@@ -167,6 +169,8 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
 
   it("public endpoints return the documented shapes", async () => {
     conforms("Health", await (await healthGet()).json());
+    conforms("Live", await (await liveGet()).json());
+    conforms("Ready", await (await readyGet()).json());
     conforms("Stats", await (await statsGet()).json());
     conforms("Captcha", await (await captchaGet()).json());
   });
