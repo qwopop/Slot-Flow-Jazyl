@@ -85,6 +85,23 @@ This single-provider setup still works. For several providers at once with autom
 
 On `localhost` the app uses **polling**: the worker (`npm run dev:all` starts it) asks Telegram for new messages every ~1.5 seconds, so no tunnel or public URL is needed. On a public HTTPS `APP_URL` it switches to webhooks automatically. Force one with `TELEGRAM_MODE=polling` or `TELEGRAM_MODE=webhook`.
 
+### Run with Docker
+
+```bash
+docker build --target worker -t slotflow-worker:local .
+docker build --target web    -t slotflow-web:local .
+docker compose up            # Postgres + migrations + web on :3000 + worker
+```
+
+The compose file uses the mock AI and a throwaway encryption key, so it needs no secrets. Two images come from one `Dockerfile`:
+
+| Image | Contents | Size | Runs |
+|---|---|---|---|
+| `slotflow-web` | Next.js standalone server, static assets | ~410 MB | `node server.js` on :3000, health `/api/live` and `/api/ready` |
+| `slotflow-worker` | esbuild bundle of the worker and the migration runner, production `node_modules` without Next.js/React | ~400 MB | `node dist/worker.mjs`, health on :8081 (`/live`, `/ready`); `node dist/migrate.mjs` for migrations |
+
+Both images run as the unprivileged `node` user, use a digest-pinned `node:22-alpine` base, and contain no `.env` files. On SIGTERM the web server stops taking connections and finishes in-flight requests (Next exits with 143 by design), and the worker finishes its current batch and exits with 0.
+
 ## Configuration
 
 See `.env.example`. The important ones:
@@ -113,6 +130,7 @@ Secrets are never committed (`.env*` is git-ignored except `.env.example`).
 | `npm run dev` / `npm run worker` / `npm run dev:all` | web, worker, both |
 | `npm run build` | i18n check + production build |
 | `npm run db:migrate` | apply `db/migrations/*.sql` once each |
+| `npm run build:worker` | bundle the worker and migration runner into `dist/` (used by the worker image) |
 | `npm run i18n:check` | verify en/kk/ru have identical shape and placeholders |
 | `npm run typecheck`, `npm run lint` | static checks |
 | `npm test` | engine tests (needs the `slotflow_test` database with migrations applied) |

@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { reportError } from "./logger";
 
@@ -24,8 +23,9 @@ export class HttpError extends Error {
   }
 }
 
+// Standard Response (not NextResponse): this module is shared with the worker, which must not pull in Next.js.
 function jsonError(status: number, code: string, message?: string) {
-  return NextResponse.json({ error: code, message: message || code }, { status });
+  return Response.json({ error: code, message: message || code }, { status });
 }
 
 /** Wrap a route handler: maps HttpError/ZodError to JSON, reports everything else. */

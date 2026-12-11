@@ -8,6 +8,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Self-contained server for the Docker image (#32): .next/standalone/server.js with only the traced dependencies.
+  output: "standalone",
   serverExternalPackages: ["postgres", "unpdf", "mammoth", "imapflow", "mailparser", "nodemailer", "qrcode", "@whiskeysockets/baileys", "libsignal", "ws"],
   outputFileTracingIncludes: { "/[lang]/opengraph-image": ["./assets/fonts/**"] },
   turbopack: {
