@@ -24,6 +24,8 @@ resource "azurerm_subnet" "aks" {
   resource_group_name  = azurerm_resource_group.main.name
   virtual_network_name = azurerm_virtual_network.main.name
   address_prefixes     = ["10.40.0.0/20"]
+  # Pods reach Key Vault and the backup account over the Azure backbone, so both can deny the public internet.
+  service_endpoints = ["Microsoft.KeyVault", "Microsoft.Storage"]
 }
 
 # ---------- Registry ----------
@@ -48,8 +50,20 @@ resource "azurerm_kubernetes_cluster" "main" {
   workload_identity_enabled = true
   automatic_upgrade_channel = "patch"
   node_os_upgrade_channel   = "NodeImage"
-  local_account_disabled    = false
-  tags                      = local.tags
+  # Every kubectl call is an Entra ID identity checked by Azure RBAC; no shared admin kubeconfig exists.
+  local_account_disabled = true
+  tags                   = local.tags
+
+  azure_active_directory_role_based_access_control {
+    tenant_id          = data.azurerm_client_config.current.tenant_id
+    azure_rbac_enabled = true
+  }
+
+  # The API server answers only the admins' IPs (plus the cluster itself). GitHub Actions deploys with
+  # `az aks command invoke`, which runs inside the cluster through the Azure Resource Manager API.
+  api_server_access_profile {
+    authorized_ip_ranges = var.admin_ip_ranges
+  }
 
   default_node_pool {
     name                         = "system"
@@ -93,4 +107,12 @@ resource "azurerm_role_assignment" "aks_acr_pull" {
   role_definition_name             = "AcrPull"
   principal_id                     = azurerm_kubernetes_cluster.main.kubelet_identity[0].object_id
   skip_service_principal_aad_check = true
+}
+
+# People who run kubectl (kubelogin): whoever applies Terraform plus aks_admin_object_ids.
+resource "azurerm_role_assignment" "aks_admins" {
+  for_each             = toset(concat([data.azurerm_client_config.current.object_id], var.aks_admin_object_ids))
+  scope                = azurerm_kubernetes_cluster.main.id
+  role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
+  principal_id         = each.value
 }

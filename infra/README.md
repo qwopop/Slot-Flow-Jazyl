@@ -36,18 +36,27 @@ helm upgrade --install slotflow infra/helm/slotflow -n slotflow-dev \
 curl -k --resolve app.slotflow.localhost:8443:127.0.0.1 https://app.slotflow.localhost:8443/api/ready
 ```
 
-Grafana: `kubectl -n observability port-forward svc/kube-prometheus-stack-grafana 3001:80`, user `admin`, password
-`kubectl -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d`.
+Grafana: https://obs.slotflow.localhost:8443 (`--resolve` or a hosts entry for `obs.slotflow.localhost`), user `admin`,
+password `kubectl -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d`.
 
 ## Azure
 
+Copy `terraform/terraform.tfvars.example` to `terraform.tfvars` (git-ignored) and set `admin_ip_ranges` to the public
+IPs of the people who run `kubectl` or set secrets: only those reach the AKS API server, Key Vault and the backup
+storage. Pods reach Key Vault and storage from the AKS subnet. Cluster access is Entra ID only (no local admin
+kubeconfig), so install [`kubelogin`](https://azure.github.io/kubelogin/) once.
+
 ```bash
+az login
 cd infra/terraform/bootstrap && terraform init && terraform apply -var subscription_id=<id>   # once
 cd .. && terraform init -backend-config=backend.hcl && terraform apply                       # backend.hcl = bootstrap output
-az aks get-credentials -g rg-slotflow -n aks-slotflow
+az aks get-credentials -g rg-slotflow -n aks-slotflow && kubelogin convert-kubeconfig -l azurecli
 export ESO_CLIENT_ID=$(terraform output -raw external_secrets_client_id) KEY_VAULT_URI=$(terraform output -raw key_vault_uri)
 infra/k8s/platform/install.sh aks
 az keyvault secret set --vault-name <kv> --name prod-ENCRYPTION-KEY --value $(openssl rand -hex 32)   # and the other keys
 ```
 
-Images are pushed and the chart deployed by CI with OIDC (`terraform output github_client_id`), see #47.
+Images are pushed and the chart deployed by CI with OIDC (`terraform output github_client_id`), see #47. The API
+server does not accept CI's changing IPs, so the deploy step runs `helm` through `az aks command invoke`: a pod inside
+the cluster, started over the Azure Resource Manager API. CI's identity may do that and administer only the
+`slotflow-dev` and `slotflow-prod` namespaces.

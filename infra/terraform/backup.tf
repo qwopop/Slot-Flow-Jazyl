@@ -10,6 +10,13 @@ resource "azurerm_storage_account" "backup" {
   allow_nested_items_to_be_public = false
   shared_access_key_enabled       = false
   tags                            = local.tags
+  # Deny by default: CNPG writes from the AKS subnet (service endpoint). Storage IP rules take bare addresses for /32.
+  network_rules {
+    default_action             = "Deny"
+    bypass                     = ["AzureServices"]
+    ip_rules                   = [for r in var.admin_ip_ranges : trimsuffix(r, "/32")]
+    virtual_network_subnet_ids = [azurerm_subnet.aks.id]
+  }
   blob_properties {
     versioning_enabled = true
     delete_retention_policy { days = 14 }

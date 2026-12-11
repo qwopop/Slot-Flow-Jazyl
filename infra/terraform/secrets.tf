@@ -10,6 +10,13 @@ resource "azurerm_key_vault" "main" {
   purge_protection_enabled   = true
   soft_delete_retention_days = 30
   tags                       = local.tags
+  # Deny by default: External Secrets reads from the AKS subnet (service endpoint), people from admin_ip_ranges.
+  network_acls {
+    default_action             = "Deny"
+    bypass                     = "AzureServices"
+    ip_rules                   = var.admin_ip_ranges
+    virtual_network_subnet_ids = [azurerm_subnet.aks.id]
+  }
 }
 
 resource "azurerm_role_assignment" "kv_admin_me" {

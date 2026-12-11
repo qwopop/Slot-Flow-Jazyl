@@ -8,5 +8,9 @@ output "db_backup_client_id" { value = azurerm_user_assigned_identity.db_backup.
 output "backup_container_url" { value = "${azurerm_storage_account.backup.primary_blob_endpoint}${azurerm_storage_container.backup.name}" }
 output "github_client_id" {
   value       = azurerm_user_assigned_identity.github.client_id
-  description = "Set as AZURE_CLIENT_ID in the GitHub repository variables (with AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID)."
+  description = "GitHub variable AZURE_CLIENT_ID (with AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID): pushes images and deploys from main."
+}
+output "github_plan_client_id" {
+  value       = azurerm_user_assigned_identity.github_plan.client_id
+  description = "GitHub variable AZURE_PLAN_CLIENT_ID: read-only identity for terraform plan on pull requests."
 }

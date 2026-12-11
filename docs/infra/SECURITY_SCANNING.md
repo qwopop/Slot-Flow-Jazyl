@@ -24,3 +24,11 @@ npx gitleaks git --redact -c .gitleaks.toml .   # or the gitleaks binary
 ```
 
 The Trivy job installs a pinned release binary instead of a third-party Action (a first attempt pinned an Action tag that does not exist; the binary run is also what was verified locally: 0 vulnerabilities, 0 secrets, 0 misconfigurations on the lockfile).
+
+Trivy `AZU-0012` on `infra/terraform/bootstrap/main.tf` (Terraform state storage account reachable from any network) is
+suppressed inline with `#trivy:ignore:AZU-0012`. GitHub-hosted runners have changing IPs and run `terraform plan`
+against this state, so an IP allow-list would either break CI or have to be opened per run. The account is
+identity-only instead: shared keys are disabled (`shared_access_key_enabled = false`), the backend uses Entra ID
+(`use_azuread_auth = true`), and only the admin who ran the bootstrap and the two GitHub OIDC identities hold a
+data-plane role on it (read-only for the pull-request `plan` identity). The other storage account (database backups), Key Vault and the AKS API server deny the public internet
+and allow only `admin_ip_ranges` plus the AKS subnet.

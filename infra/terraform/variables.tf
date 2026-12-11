@@ -75,3 +75,26 @@ variable "ingress_ip" {
   default     = ""
   description = "Public IP of the Traefik load balancer (kubectl -n traefik get svc traefik), known after the first deploy."
 }
+
+# Public IPs of the people who administer the platform (CIDR, e.g. "203.0.113.7/32"). Only these reach the AKS API
+# server and the Key Vault / backup storage data planes; workloads reach Key Vault and storage from the AKS subnet
+# through service endpoints. CI/CD never needs to be listed: it deploys through `az aks command invoke` (ARM API).
+variable "admin_ip_ranges" {
+  type = list(string)
+  validation {
+    condition     = length(var.admin_ip_ranges) > 0 && alltrue([for r in var.admin_ip_ranges : can(cidrhost(r, 0)) && !endswith(r, "/0")])
+    error_message = "List at least one admin CIDR; 0.0.0.0/0 is not allowed."
+  }
+}
+
+# Entra ID object ids of teammates who also get cluster admin (az ad signed-in-user show --query id -o tsv).
+variable "aks_admin_object_ids" {
+  type    = list(string)
+  default = []
+}
+
+# Resource id of the Terraform state account (bootstrap output `state_storage_account_id`); lets CI read state.
+variable "tfstate_storage_account_id" {
+  type    = string
+  default = null
+}
