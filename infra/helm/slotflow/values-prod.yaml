@@ -1,6 +1,7 @@
 environment: prod
 config:
   APP_URL: "https://jazyl.kz"
+  DEPLOY_ENV: prod
   OTEL_TRACES_SAMPLER_ARG: "0.2"
 web:
   replicas: 2

@@ -11,6 +11,7 @@ image:
 # Non-secret configuration (rendered into a ConfigMap).
 config:
   APP_URL: "http://localhost:3000"
+  DEPLOY_ENV: ""                  # dev | prod; prod refuses LOAD_TEST_MODE (#37)
   LLM_PROVIDER: ""                # empty = openai when OPENAI_API_KEY is present, otherwise mock
   REPLY_PACING: "on"
   LOG_LEVEL: "info"

@@ -1,6 +1,7 @@
 environment: dev
 config:
   APP_URL: "https://dev.jazyl.kz"
+  DEPLOY_ENV: dev
   REPLY_PACING: "off"
   OTEL_TRACES_SAMPLER_ARG: "1"
 web:
