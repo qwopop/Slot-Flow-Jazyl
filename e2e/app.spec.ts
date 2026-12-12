@@ -60,6 +60,13 @@ test.describe("public site", () => {
       await expect(card.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", "https://t.me/poipoirut");
       await expect(card.getByRole("link", { name: /Instagram/ })).toHaveAttribute("href", "https://instagram.com/aruxqau");
       await expect(card.getByRole("link", { name: "+7 702 991 1959" })).toHaveAttribute("href", "tel:+77029911959");
+      // #128: the real brand logos, not generic line icons
+      await expect(card.getByRole("link", { name: /WhatsApp/ }).locator('svg[data-brand="whatsapp"]')).toHaveCount(1);
+      await expect(card.getByRole("link", { name: /Instagram/ }).locator('svg[data-brand="instagram"]')).toHaveCount(1);
+      const telegram = card.getByRole("link", { name: /Telegram/ }).locator('svg[data-brand="telegram"]');
+      await expect(telegram).toHaveCount(1);
+      await expect(telegram).toHaveAttribute("aria-hidden", "true");
+      expect(await telegram.evaluate((el) => getComputedStyle(el).fill)).toBe("rgb(38, 165, 228)");
       for (const name of [/WhatsApp/, /Telegram/, /Instagram/]) {
         await expect(card.getByRole("link", { name })).toHaveAttribute("target", "_blank");
         await expect(card.getByRole("link", { name })).toHaveAttribute("rel", /noopener/);
