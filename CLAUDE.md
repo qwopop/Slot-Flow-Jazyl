@@ -38,5 +38,6 @@ npm run dev:all        # web :3000 + worker
 
 ## Conventions
 - Integrations follow one pattern: table(s) + module in `src/server/integrations/` + job type + admin routes in `admin-api.ts` + panel in `IntegrationsTab.tsx` + i18n + tests; lead changes call `leadChanged(projectId, leadId)`.
+- Project skills in `.agents/skills/`: new messenger channel -> `add-channel`; new CRM/spreadsheet integration -> `add-integration`; the pre-PR gate -> `ship-check`. Open the skill before starting; agents rarely find them on their own (`docs/agents/skill-evidence/skill-creator-triggering.md`).
 - Env precedence: `.env.local` overrides `.env`. Do not name functions `use*` unless they are React hooks (lint).
 - Commits: imperative subject, explain why in the body, reference the issue (`Refs #12`).

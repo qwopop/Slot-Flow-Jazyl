@@ -1,0 +1,107 @@
+{
+  "skill_name": "add-channel",
+  "description": "Checklist for adding a new messenger or inbound channel (Viber, VK, LINE, Signal, SMS, a second Telegram connection type, anything customers write from) to SlotFlow. Make sure to use this skill whenever the task is to make the bot answer people on a new messaging platform or add a new adapter under src/server/channels, even if the user only names the platform and never says \"channel\". It covers the migration for the channel type constraint, the adapter, webhook signature check, admin routes, the dashboard panel, en/kk/ru strings and tests. Not for fixing or restyling an existing channel, and not for CRM or spreadsheet integrations (use add-integration).",
+  "results": [
+    {
+      "query": "a barbershop owner in Almaty says half his clients write him on Viber, not Telegram. can you add Viber as a channel so the bot answers there too? same way the other messengers work",
+      "should_trigger": true,
+      "trigger_rate": 0.5,
+      "triggers": 1,
+      "runs": 2,
+      "pass": true
+    },
+    {
+      "query": "we need the bot to answer people who DM our business on VK (vk.com community messages). wire up the incoming webhook and replies",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 2,
+      "pass": false
+    },
+    {
+      "query": "add LINE support to slotflow, customers in our new Almaty branch use it. token + webhook secret like the whatsapp cloud one",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 2,
+      "pass": false
+    },
+    {
+      "query": "pls make it so the bot also works in Signal or whatever, owner pastes a token in the dashboard Channels tab and it connects",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 2,
+      "pass": false
+    },
+    {
+      "query": "new inbound path: SMS via a Kazakh provider (Mobizon). incoming texts should create a conversation and the AI reply goes back by SMS",
+      "should_trigger": true,
+      "trigger_rate": 0.5,
+      "triggers": 1,
+      "runs": 2,
+      "pass": true
+    },
+    {
+      "query": "the telegram channel works but I want a second kind of Telegram connection for business accounts - basically a new adapter in src/server/channels implementing ChannelAdapter",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 2,
+      "pass": false
+    },
+    {
+      "query": "the Viber panel in ChannelsTab.tsx shows the wrong error when the token is bad, fix the message in en/kk/ru",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 2,
+      "pass": true
+    },
+    {
+      "query": "sync new leads to Airtable and also to Notion, same as the google sheets integration, job queue and admin panel",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 2,
+      "pass": true
+    },
+    {
+      "query": "why does the telegram webhook return 401 in staging? the secret header looks right in the logs, can you debug it",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 2,
+      "pass": true
+    },
+    {
+      "query": "add rate limiting to the existing whatsapp webhook route, 60 requests a minute per channel",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 2,
+      "pass": true
+    },
+    {
+      "query": "translate the Channels tab labels into Kazakh, some keys are still in english",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 2,
+      "pass": true
+    },
+    {
+      "query": "write a migration that adds a column 'last_seen_at' to the conversations table and backfill it from messages",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 2,
+      "pass": true
+    }
+  ],
+  "summary": {
+    "total": 12,
+    "passed": 8,
+    "failed": 4
+  }
+}

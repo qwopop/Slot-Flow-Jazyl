@@ -1,6 +1,6 @@
 ---
 name: add-channel
-description: Add a new messenger or inbound channel (like Telegram, WhatsApp, Instagram, email) to SlotFlow. Use when asked to connect a new place customers write from.
+description: Checklist for adding a new messenger or inbound channel (Viber, VK, LINE, Signal, SMS, a second Telegram connection type, anything customers write from) to SlotFlow. Make sure to use this skill whenever the task is to make the bot answer people on a new messaging platform or add a new adapter under src/server/channels, even if the user only names the platform and never says "channel". It covers the migration for the channel type constraint, the adapter, webhook signature check, admin routes, the dashboard panel, en/kk/ru strings and tests. Not for fixing or restyling an existing channel, and not for CRM or spreadsheet integrations (use add-integration).
 ---
 
 # add-channel
