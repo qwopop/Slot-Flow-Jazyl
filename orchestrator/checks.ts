@@ -6,6 +6,9 @@ export interface Checks {
   run(name: string, command: string, cwd: string): Promise<QaCheck>;
 }
 
+/** Name of the browser end-to-end check (it can be skipped on machines without a browser, see `Deps.skipE2e`). */
+export const E2E_CHECK = "browser e2e";
+
 /** The same gate CI runs. Order matters: cheap checks first so a failing run stops early. */
 export const QA_COMMANDS: { name: string; command: string }[] = [
   { name: "typecheck", command: "npm run typecheck" },
@@ -14,6 +17,8 @@ export const QA_COMMANDS: { name: string; command: string }[] = [
   { name: "api contract", command: "npm run api:check" },
   { name: "i18n", command: "npm run i18n:check" },
   { name: "tests", command: "npm test" },
+  // Slowest and last: prepares the e2e database, builds the app and drives a real browser through the main user journeys.
+  { name: E2E_CHECK, command: "npm run e2e:gate" },
 ];
 
 export class ShellChecks implements Checks {

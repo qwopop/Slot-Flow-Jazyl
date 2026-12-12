@@ -34,6 +34,8 @@ export interface QaCheck {
   ok: boolean;
   ms: number;
   tail: string;
+  /** True when the check was deliberately not run (and says why in `tail`). A skipped check is never shown as passed. */
+  skipped?: boolean;
 }
 export interface Finding {
   severity: "low" | "medium" | "high";

@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import type { Agent } from "./agents";
 import { parseJson } from "./agents";
 import type { Checks } from "./checks";
-import { QA_COMMANDS } from "./checks";
+import { E2E_CHECK, QA_COMMANDS } from "./checks";
 import type { GraphDef, NodeResult } from "./graph";
 import type { Git } from "./git";
 import { branchName } from "./git";
@@ -21,6 +21,8 @@ export interface Deps {
   deployDev?: (state: RunState) => Promise<string | null>;
   /** Optional: promote an approved run to production. Without it, approval only records the decision and the PR is merged by a human. */
   promoteProd?: (state: RunState) => Promise<void>;
+  /** Skip the browser end-to-end suite (`ORCH_SKIP_E2E=1`, for a machine without a browser). The skip is recorded and shown as "SKIPPED". */
+  skipE2e?: boolean;
 }
 
 const TEST_FILE_RE = /^tests\/[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*\.test\.ts$/;
@@ -132,6 +134,10 @@ async function qa(s: RunState, d: Deps): Promise<NodeResult> {
     s.regression.greenAfter = regression.ok;
   }
   for (const c of checks.every((x) => x.ok) ? QA_COMMANDS : []) {
+    if (c.name === E2E_CHECK && d.skipE2e) {
+      checks.push({ name: c.name, command: c.command, ok: true, ms: 0, skipped: true, tail: "skipped: ORCH_SKIP_E2E=1 (no browser on this machine). CI still runs the browser suite." });
+      continue;
+    }
     const result = await d.checks.run(c.name, c.command, cwd);
     checks.push(result);
     if (!result.ok) break; // cheap checks first: no point running the slow ones on broken code
@@ -186,7 +192,7 @@ async function redteam(s: RunState, d: Deps): Promise<NodeResult> {
 
 // ---------- 6. branch, preview and PR with evidence ----------
 function evidence(s: RunState): string {
-  const rows = (s.qa?.checks ?? []).map((c) => `| ${c.name} | ${c.ok ? "passed" : "FAILED"} | ${(c.ms / 1000).toFixed(1)} s |`).join("\n");
+  const rows = (s.qa?.checks ?? []).map((c) => `| ${c.name} | ${c.skipped ? "SKIPPED" : c.ok ? "passed" : "FAILED"} | ${(c.ms / 1000).toFixed(1)} s |`).join("\n");
   const findings = (s.qa?.findings ?? []).map((f) => `- **${f.severity}**: ${f.text}`).join("\n") || "- none";
   return [
     `Closes #${s.issue!.number}`,
