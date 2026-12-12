@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Attribution } from "@/components/landing/Attribution";
 import { ContactCard } from "@/components/landing/ContactCard";
-import { FaqIcon } from "@/components/landing/FaqIcon";
+import { FaqItem } from "@/components/landing/FaqItem";
 import { DemoWidget } from "@/components/landing/DemoWidget";
 import { IntegrationsGrid } from "@/components/landing/IntegrationsGrid";
 import { NightCounter, PlatformStats } from "@/components/landing/NightCounter";
@@ -299,14 +299,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
       <Section id="faq" eyebrow={t.faq.eyebrow} title={t.faq.title}>
         <div className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-white">
           {t.faq.items.map((f) => (
-            <details key={f.q} className="group px-6 py-4">
-              <summary className="flex cursor-pointer list-none items-center gap-4 font-medium focus-visible:outline-2 focus-visible:outline-brand">
-                <FaqIcon name={f.icon} />
-                <span className="flex-1">{f.q}</span>
-                <span className="text-xl text-brand transition-transform group-open:rotate-45" aria-hidden>+</span>
-              </summary>
-              <p className="mt-3 text-sm leading-relaxed text-muted">{f.a}</p>
-            </details>
+            <FaqItem key={f.q} icon={f.icon} question={f.q} answer={f.a} />
           ))}
         </div>
       </Section>

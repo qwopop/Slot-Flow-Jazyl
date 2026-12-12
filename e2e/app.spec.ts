@@ -56,6 +56,48 @@ test.describe("public site", () => {
     });
   }
 
+  test("an FAQ answer slides open and shut instead of jumping (#132)", async ({ page }) => {
+    await page.goto("/en");
+    const item = page.locator("#faq details").nth(12);
+    const body = item.locator("[data-faq-body]");
+    const animations = () => body.evaluate((el) => el.getAnimations().length);
+    await expect(item).not.toHaveAttribute("open", "");
+
+    await item.locator("summary").click();
+    await expect(item).toHaveAttribute("open", ""); // opens at once so the content can grow
+    expect(await animations()).toBeGreaterThan(0); // ... and is animated, not shown in one frame
+    await expect.poll(animations).toBe(0);
+    expect((await body.boundingBox())!.height).toBeGreaterThan(20); // fully open afterwards
+    await expect(item.locator("summary [aria-hidden]").last()).toHaveClass(/rotate-45/);
+
+    await item.locator("summary").click();
+    await expect(item.locator("summary [aria-hidden]").last()).not.toHaveClass(/rotate-45/); // the plus turns with the click
+    await expect(item).toHaveAttribute("open", ""); // still open while it slides shut
+    expect(await animations()).toBeGreaterThan(0);
+    await expect(item).not.toHaveAttribute("open", ""); // closed when the animation ends
+  });
+
+  test("the FAQ opens and closes instantly for people who prefer reduced motion, and quick clicks never get stuck (#132)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/en");
+    const item = page.locator("#faq details").nth(13);
+    await item.locator("summary").click();
+    await expect(item).toHaveAttribute("open", "");
+    expect(await item.locator("[data-faq-body]").evaluate((el) => el.getAnimations().length)).toBe(0);
+    await item.locator("summary").click();
+    await expect(item).not.toHaveAttribute("open", "");
+
+    // many quick clicks (an odd number): the answer ends open, fully visible, with no animation left over
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const other = page.locator("#faq details").nth(2);
+    for (let i = 0; i < 5; i++) await other.locator("summary").click({ delay: 10 });
+    await expect(other).toHaveAttribute("open", "");
+    await expect.poll(() => other.locator("[data-faq-body]").evaluate((el) => el.getAnimations().length)).toBe(0);
+    const h = (await other.locator("[data-faq-body]").boundingBox())!.height;
+    expect(h).toBeGreaterThan(20);
+    expect(await other.locator("[data-faq-body]").evaluate((el) => (el as HTMLElement).style.height)).toBe(""); // no frozen inline height
+  });
+
   for (const lang of ["en", "ru", "kk"]) {
     test(`every FAQ question has a decorative round icon in ${lang} (#126)`, async ({ page }) => {
       await page.goto(`/${lang}`);
