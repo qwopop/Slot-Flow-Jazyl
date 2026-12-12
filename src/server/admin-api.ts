@@ -16,6 +16,7 @@ import { zonedParts } from "./time";
 import { buildXlsx, excelSerial } from "./xlsx";
 import { CHANNEL_LABELS, leadDetails, checkSheets, connectSheets, disconnectSheets, resyncSheets, sheetsInfo, startSheets } from "./integrations/google-sheets";
 import { disconnectWhatsappQr, startWhatsappQr, whatsappQrInfo } from "./channels/whatsapp-qr";
+import { connectViber, connectSchema as viberConnectSchema, disconnectViber, viberHealth, viberInfo } from "./channels/viber";
 import { connectMeta, connectSchema as metaConnectSchema, disconnectMeta, metaHealth, metaInfo, type MetaKind } from "./channels/meta-messaging";
 import { connectSchema as whatsappConnectSchema, connectWhatsapp, disconnectWhatsapp, whatsappHealth, whatsappInfo } from "./channels/whatsapp";
 import { connectEmail, connectSchema as emailConnectSchema, disconnectEmail, emailHealth, emailInfo } from "./channels/email";
@@ -429,6 +430,13 @@ const routes: Record<string, Handler> = {
   },
   ...metaRoutes("messenger"),
   ...metaRoutes("instagram"),
+  "GET channels/viber": async ({ p }) => viberInfo(p.id),
+  "POST channels/viber": async ({ req, p }) => connectViber(p.id, (await body(req, viberConnectSchema)).token),
+  "POST channels/viber/check": async ({ p }) => viberHealth(p.id),
+  "DELETE channels/viber": async ({ p }) => {
+    await disconnectViber(p.id);
+    return { enabled: false };
+  },
   "GET channels/health": async ({ p }) => {
     const chans = await sql`SELECT * FROM channels WHERE project_id = ${p.id} AND type = 'telegram'`;
     const out = [];

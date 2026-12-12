@@ -3,6 +3,7 @@ import { sql } from "../db";
 import { emailAdapter } from "./email";
 import * as telegram from "./telegram";
 import { instagramAdapter, messengerAdapter } from "./meta-messaging";
+import { viberAdapter } from "./viber";
 import { whatsappAdapter } from "./whatsapp";
 import { whatsappQrAdapter } from "./whatsapp-qr";
 import type { ChannelAdapter, ChannelRow, ChannelType } from "./types";
@@ -48,6 +49,7 @@ export function adapterFor(type: ChannelType): ChannelAdapter {
   if (type === "whatsapp_qr") return whatsappQrAdapter;
   if (type === "messenger") return messengerAdapter;
   if (type === "instagram") return instagramAdapter;
+  if (type === "viber") return viberAdapter;
   if (type === "test" || type === "demo" || type === "web") return localAdapter;
   throw new Error(`channel_not_supported:${type}`);
 }

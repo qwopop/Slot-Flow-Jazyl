@@ -8,7 +8,7 @@ Table-level detail lives in [`DATA_MODEL.md`](DATA_MODEL.md); every HTTP route i
 ```mermaid
 flowchart LR
   subgraph Customers
-    TG[Telegram]; WA[WhatsApp Cloud / QR]; IG[Instagram / Messenger]; EM[Email IMAP/SMTP]; WEB[Website widget]
+    TG[Telegram]; WA[WhatsApp Cloud / QR]; IG[Instagram / Messenger]; VB[Viber]; EM[Email IMAP/SMTP]; WEB[Website widget]
   end
   subgraph Web["Web process (Next.js 16)"]
     HOOK[Webhooks and /api/widget]
@@ -20,7 +20,7 @@ flowchart LR
   DB[(PostgreSQL 16 + pgvector\nstate + job queue)]
   LLM[LLM providers\nOpenAI / Gemini / OpenRouter / Groq]
   EXT[Sheets / amoCRM / Bitrix24]
-  TG & WA & IG & WEB --> HOOK
+  TG & WA & IG & VB & WEB --> HOOK
   HOOK --> DB
   ADMIN <--> DB
   LOOP <--> DB
@@ -28,7 +28,7 @@ flowchart LR
   TG <--> LOOP
   LOOP --> LLM
   LOOP --> EXT
-  LOOP --> TG & WA & IG & EM
+  LOOP --> TG & WA & IG & VB & EM
 ```
 
 | Component | Where | Role |
@@ -87,6 +87,7 @@ Adapters implement the same small interface (`channels/types.ts`): send text, se
 | WhatsApp Cloud API | webhook | signature-checked |
 | WhatsApp QR | Baileys socket kept by the worker | auth state in `wa_auth`, encrypted |
 | Instagram / Messenger | Meta webhook | signature-checked, token + app secret encrypted |
+| Viber | Viber Bot webhook (`/api/viber/<channel>`) | `X-Viber-Content-Signature` HMAC-checked, bot token encrypted |
 | Email | worker polls IMAP, replies via SMTP | mailbox credentials encrypted |
 | Website widget | `/api/widget/*` | public key per channel, CAPTCHA and rate limit |
 

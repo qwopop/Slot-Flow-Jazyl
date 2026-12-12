@@ -28,7 +28,7 @@ interface ConvDetail {
   followups: { id: string; step: number; run_at: string }[];
 }
 
-const CHANNEL_NAMES: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp", instagram: "Instagram", messenger: "Messenger", web: "Web", email: "Email", test: "Test", demo: "Demo" };
+const CHANNEL_NAMES: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp", instagram: "Instagram", messenger: "Messenger", viber: "Viber", web: "Web", email: "Email", test: "Test", demo: "Demo" };
 const FILTERS = ["all", "human", "leads", "unread", "test"] as const;
 
 export function DialogsTab({ initial }: { initial?: string }) {

@@ -1,4 +1,4 @@
-export type ChannelType = "telegram" | "whatsapp" | "whatsapp_qr" | "instagram" | "messenger" | "web" | "email" | "test" | "demo";
+export type ChannelType = "telegram" | "whatsapp" | "whatsapp_qr" | "instagram" | "messenger" | "viber" | "web" | "email" | "test" | "demo";
 type MessageType = "text" | "voice" | "image" | "file" | "contact";
 
 /** Common message object every channel adapter produces. */

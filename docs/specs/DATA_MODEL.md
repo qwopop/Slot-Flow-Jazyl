@@ -237,7 +237,7 @@ A connected way for customers to reach a bot: Telegram, website chat, email, Wha
 Checks:
 
 - `CHECK ((status = ANY (ARRAY['active'::text, 'error'::text, 'disabled'::text])))`
-- `CHECK ((type = ANY (ARRAY['telegram'::text, 'whatsapp'::text, 'whatsapp_qr'::text, 'instagram'::text, 'messenger'::text, 'web'::text, 'email'::text, 'test'::text, 'demo'::text])))`
+- `CHECK ((type = ANY (ARRAY['telegram'::text, 'whatsapp'::text, 'whatsapp_qr'::text, 'instagram'::text, 'messenger'::text, 'viber'::text, 'web'::text, 'email'::text, 'test'::text, 'demo'::text])))`
 
 Indexes:
 

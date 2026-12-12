@@ -69,7 +69,7 @@ const messageOf = (e: unknown) => (e as Error).message || "sheets_error";
 
 // ---------- rows ----------
 
-export const CHANNEL_LABELS: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp", instagram: "Instagram", messenger: "Messenger", web: "Website", email: "Email" };
+export const CHANNEL_LABELS: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp", instagram: "Instagram", messenger: "Messenger", viber: "Viber", web: "Website", email: "Email" };
 
 interface LeadRow {
   id: string;

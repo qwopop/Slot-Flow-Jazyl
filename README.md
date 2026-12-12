@@ -140,7 +140,7 @@ Tests: `createdb slotflow_test`, `npm run db:migrate -- --url postgres://postgre
 ## Architecture
 
 - `src/server/engine/` – message pipeline: ingest → debounce → context building (rules, instruction, facts, hours, prices, FAQ, RAG) → LLM tool loop (save lead, handoff, schedule follow-up, booking, custom tools) → send. Every answer stores a trace shown as "Why this answer?".
-- `src/server/channels/` – channel adapters (Telegram, WhatsApp, Instagram, Messenger, email and the website widget).
+- `src/server/channels/` – channel adapters (Telegram, WhatsApp, Instagram, Messenger, Viber, email and the website widget).
 - `src/server/admin-api.ts` – the owner API behind the dashboard; `/api/v1/*` exposes a documented subset; `/api/mcp` is an MCP server for ChatGPT/Claude (no deletion, customer messages need a code sent to the owner's Telegram).
 - `src/worker/` – job runner: replies, follow-ups, knowledge indexing, notifications, webhooks, 90-day maintenance.
 - `src/i18n/` – typed dictionaries; `src/content/` – niche pages, docs, blog, legal texts in all three languages.
