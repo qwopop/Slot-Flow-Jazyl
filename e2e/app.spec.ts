@@ -37,6 +37,20 @@ test.describe("public site", () => {
     await expect(page.getByText("Thank you! We will contact you soon.")).toBeVisible();
   });
 
+  for (const lang of ["en", "ru", "kk"]) {
+    test(`every FAQ question has a decorative round icon in ${lang} (#126)`, async ({ page }) => {
+      await page.goto(`/${lang}`);
+      const items = page.locator("#faq details");
+      await expect(items).toHaveCount(14);
+      await expect(page.locator("#faq details summary [data-faq-icon]")).toHaveCount(14);
+      // decorative: hidden from assistive technology; the question text stays the accessible name
+      await expect(page.locator("#faq details summary [data-faq-icon]").first()).toHaveAttribute("aria-hidden", "true");
+      // the last two questions are the ones in the reference design: several businesses, then support
+      await expect(items.nth(12).locator("[data-faq-icon]")).toHaveAttribute("data-faq-icon", "chat");
+      await expect(items.nth(13).locator("[data-faq-icon]")).toHaveAttribute("data-faq-icon", "headset");
+    });
+  }
+
   for (const [lang, title] of [["en", "Have a question?"], ["ru", "Есть вопрос?"], ["kk", "Сұрағыңыз бар ма?"]] as const) {
     test(`the contact card and the footer link to the team's WhatsApp, Telegram, Instagram and phone in ${lang} (#124)`, async ({ page }) => {
       await page.goto(`/${lang}`);
