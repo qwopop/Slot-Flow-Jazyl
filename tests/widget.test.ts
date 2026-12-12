@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeSql, sql } from "@/server/db";
 import { disableWebChannel, enableWebChannel, saveWebConfig, widgetMessages, widgetPublicConfig, widgetSend } from "@/server/channels/web";
 import { HttpError } from "@/server/http";
@@ -69,18 +69,38 @@ describe("website chat widget", () => {
     await expect(widgetPublicConfig(ch.public_key)).rejects.toMatchObject({ status: 404 });
   });
 
-  it("rate-limits one address", async () => {
+  // The limit is 40 per fixed 60-second window aligned to the wall clock. The clock is frozen so the whole loop falls in one window
+  // (it used to fail now and then when a minute boundary fell inside the loop, #118).
+  async function sendMany(count: number, crossWindowAt?: number) {
     const { project } = await makeProject();
     const ch = await enableWebChannel(project.id);
     let blocked = 0;
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < count; i++) {
+      if (i === crossWindowAt) vi.setSystemTime(new Date("2026-01-01T00:01:05Z"));
       try {
         await widgetSend(ch.public_key, "9.9.9.9", { session: `spam-session-${String(i).padStart(10, "0")}`, text: "hi" });
       } catch (e) {
         if ((e as HttpError).status === 429) blocked++;
       }
     }
-    expect(blocked).toBeGreaterThan(0);
+    return blocked;
+  }
+
+  describe("rate limit window", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-01T00:00:10Z") });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("rate-limits one address", async () => {
+      expect(await sendMany(45)).toBe(5);
+    });
+
+    it("starts a new count when the window changes (fixed windows, by design)", async () => {
+      expect(await sendMany(45, 25)).toBe(0);
+    });
   });
 
   it("keeps a human takeover: no AI reply while the owner handles the chat", async () => {
