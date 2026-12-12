@@ -37,7 +37,7 @@ export const options = {
 };
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const tenant = () => pick(tenants);
+const tenant = () => tenants[(__VU + __ITER) % tenants.length]; // round-robin over the seeded bots
 const lang = () => pick(LANGS);
 const who = () => ({ "x-load-test-client": `vu${__VU}-${__ITER}`, "content-type": "application/json" });
 const sessionId = () => `lt${__VU}x${__ITER}x${Math.random().toString(36).slice(2, 12)}`.padEnd(16, "0").slice(0, 40);
