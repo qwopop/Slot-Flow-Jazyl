@@ -1,0 +1,22 @@
+# Spec changelog
+
+Every spec in this folder has a version, and every version has a row here. A spec edited without a new version and a new row fails `npm test` (`tests/spec-versions.test.ts`), so the history of what the product promised cannot be skipped.
+
+Versioning started on 2026-12-12 at **1.0.0** as a baseline. Nothing before that was versioned; the earlier history is in git (`git log -- docs/specs/<file>`: PRD 1 commit, ARCHITECTURE 4, DATA_MODEL 6, openapi 7 at the time of the baseline). No past versions have been made up.
+
+## How to change a spec
+
+1. Edit the spec and bump its version (`Version:` under the title, or `info.version` in `openapi.yaml`).
+2. Run `npm run specs:version` to print each spec's version and content hash.
+3. Add a row below with the new version, the date, the issue or PR, a one-line change and the hash.
+4. Run `npm test`. For the contract, also run `npm run api:types`.
+
+Rules: **patch** for a clarification that changes no promise, **minor** for a new requirement, endpoint or behaviour, **major** for a breaking change (a requirement dropped, or an API path, field or meaning that existing clients rely on). The hash covers the file without its version line, so the version bump alone never changes it.
+
+`DATA_MODEL.md` is generated from the database and carries its own version: the latest migration (`Schema version:` near the top). It cannot be edited by hand, so it needs no row here; `tests/data-model.test.ts` fails when it is stale.
+
+| Spec | Version | Date | Ref | Change | Hash |
+|---|---|---|---|---|---|
+| PRD | 1.0.0 | 2026-12-12 | #165 | Baseline when versioning started | `c2bf1dfabfe1de63` |
+| ARCHITECTURE | 1.0.0 | 2026-12-12 | #165 | Baseline when versioning started | `51f9d1d16861cf07` |
+| OpenAPI | 1.0.0 | 2026-12-12 | #165 | Baseline when versioning started (the file said 0.1.0 before) | `d9d6a6e13d2ecc0b` |

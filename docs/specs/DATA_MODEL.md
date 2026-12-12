@@ -4,6 +4,8 @@
 
 PostgreSQL 16 with the `pgvector` and `pgcrypto` extensions. 34 tables.
 
+Schema version: 013 (latest migration `013_airtable.sql`).
+
 ## Relationships
 
 ```mermaid

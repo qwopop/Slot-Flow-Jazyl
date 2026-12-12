@@ -8,7 +8,12 @@ Single source of truth for what the system does. Change the spec in the same PR 
 | `ARCHITECTURE.md` | components, message flow, job queue, security model, failure modes, limits | done (#4) |
 | `DATA_MODEL.md` | tables, ER diagram and invariants, generated from the live schema (`npm run docs:data-model`; `tests/data-model.test.ts` fails if it drifts) | done (#4) |
 | `openapi.yaml` | OpenAPI 3.1 contract: every route; typed responses for the public, owner REST, widget, health and dashboard read endpoints | done (#1, #9); dashboard writes still loose |
-| `../adr/` | architecture decision records (copy `0000-template.md`): 0001 queue, 0002 admin link, 0003 LLM fallback, 0004 pgvector, 0005 OpenAPI gate, 0006 booking lock | done (#22); add one per new decision |
+| `CHANGELOG.md` | version history of the specs; a spec changed without a new version and a row here fails `npm test` (#165) | done (#165) |
+| `../adr/` | architecture decision records (copy `0000-template.md`): 0001 queue, 0002 admin link, 0003 LLM fallback, 0004 pgvector, 0005 OpenAPI gate, 0006 booking lock, 0007 PgBouncer, 0008 platform (AKS), 0009 queue, cache and rate limits stay in Postgres | done (#22); add one per new decision |
+
+## Versions
+
+`PRD.md`, `ARCHITECTURE.md` and `openapi.yaml` declare a version; `DATA_MODEL.md` declares the latest migration as its schema version. `npm run specs:version` prints the current versions and hashes; `CHANGELOG.md` has the rules and the history. An API change therefore needs three things in the same PR: the new `openapi.yaml` (with a bumped `info.version`), a changelog row, and `npm run api:types`.
 
 ## Contract gates (zero drift)
 

@@ -1,5 +1,7 @@
 # Product requirements: SlotFlow
 
+Version: 1.0.0
+
 Status: living document. Every acceptance criterion names the test that proves it, so this file cannot claim more than the code does. Market evidence (interviews, willingness to pay) is **not** in this file: see `docs/product/`, where each artifact is marked done or todo honestly.
 
 ## 1. Problem and target user
