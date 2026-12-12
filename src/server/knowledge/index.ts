@@ -1,5 +1,6 @@
 import { sql } from "../db";
 import { env } from "../env";
+import { log } from "../logger";
 import { getProvider } from "../llm";
 import { chunkText } from "./chunk";
 import { extractFromUrl } from "./extract";
@@ -57,7 +58,7 @@ export async function searchKnowledge(projectId: string, query: string, k = 5, m
     [e] = await getProvider().embed([query]);
   } catch (err) {
     // An unavailable embedding model must not stop the bot from answering; it just answers without the knowledge base.
-    console.error("knowledge search skipped: embedding failed", err instanceof Error ? err.message : err);
+    log.error("knowledge search skipped: embedding failed", { projectId, error: err instanceof Error ? err.message : String(err) });
     return [];
   }
   const rows = await sql`

@@ -1,4 +1,6 @@
 import { sql } from "../db";
+import { withLogContext } from "../logger";
+import { withSpan } from "../telemetry";
 import { env } from "../env";
 import { detectLanguage } from "../lang";
 import { enqueueDebounced } from "../queue";
@@ -18,7 +20,13 @@ export interface IngestResult {
  * Step 1-3 and 5 of the inbound pipeline: store the normalized message, find/create
  * customer + conversation, respect human mode, and enqueue a debounced reply job.
  */
-export async function ingest(msg: InboundMessage, opts: { debounceSeconds?: number; isTest?: boolean; noQueue?: boolean } = {}): Promise<IngestResult> {
+export function ingest(msg: InboundMessage, opts: { debounceSeconds?: number; isTest?: boolean; noQueue?: boolean } = {}): Promise<IngestResult> {
+  return withLogContext({ project_id: msg.projectId }, () =>
+    withSpan("ingest message", () => ingestMessage(msg, opts), { attributes: { "slotflow.project_id": msg.projectId, "slotflow.channel": msg.channel } }),
+  );
+}
+
+async function ingestMessage(msg: InboundMessage, opts: { debounceSeconds?: number; isTest?: boolean; noQueue?: boolean }): Promise<IngestResult> {
   const rl = await rateLimit(`inbound:${msg.projectId}`, 120, 60);
   if (!rl.ok) return { status: "rate_limited" };
   const rlCustomer = await rateLimit(`inbound:${msg.projectId}:${msg.customerExternalId}`, 20, 60);

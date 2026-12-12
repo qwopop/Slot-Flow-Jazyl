@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "./env";
+import { log } from "./logger";
 
 /** 32 random bytes, base64url: the secret admin token embedded in /bot/<token>. */
 export function generateAdminToken(): string {
@@ -38,7 +39,7 @@ function key(): Buffer {
     if (process.env.NODE_ENV === "production") throw new Error("ENCRYPTION_KEY is required in production");
     if (!warned) {
       warned = true;
-      console.warn("[crypto] ENCRYPTION_KEY not set; using an insecure development key");
+      log.warn("ENCRYPTION_KEY not set; using an insecure development key", { where: "crypto" });
     }
     return createHash("sha256").update("slotflow-insecure-dev-key").digest();
   }
