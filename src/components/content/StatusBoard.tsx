@@ -1,9 +1,13 @@
 "use client";
 
+import { LoadingLogo } from "@/components/site/LoadingLogo";
 import { useEffect, useState } from "react";
 import type { Dict } from "@/i18n";
 
 interface Health { database?: string; worker?: string; ai?: string; queue_backlog?: number; time?: string }
+
+/** Still waiting for the first answer of the health check. */
+const isChecking = (health: unknown, failed: boolean) => !health && !failed;
 
 export function StatusBoard({ t, locale }: { t: Dict["pages"]["status"]; locale: string }) {
   const [h, setH] = useState<Health | null>(null);
@@ -24,6 +28,7 @@ export function StatusBoard({ t, locale }: { t: Dict["pages"]["status"]; locale:
   ];
   return (
     <div className="card max-w-xl divide-y divide-line">
+      <LoadingLogo show={isChecking(h, failed)} size={40} className="py-6" />
       {rows.map(([label, ok, extra]) => (
         <div key={label} className="flex items-center gap-3 p-4">
           <span aria-hidden className={`h-3 w-3 rounded-full ${ok === null ? "bg-slate-300" : ok ? "bg-emerald-600" : "bg-red-600"}`} />

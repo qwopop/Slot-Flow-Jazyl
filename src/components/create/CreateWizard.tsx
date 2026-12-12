@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLogo } from "@/components/site/LoadingLogo";
 import { getAttribution } from "@/lib/attribution";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
@@ -103,6 +104,8 @@ export function CreateWizard({ locale, t, seed }: { locale: Locale; t: Dict; see
           </li>
         ))}
       </ol>
+
+      <LoadingLogo label={busy} show={!!busy} size={40} compact className="mb-4 justify-start" />
 
       {step === 0 && !manual && (
         <>

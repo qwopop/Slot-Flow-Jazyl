@@ -75,6 +75,44 @@ test.describe("website chat widget", () => {
   });
 });
 
+test.describe("loading indicator (#116)", () => {
+  test("creating a bot shows the turning logo while the bot is generated", async ({ page }) => {
+    await page.route("**/api/projects", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "error" }) });
+    });
+    await page.goto("/en/create");
+    await page.getByRole("button", { name: "Prefer a form? Fill it in manually" }).click();
+    await page.locator("#desc").fill("A small barbershop in Almaty, haircuts and beard trims");
+    await page.getByRole("button", { name: "Create bot", exact: true }).click();
+    await expect(page.getByRole("status").locator(".sf-coin img")).toBeVisible();
+  });
+
+  test("navigating to another page shows the turning logo until it arrives, and unknown pages are still a real 404", async ({ page }) => {
+    await page.goto("/en");
+    await page.waitForTimeout(2500); // let the prefetch of the link finish, as it would long before a real click
+    await page.route(/\/en\/create\?.*_rsc=/, async (route) => {
+      await new Promise((r) => setTimeout(r, 2500));
+      await route.continue();
+    });
+    await page.locator('a[href="/en/create"]').first().click();
+    await expect(page.locator(".sf-coin img")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/create$/);
+    expect((await page.goto("/en/no-such-page"))?.status()).toBe(404);
+  });
+
+  test("the status page shows the turning logo until the checks answer", async ({ page }) => {
+    await page.route("**/api/health", async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await page.goto("/en/status");
+    await expect(page.locator(".sf-coin img")).toBeVisible();
+    await expect(page.locator(".sf-coin")).toHaveCount(0, { timeout: 10_000 });
+  });
+});
+
 test.describe("owner dashboard", () => {
   test("opens by the secret link and shows the business and the visitor's conversation", async ({ page }) => {
     // The widget test above created a conversation; make sure one exists even if run alone.
