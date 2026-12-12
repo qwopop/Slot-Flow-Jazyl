@@ -491,6 +491,86 @@ function MetaChatPanel({ kind }: { kind: "messenger" | "instagram" }) {
   );
 }
 
+/** Viber: one bot token; the webhook is registered for the owner, so there is nothing to copy back. */
+function ViberPanel() {
+  const { api, t, reload } = useDash();
+  const c = t.dash.channels.meta;
+  const w = c.viber;
+  const [info, setInfo] = useState<MetaInfo | undefined>(undefined);
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.get<MetaInfo>("channels/viber").then(setInfo, () => setInfo({ enabled: false }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function connect() {
+    setBusy(true);
+    setErr(null);
+    setStatus(null);
+    try {
+      setInfo(await api.post<MetaInfo>("channels/viber", { token: token.trim() }));
+      setToken("");
+      await reload();
+    } catch (e) {
+      setErr(errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function check() {
+    setBusy(true);
+    setErr(null);
+    setStatus(c.working);
+    try {
+      const r = await api.post<{ ok: boolean; lastError: string | null }>("channels/viber/check");
+      setStatus(r.ok ? c.checkOk : f(c.checkBad, { error: r.lastError || "?" }));
+      setInfo(await api.get<MetaInfo>("channels/viber"));
+    } catch (e) {
+      setStatus(null);
+      setErr(errorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={w.title} hint={w.hint}>
+      {info === undefined ? (
+        <p className="text-sm text-muted">{t.common.loading}</p>
+      ) : info.enabled ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-soft p-3 text-sm">
+            <span>✓ {f(c.connected, { name: info.name ?? "" })}</span>
+            {info.status === "error" && <span className="text-danger">{info.last_error}</span>}
+            <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={check}>{c.check}</button>
+            <button type="button" className="btn-danger btn-sm" disabled={busy} onClick={async () => { await api.del("channels/viber"); setInfo({ enabled: false }); await reload(); }}>{t.dash.channels.disconnect}</button>
+            {status && <span role="status">{status}</span>}
+          </div>
+          <p className="text-xs text-muted">{w.note}</p>
+        </div>
+      ) : (
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); connect(); }}>
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
+            {w.steps.map((s) => <li key={s}>{s}</li>)}
+          </ol>
+          <div>
+            <label className="label" htmlFor="viber-token">{w.tokenLabel}</label>
+            <input id="viber-token" type="password" className="input" autoComplete="new-password" value={token} onChange={(e) => setToken(e.target.value)} />
+          </div>
+          <button className="btn-primary" disabled={busy || !/^[A-Za-z0-9-]{20,100}$/.test(token.trim())}>{busy ? t.common.loading : c.connect}</button>
+          <p className="text-xs text-muted">{w.note}</p>
+        </form>
+      )}
+      {err && <p className="mt-2 text-sm text-danger" role="alert">{err}</p>}
+    </Panel>
+  );
+}
+
 interface WaQrInfo {
   enabled: boolean;
   available?: boolean;
@@ -623,6 +703,7 @@ export function ChannelsTab() {
       <WhatsappQrPanel />
       <MetaChatPanel kind="instagram" />
       <MetaChatPanel kind="messenger" />
+      <ViberPanel />
     </div>
   );
 }

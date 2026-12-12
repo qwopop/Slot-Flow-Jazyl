@@ -331,6 +331,22 @@ paths:
         "404": { description: Unknown channel, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
         "413": { description: Body too large, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
         "500": { description: Processing failed; Meta retries, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+  /api/viber/{channelId}:
+    post:
+      tags: [Webhooks]
+      summary: Viber events (signature in X-Viber-Content-Signature)
+      operationId: viberWebhook
+      parameters:
+        - { name: channelId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Viber-Content-Signature, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        "200": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "400": { description: Malformed payload, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "401": { description: Bad signature, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "404": { description: Unknown channel, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "413": { description: Body too large, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
+        "500": { description: Processing failed; Viber retries, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookAck" } } } }
   /api/notify-bot:
     post:
       tags: [Webhooks]
@@ -579,6 +595,52 @@ paths:
       tags: ["Dashboard API"]
       summary: "Test the Messenger connection"
       operationId: post_admin_channels_messenger_check
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/viber:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Viber channel status"
+      operationId: get_admin_channels_viber
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ViberChannelInfo" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: ["Dashboard API"]
+      summary: "Connect Viber (bot token); registers the webhook"
+      operationId: post_admin_channels_viber
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Disconnect Viber"
+      operationId: delete_admin_channels_viber
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/channels/viber/check:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Test the Viber connection"
+      operationId: post_admin_channels_viber_check
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       requestBody:
         content:
@@ -1789,6 +1851,17 @@ components:
             last_event_at: { type: [string, "null"], format: date-time }
             webhook_url: { type: string }
             verify_token: { type: string }
+    ViberChannelInfo:
+      oneOf:
+        - { $ref: "#/components/schemas/ChannelDisabled" }
+        - type: object
+          required: [enabled, name, status, last_error, last_event_at]
+          properties:
+            enabled: { const: true }
+            name: { type: string }
+            status: { type: string }
+            last_error: { type: [string, "null"] }
+            last_event_at: { type: [string, "null"], format: date-time }
     TelegramHealth:
       type: object
       required: [id, type, ok, pending, lastError]

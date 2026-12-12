@@ -586,6 +586,13 @@ export const en = {
           tokenLabel: "Page access token",
           note: "The bot only answers people who wrote to your account first, and only within 24 hours of their last message (an Instagram rule). It never starts chats or sends reminders. Photos and voice messages are understood; stories, reels and reactions are ignored. While your Meta app is in Development mode only people with a role in the app can write to it; switch it to Live for real customers. Token and secret are stored encrypted and never shown again.",
         },
+        viber: {
+          title: "Viber",
+          hint: "Customers message your Viber bot and the AI answers there. Uses the official Viber Bot API.",
+          steps: ["Open partners.viber.com, create a bot account (Create Bot Account) and copy its authentication token.", "Paste the token below and press Connect. SlotFlow checks the token and registers the webhook in Viber for you."],
+          tokenLabel: "Bot authentication token",
+          note: "The bot answers people who wrote to it and never starts chats. Text, photos, files and locations are understood. Viber needs a public https address (APP_URL). The token is stored encrypted and never shown again.",
+        },
       },
       waqr: {
         title: "WhatsApp — personal number (QR code)",
@@ -845,6 +852,9 @@ export const en = {
       whatsapp_already_connected_elsewhere: "This WhatsApp number is already connected to another bot.",
       meta_rejected_credentials: "Meta rejected the access token or the account ID. Check both values.",
       meta_already_connected_elsewhere: "This account is already connected to another bot.",
+      viber_rejected_token: "Viber rejected the token. Copy the bot's authentication token again.",
+      viber_already_connected_elsewhere: "This Viber bot is already connected to another account.",
+      viber_webhook_failed: "Viber could not register the webhook. Check that APP_URL is a public https address and try again.",
       whatsapp_qr_disabled: "Linking personal WhatsApp numbers is switched off on this server.",
       whatsapp_qr_capacity: "This server already holds the maximum number of linked WhatsApp numbers.",
       email_already_connected_elsewhere: "This mailbox is already connected to another bot.",
