@@ -37,6 +37,27 @@ test.describe("public site", () => {
     await expect(page.getByText("Thank you! We will contact you soon.")).toBeVisible();
   });
 
+  for (const [lang, title] of [["en", "Have a question?"], ["ru", "Есть вопрос?"], ["kk", "Сұрағыңыз бар ма?"]] as const) {
+    test(`the contact card and the footer link to the team's WhatsApp, Telegram, Instagram and phone in ${lang} (#124)`, async ({ page }) => {
+      await page.goto(`/${lang}`);
+      const card = page.locator("#contact");
+      await expect(card.getByRole("heading", { name: new RegExp(title.replace("?", "\\?")) })).toBeVisible();
+      await expect(card.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", "https://wa.me/77029911959");
+      await expect(card.getByRole("link", { name: /Telegram/ })).toHaveAttribute("href", "https://t.me/poipoirut");
+      await expect(card.getByRole("link", { name: /Instagram/ })).toHaveAttribute("href", "https://instagram.com/aruxqau");
+      await expect(card.getByRole("link", { name: "+7 702 991 1959" })).toHaveAttribute("href", "tel:+77029911959");
+      for (const name of [/WhatsApp/, /Telegram/, /Instagram/]) {
+        await expect(card.getByRole("link", { name })).toHaveAttribute("target", "_blank");
+        await expect(card.getByRole("link", { name })).toHaveAttribute("rel", /noopener/);
+      }
+      const footer = page.locator("footer");
+      await expect(footer.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/77029911959");
+      await expect(footer.getByRole("link", { name: "Telegram" })).toHaveAttribute("href", "https://t.me/poipoirut");
+      await expect(footer.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://instagram.com/aruxqau");
+      await expect(footer.getByRole("link", { name: "+7 702 991 1959" })).toHaveAttribute("href", "tel:+77029911959");
+    });
+  }
+
   test("health endpoint answers", async ({ request }) => {
     const res = await request.get("/api/health");
     expect(res.ok()).toBe(true);
