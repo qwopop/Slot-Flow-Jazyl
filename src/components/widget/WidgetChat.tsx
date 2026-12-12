@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Dict } from "@/i18n";
+import { dropEchoed } from "./pending";
 
 export interface WidgetConfig {
   title: string;
@@ -72,7 +73,7 @@ export function WidgetChat({ widgetKey, initialConfig, strings: s }: { widgetKey
         setMessages((prev) => [...prev, ...fresh]);
         // The server now has these visitor messages: drop their optimistic copies.
         const echoed = fresh.filter((m) => m.role === "visitor").map((m) => m.text);
-        if (echoed.length) setPending((prev) => prev.filter((p) => { const i = echoed.indexOf(p.text); if (i >= 0) { echoed.splice(i, 1); return false; } return true; }));
+        if (echoed.length) setPending((prev) => dropEchoed(prev, echoed));
       } else if (d.messages.length) {
         cursor.current = d.messages[d.messages.length - 1].at;
       }
