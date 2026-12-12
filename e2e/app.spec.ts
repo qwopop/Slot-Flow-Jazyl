@@ -77,6 +77,44 @@ test.describe("public site", () => {
     await expect(item).not.toHaveAttribute("open", ""); // closed when the animation ends
   });
 
+  test("the FAQ slide is evenly eased: no 60 Hz frame moves more than 12% of the distance (#134)", async ({ page }) => {
+    await page.goto("/en");
+    const item = page.locator("#faq details").nth(11);
+    await item.scrollIntoViewIfNeeded();
+    // record the answer's height and the time on every animation frame while it opens, then while it closes
+    const run = () =>
+      item.evaluate(
+        (node) =>
+          new Promise<[number, number][]>((resolve) => {
+            const d = node as HTMLDetailsElement;
+            const el = d.querySelector("[data-faq-body]") as HTMLElement;
+            const samples: [number, number][] = [];
+            (d.querySelector("summary") as HTMLElement).click();
+            const tick = (t: number) => {
+              samples.push([t, d.open ? el.getBoundingClientRect().height : 0]); // a closed answer keeps its hidden layout size, but shows nothing
+              if (el.getAnimations().length > 0) requestAnimationFrame(tick);
+              else resolve(samples);
+            };
+            requestAnimationFrame(tick);
+          }),
+      );
+    for (const direction of ["opening", "closing"]) {
+      const samples = await run();
+      const heights = samples.map((x) => x[1]);
+      const total = Math.max(...heights) - Math.min(...heights);
+      expect(total, direction).toBeGreaterThan(20);
+      // the biggest move per 60 Hz frame (16.7 ms), so a slow CI machine that drops frames does not fail the test
+      let worst = 0;
+      for (let k = 1; k < samples.length; k++) {
+        const dt = samples[k][0] - samples[k - 1][0];
+        if (dt < 8) continue;
+        worst = Math.max(worst, (Math.abs(samples[k][1] - samples[k - 1][1]) / total) * (16.7 / dt));
+      }
+      expect(worst, `${direction}: biggest move in one 60 Hz frame`).toBeLessThan(0.12);
+      expect(samples[samples.length - 1][0] - samples[0][0], `${direction}: duration in ms`).toBeGreaterThan(300); // long enough to read as a slide
+    }
+  });
+
   test("the FAQ opens and closes instantly for people who prefer reduced motion, and quick clicks never get stuck (#132)", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/en");
