@@ -1,6 +1,6 @@
 # Skills inventory
 
-Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed and actually used, each with evidence (a PR, a log, a generated artifact). **Status: 8 of 10 done** (see below). A skill is listed only after it was used on a real task with an output you can open; listing skills without evidence would be exactly what the requirement forbids.
+Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed and actually used, each with evidence (a PR, a log, a generated artifact). **Status: 9 of 10 done** (see below). A skill is listed only after it was used on a real task with an output you can open; listing skills without evidence would be exactly what the requirement forbids.
 
 ## Custom skills (ours, in `.agents/skills/`)
 
@@ -24,8 +24,9 @@ Installed under `.agents/skills/<name>/` with the upstream licence and used on t
 | `writing-plans` | https://github.com/obra/superpowers/tree/main/skills/writing-plans | Plan for the real load-tier runs (#55) | [`docs/superpowers/plans/2026-12-12-load-tier-runs.md`](../superpowers/plans/2026-12-12-load-tier-runs.md) |
 | `webapp-testing` | https://github.com/anthropics/skills/tree/main/skills/webapp-testing (Apache-2.0, commit `c82f95b`) | Drove the new Viber and Airtable panels in Chromium; found a wrong error message (#103) | [`skill-evidence/webapp-testing-panels.md`](skill-evidence/webapp-testing-panels.md), screenshots and script beside it |
 | `mcp-builder` | https://github.com/anthropics/skills/tree/main/skills/mcp-builder (Apache-2.0, commit `c82f95b`) | Reviewed the MCP server against its best practices; titles, annotations and paging added (#104) | [`skill-evidence/mcp-builder-review.md`](skill-evidence/mcp-builder-review.md), `tests/mcp-api.test.ts` |
+| `frontend-design` | https://github.com/anthropics/skills/tree/main/skills/frontend-design (Apache-2.0, commit `c82f95b`) | Reviewed the pricing fake door at phone width against its quality floor; focus and state fixes (#106) | [`skill-evidence/frontend-design-pricing.md`](skill-evidence/frontend-design-pricing.md), before / after screenshots, e2e test |
 
-**Count: 8 of the 10 required.** The requirement is not met yet; #59 stays open. Candidates for the remaining two, each to be installed and used on a real task before it is listed above:
+**Count: 9 of the 10 required.** The requirement is not met yet; #59 stays open. Candidates for the remaining one, each to be installed and used on a real task before it is listed above:
 
 | Candidate | Source | Intended use here |
 |---|---|---|

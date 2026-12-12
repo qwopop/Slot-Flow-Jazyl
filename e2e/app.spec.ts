@@ -28,6 +28,10 @@ test.describe("public site", () => {
     const click = page.waitForRequest((r) => r.url().endsWith("/api/events") && r.postDataJSON()?.event === "pricing_click");
     await page.locator('button[data-plan="pro"]').click();
     expect((await click).postDataJSON()).toMatchObject({ event: "pricing_click", plan: "pro" });
+    // #106: the form is not beside the button on a phone, so focus must follow the click and the choice must be exposed
+    await expect(page.locator("#pilot-contact")).toBeFocused();
+    await expect(page.locator('button[data-plan="pro"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('button[data-plan="business"]')).toHaveAttribute("aria-pressed", "false");
     await page.getByLabel("Email, phone or Telegram").fill("e2e@example.kz");
     await page.locator("#plans").getByRole("button", { name: "Send" }).click();
     await expect(page.getByText("Thank you! We will contact you soon.")).toBeVisible();

@@ -16,6 +16,7 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 - **Load testing:** a configurable k6 simulator with four weighted personas and real Chromium visitors (#54).
 
 ### Fixed
+- **Pricing:** after pressing "Join the pilot" the form is brought into view and gets keyboard focus (it opened off-screen on phones), and the chosen plan is exposed to screen readers (#106).
 - **Viber:** connecting while Viber is unreachable said the token was rejected; it now says Viber could not be reached (#103).
 - **Viber:** two different customer messages could be treated as one (the message token is a 64-bit number), so the second got no answer; and a failed reconnect with a new token replaced the working connection. Both found by a code review and fixed test-first (#101).
 
