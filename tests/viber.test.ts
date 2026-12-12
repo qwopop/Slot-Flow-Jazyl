@@ -91,6 +91,35 @@ describe("viber webhook", () => {
   });
 });
 
+describe("viber message tokens (#101)", () => {
+  it("answers two messages whose 64-bit tokens differ only beyond what a JavaScript number keeps", async () => {
+    fakeViber();
+    const { project } = await makeProject();
+    const ch = await channel(project.id);
+    // Written as raw text: Viber sends the token as a bare integer, and JSON.parse would round both to the same number.
+    const raw = (token: string, t: string) => `{"event":"message","timestamp":1765360800000,"message_token":${token},"sender":{"id":"${CUSTOMER}","name":"Арман"},"message":{"type":"text","text":"${t}"}}`;
+    const a = raw("4912661846655238145", "Сколько стоит стрижка?");
+    const b = raw("4912661846655238146", "А борода?");
+    expect(await handleViberWebhook(ch.id, a, sign(a))).toMatchObject({ status: 200, handled: 1 });
+    expect(await handleViberWebhook(ch.id, b, sign(b))).toMatchObject({ status: 200, handled: 1 });
+    expect(await handleViberWebhook(ch.id, b, sign(b))).toMatchObject({ status: 200, handled: 0 }); // a real repeat is still dropped
+    const stored = await sql`SELECT external_id FROM messages WHERE project_id = ${project.id} AND external_id IS NOT NULL ORDER BY external_id`;
+    expect(stored.map((m) => m.external_id)).toEqual(["4912661846655238145", "4912661846655238146"]);
+  });
+});
+
+describe("viber message token text (#101)", () => {
+  it("does not touch a customer's text that looks like a token", async () => {
+    fakeViber();
+    const { project } = await makeProject();
+    const ch = await channel(project.id);
+    const raw = JSON.stringify({ event: "message", timestamp: 1765360800000, sender: { id: CUSTOMER, name: "Арман" }, message: { type: "text", text: 'my "message_token":123 is odd' } }).replace('"sender"', '"message_token":7,"sender"');
+    expect(await handleViberWebhook(ch.id, raw, sign(raw))).toMatchObject({ status: 200, handled: 1 });
+    const [m] = await sql`SELECT content FROM messages WHERE project_id = ${project.id} AND sender = 'customer'`;
+    expect(m.content).toBe('my "message_token":123 is odd');
+  });
+});
+
 describe("viber messages", () => {
   const base = { event: "message", timestamp: 1765360800000, message_token: 7, sender: { id: CUSTOMER, name: "Арман" } };
   it("understands text, pictures, files and locations and ignores the rest", () => {
@@ -163,6 +192,18 @@ describe("viber connection", () => {
     const other = await makeProject();
     await connectViber(other.project.id, TOKEN);
     await expect(connectViber(project.id, TOKEN)).rejects.toMatchObject({ code: "viber_already_connected_elsewhere" });
+  });
+
+  it("keeps the working connection when a reconnect with a new token fails (#101)", async () => {
+    fakeViber();
+    const { project } = await makeProject();
+    await connectViber(project.id, TOKEN);
+    const [before] = await sql`SELECT id, credentials_enc, status FROM channels WHERE project_id = ${project.id} AND type = 'viber'`;
+    fakeViber({ webhookError: true });
+    const other = `${"d".repeat(16)}-${"e".repeat(16)}-${"f".repeat(16)}`;
+    await expect(connectViber(project.id, other)).rejects.toMatchObject({ code: "viber_webhook_failed" });
+    const [after] = await sql`SELECT id, credentials_enc, status FROM channels WHERE project_id = ${project.id} AND type = 'viber'`;
+    expect(after).toEqual(before);
   });
 
   it("reports health, and removes the channel and its webhook on disconnect", async () => {
