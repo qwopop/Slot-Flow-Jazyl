@@ -38,6 +38,25 @@ test.describe("public site", () => {
   });
 
   for (const lang of ["en", "ru", "kk"]) {
+    test(`the admin-link card on My bots has a round link icon next to the paste field in ${lang} (#130)`, async ({ page }) => {
+      await page.goto(`/${lang}/my-bots`);
+      const icon = page.locator("[data-link-icon]");
+      await expect(icon).toBeVisible();
+      await expect(icon).toHaveAttribute("aria-hidden", "true");
+      const box = await icon.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(56);
+      expect(Math.round(box!.width)).toBe(Math.round(box!.height)); // round: a square box with full rounding
+      expect(await icon.evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe("0px");
+      // the icon sits to the left of the field, in the same card, and the field still works
+      const field = page.locator("#paste");
+      const f = await field.boundingBox();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(f!.x);
+      await field.fill("https://example.com/en/bot/abc");
+      await expect(field).toHaveValue("https://example.com/en/bot/abc");
+    });
+  }
+
+  for (const lang of ["en", "ru", "kk"]) {
     test(`every FAQ question has a decorative round icon in ${lang} (#126)`, async ({ page }) => {
       await page.goto(`/${lang}`);
       const items = page.locator("#faq details");
