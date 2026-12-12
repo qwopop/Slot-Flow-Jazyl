@@ -86,6 +86,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a landing view or a pricing click (anonymous funnel beacon, 60 per minute per IP) */
+        post: operations["postFunnelEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pilot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join the pilot of a paid plan (fake-door pricing; no payment is taken; 5 per hour per IP) */
+        post: operations["postPilotRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -1487,6 +1521,30 @@ export interface components {
             website?: string;
             profile?: components["schemas"]["InterviewProfile"];
             captcha: string;
+            /** @description Random browser id used by the funnel report */
+            visitorId?: string;
+            utm?: components["schemas"]["Utm"];
+        };
+        Utm: {
+            source?: string;
+            medium?: string;
+            campaign?: string;
+        };
+        FunnelEventRequest: {
+            /** @enum {string} */
+            event: "landing_view" | "pricing_click";
+            /** @enum {string} */
+            plan?: "free" | "pro" | "business";
+            visitorId?: string;
+            utm?: components["schemas"]["Utm"];
+        };
+        PilotRequest: {
+            /** @enum {string} */
+            plan: "pro" | "business";
+            /** @description Email */
+            contact: string;
+            visitorId?: string;
+            utm?: components["schemas"]["Utm"];
         };
         CreateProjectResponse: {
             /** @description Secret admin token, shown once */
@@ -2272,6 +2330,58 @@ export interface operations {
                     "application/json": components["schemas"]["Captcha"];
                 };
             };
+        };
+    };
+    postFunnelEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FunnelEventRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    postPilotRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PilotRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["RateLimited"];
         };
     };
     createProject: {

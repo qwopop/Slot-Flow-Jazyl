@@ -1,5 +1,6 @@
 import { sql } from "../db";
 import { cleanupRateLimits } from "../ratelimit";
+import { recordActivityEvents } from "./funnel";
 import { notifyOwner } from "./notify";
 
 const INACTIVITY_DAYS = 90;
@@ -24,6 +25,7 @@ export async function processInactiveProjects(now = new Date()) {
 
 export async function housekeeping() {
   await cleanupRateLimits();
+  await recordActivityEvents();
   await sql`DELETE FROM jobs WHERE status = 'done' AND created_at < now() - interval '3 days'`;
   await sql`DELETE FROM jobs WHERE status = 'failed' AND created_at < now() - interval '30 days'`;
   await sql`DELETE FROM pending_confirmations WHERE expires_at < now() - interval '1 day'`;

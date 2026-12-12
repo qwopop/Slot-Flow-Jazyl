@@ -1,5 +1,6 @@
 "use client";
 
+import { getAttribution } from "@/lib/attribution";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import type { Dict } from "@/i18n";
@@ -57,7 +58,7 @@ export function CreateWizard({ locale, t, seed }: { locale: Locale; t: Dict; see
       const res = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description: profile?.business || desc, locale, timezone: tz, captcha, website: profile?.website || website.trim() || undefined, profile }),
+        body: JSON.stringify({ description: profile?.business || desc, locale, timezone: tz, captcha, website: profile?.website || website.trim() || undefined, profile, ...getAttribution() }),
       });
       const data = await res.json();
       if (!res.ok) throw new ApiError(res.status, data.error || "error", data.message || "");

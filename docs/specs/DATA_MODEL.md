@@ -2,7 +2,7 @@
 
 > Generated from the database schema by `npm run docs:data-model` (after `npm run db:migrate`). Do not edit by hand: `tests/data-model.test.ts` fails when this file is out of date. Purposes live in `scripts/lib/data-model.ts`.
 
-PostgreSQL 16 with the `pgvector` and `pgcrypto` extensions. 30 tables.
+PostgreSQL 16 with the `pgvector` and `pgcrypto` extensions. 32 tables.
 
 ## Relationships
 
@@ -73,6 +73,7 @@ These hold for every row and are enforced by the schema (constraints below) or b
 - [`customers`](#customers)
 - [`faq_items`](#faq_items)
 - [`followup_jobs`](#followup_jobs)
+- [`funnel_events`](#funnel_events)
 - [`google_sheets`](#google_sheets)
 - [`heartbeats`](#heartbeats)
 - [`jobs`](#jobs)
@@ -83,6 +84,7 @@ These hold for every row and are enforced by the schema (constraints below) or b
 - [`notification_destinations`](#notification_destinations)
 - [`notifications`](#notifications)
 - [`pending_confirmations`](#pending_confirmations)
+- [`pilot_requests`](#pilot_requests)
 - [`price_items`](#price_items)
 - [`projects`](#projects)
 - [`rate_limits`](#rate_limits)
@@ -353,6 +355,33 @@ Indexes:
 
 - `INDEX ON followup_jobs USING btree (status, run_at)`
 
+### funnel_events
+
+Anonymous acquisition funnel: landing view, pricing click, bot created, channel connected, first customer reply, active on day 1 / 3 / 7. A random browser id and a project id only; no foreign key, so deleting an inactive bot keeps the history.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | bigint | no | `nextval('funnel_events_id_seq'::regclass)` | PK |
+| `event` | text | no |  |  |
+| `visitor_id` | text | yes |  |  |
+| `project_id` | uuid | yes |  |  |
+| `plan` | text | yes |  |  |
+| `utm_source` | text | yes |  |  |
+| `utm_medium` | text | yes |  |  |
+| `utm_campaign` | text | yes |  |  |
+| `created_at` | timestamptz | no | `now()` |  |
+
+Checks:
+
+- `CHECK ((event = ANY (ARRAY['landing_view'::text, 'pricing_click'::text, 'bot_created'::text, 'channel_connected'::text, 'first_customer_reply'::text, 'active_d1'::text, 'active_d3'::text, 'active_d7'::text])))`
+- `CHECK ((plan = ANY (ARRAY['free'::text, 'pro'::text, 'business'::text])))`
+- `CHECK ((visitor_id ~ '^[A-Za-z0-9_-]{16,64}$'::text))`
+
+Indexes:
+
+- `INDEX ON funnel_events USING btree (event, created_at)`
+- `UNIQUE INDEX ON funnel_events USING btree (project_id, event) WHERE (project_id IS NOT NULL)`
+
 ### google_sheets
 
 Google Sheets integration per project: Apps Script URL and shared secret (both encrypted), state and last sync.
@@ -549,6 +578,26 @@ One-time codes confirming write actions requested through the AI-assistant (MCP)
 | `expires_at` | timestamptz | no |  |  |
 | `used` | boolean | no | `false` |  |
 | `created_at` | timestamptz | no | `now()` |  |
+
+### pilot_requests
+
+"Join the pilot" requests from the fake-door pricing section: the plan, the contact the visitor typed and the UTM source. Nobody is charged.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | uuid | no | `gen_random_uuid()` | PK |
+| `plan` | text | no |  |  |
+| `contact` | text | no |  |  |
+| `visitor_id` | text | yes |  |  |
+| `utm_source` | text | yes |  |  |
+| `utm_medium` | text | yes |  |  |
+| `utm_campaign` | text | yes |  |  |
+| `created_at` | timestamptz | no | `now()` |  |
+
+Checks:
+
+- `CHECK ((plan = ANY (ARRAY['pro'::text, 'business'::text])))`
+- `CHECK ((visitor_id ~ '^[A-Za-z0-9_-]{16,64}$'::text))`
 
 ### price_items
 

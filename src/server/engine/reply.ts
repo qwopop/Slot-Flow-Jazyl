@@ -1,4 +1,5 @@
 import { adapterFor, getChannel } from "../channels";
+import { recordFirstReply } from "./funnel";
 import type { ChannelRow } from "../channels/types";
 import { sql } from "../db";
 import { env } from "../env";
@@ -220,6 +221,7 @@ export async function generateAndSend(conversationId: string, opts: GenerateOpti
     await sql`UPDATE conversations SET last_message_at = now(), last_bot_reply_at = now(), last_answered_in_at = ${answeredUntil}, language = ${language}
       WHERE id = ${conversationId}`;
     if (mode === "reply") await scheduleFollowups(p.id, conversationId, 0).catch(() => {});
+    await recordFirstReply(p.id, mode, channel);
     reserved = false;
     return { status: "sent", text: finalText, messageId: saved.id, trace };
   } catch (e) {

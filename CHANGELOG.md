@@ -2,6 +2,14 @@
 
 User-visible changes, newest first. Every entry links to the GitHub Issue it shipped under once issue tracking is in use (from 2026-12-10 onwards).
 
+## 2026-12-12
+
+### Added
+- **Plans:** the landing page shows a free plan and two paid plans (Pro, Business) in English, Kazakh and Russian. A click on a paid plan opens a short "join the pilot" form. Nothing is charged; the prices are test values until the pricing decision (#38).
+- **Funnel:** UTM parameters are captured on the landing page and carried through bot creation; anonymous events for landing view, bot created, channel connected, first customer reply and activity on day 1, 3 and 7, with a report per step and per source (#39).
+- **Growth loop:** the website chat shows a small "Made with SlotFlow" link that opens the landing page with `utm_source=widget` (#40).
+- **Load testing:** a configurable k6 simulator with four weighted personas and real Chromium visitors (#54).
+
 ## 2026-12-11
 
 ### Added
