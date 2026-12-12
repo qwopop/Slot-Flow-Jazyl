@@ -77,6 +77,13 @@ describe("add-channel/check-channel.mjs", () => {
     for (const t of ["telegram", "whatsapp", "whatsapp_qr", "viber"]) expect(run(CHANNEL, [t]).code, t).toBe(0);
   });
 
+  it("finds web and email named in every label map", () => {
+    const email = run(CHANNEL, ["email"]);
+    expect(email.code, email.out).toBe(0);
+    const labelGaps = run(CHANNEL, ["web"]).out.split("\n").filter((l) => l.startsWith("MISSING") && l.includes("label map"));
+    expect(labelGaps).toEqual([]);
+  });
+
   it("rejects a missing or malformed name", () => {
     expect(run(CHANNEL, []).code).toBe(2);
     expect(run(CHANNEL, ["Bad Name"]).code).toBe(2);
