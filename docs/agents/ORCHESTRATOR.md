@@ -1,6 +1,6 @@
 # Orchestrator: phone message to pull request
 
-Issue: #23 (graph) and #24 (phone pipeline). Code: `orchestrator/`. Tests: `tests/orchestrator.test.ts` (35 tests, all with scripted agents and fake git/GitHub/checks: no network, no model, no cost).
+Issue: #23 (graph) and #24 (phone pipeline). Code: `orchestrator/`. Tests: `tests/orchestrator.test.ts` (43 tests, all with scripted agents and fake git/GitHub/checks: no network, no model, no cost).
 
 The orchestrator is a small program that takes a request ("add a CSV export of bookings"), decides whether it is worth building, and drives one agent per role through an **explicit graph** until there is a pull request with proof attached. A human approves; the orchestrator never merges.
 
@@ -17,10 +17,13 @@ flowchart LR
   repro --> dev
   dev --> qa
   qa --> dev
-  qa --> deploy_dev
+  qa --> redteam
+  redteam --> dev
+  redteam --> deploy_dev
   deploy_dev --> promote
   intake -. clarify / rejected .-> stop1[stop: ask or push back]
   qa -. retries used up .-> stop2[escalate to human]
+  redteam -. retries used up .-> stop2
   promote -. approval .-> stop3[human merges]
 ```
 
@@ -31,9 +34,10 @@ The graph is data (`GRAPH` in `orchestrator/nodes.ts`), not instructions inside 
 | intake | necessity validator | Free pre-check (empty / one-word requests are bounced with zero tokens), then an agent decides `approved / clarify / rejected`. On approval it creates the **labeled GitHub issue** (`feature`/`bug`/..., `ai-agent`, and `phone-triggered` for phone requests). | approved, or stops with a question / a reason |
 | pm | product manager | Writes the spec with testable acceptance criteria. Saved as `docs/specs/features/issue-N.md` on the branch. | always -> eng_review |
 | eng_review | architect | Reviews the spec against ARCHITECTURE.md and CLAUDE.md. May send it back to pm, at most twice, then escalates. | ok -> dev (or repro for bugs) |
-| repro | QA engineer | Bugs only. Writes a test that must **fail** before any fix. A test that passes is sent back (max 2 tries). | test fails as it should -> dev |
+| repro | QA engineer | Bugs only (#64). Writes a test that must **fail** before any fix. Sent back (max 2 tries) when the test passes, when it fails only because it cannot load (syntax error, missing import) or when the path is not a plain file under `tests/` (the path is used in a shell command). The test's SHA-256 is recorded. | test fails on its assertion -> dev |
 | dev | developer | Works in its own git worktree on an `ai/<issue>-<slug>` branch. Gets the exact QA failures on a retry. | always -> qa |
-| qa | QA + red team | Runs the CI gate (typecheck, lint, knip, api contract, i18n, tests), cheapest first, stopping at the first failure. Only when all are green does the red-team agent read the diff. A `high` finding blocks. | green -> deploy_dev; red -> dev, up to 3 retries, then escalates |
+| qa | QA engineer | Bugs only: first the **regression check** (#64): the reproducing test must be byte-identical to what was recorded (a weakened or deleted test fails QA) and must now pass. Then the CI gate (typecheck, lint, knip, api contract, i18n, tests), cheapest first, stopping at the first failure. | green -> redteam; red -> dev, up to 3 retries, then escalates |
+| redteam | adversarial reviewer | A node of its own (#65). Runs `tests/redteam.test.ts` first (no tokens), then an agent reads the diff against six probes: IDOR and tenant isolation, broken auth, injection, races, rate-limit bypass, business invariants. Findings go into the PR body; a `high` finding or a failing suite blocks. | clean -> deploy_dev; blocked -> dev (shares the 3 retries), then escalates |
 | deploy_dev | release | Commits, pushes the `ai/*` branch, optionally deploys a dev preview, opens the PR with `Closes #N` and a table of results. | PR opened -> promote |
 | promote | approval gate | Sets `awaiting_approval` and stops. `approve <run id>` records the decision; an optional `promoteProd` hook can deploy. | a human |
 
@@ -55,7 +59,7 @@ A private Telegram bot for the team (a different bot from any customer bot).
 3. For voice notes set `GEMINI_API_KEY` (or `OPENAI_API_KEY`); speech-to-text sends the audio with the key in a header, never in the URL.
 4. Run `npm run orchestrator -- bot` on a machine that has `claude` (Claude Code CLI) and `gh` logged in.
 
-What the phone sees: "Listening…", "I heard: ...", one line per stage (`2/7 spec`, `4/7 building`, `5/7 tests and security review`, ...), then a summary with the issue, the PR, each check, tokens, cost and `approve <run id>`. A vague or rejected request comes back as a question or a reason instead of a PR.
+What the phone sees: "Listening…", "I heard: ...", one line per stage (`2/8 spec`, `4/8 building`, `6/8 red-team review`, ...), then a summary with the issue, the PR, each check, tokens, cost and `approve <run id>`. A vague or rejected request comes back as a question or a reason instead of a PR.
 
 ```bash
 npm run orchestrator -- run "add a CSV export of bookings"   # same thing from the terminal

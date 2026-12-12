@@ -8,7 +8,7 @@ import type { GraphDef, NodeResult } from "./graph";
 import type { Git } from "./git";
 import { branchName } from "./git";
 import type { GitHub } from "./github";
-import type { Budget, Finding, Kind, QaReport, RunState } from "./types";
+import type { Budget, Finding, Kind, QaCheck, RunState } from "./types";
 import { NO_USAGE } from "./types";
 
 export interface Deps {
@@ -22,6 +22,9 @@ export interface Deps {
   /** Optional: promote an approved run to production. Without it, approval only records the decision and the PR is merged by a human. */
   promoteProd?: (state: RunState) => Promise<void>;
 }
+
+const TEST_FILE_RE = /^tests\/[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*\.test\.ts$/;
+const BROKEN_TEST_RE = /SyntaxError|Cannot find module|Failed to resolve import|ReferenceError|Transform failed|No test files found/i;
 
 const KINDS: Kind[] = ["feature", "bug", "docs", "spec", "security", "infra", "test"];
 
@@ -94,9 +97,17 @@ async function repro(s: RunState, d: Deps): Promise<NodeResult> {
   if (bump(s, "repro") > 2) return escalate(s, "could not produce a test that reproduces the bug");
   const r = await d.agent.run("repro", `Bug, issue #${s.issue!.number}: ${s.title}\n\n${s.spec}`, { cwd, maxBudgetUsd: 1 });
   const { testFile } = parseJson<{ testFile: string }>(r.text);
+  // The path ends up in a shell command: only a plain test file under tests/ is accepted, whatever the agent answered.
+  if (!TEST_FILE_RE.test(testFile)) return { next: "repro", note: `"${String(testFile).slice(0, 60)}" is not a test file under tests/; asking again`, usage: r.usage };
   s.testFile = testFile;
+  const hash = await d.git.fileHash(cwd, testFile);
+  if (!hash) return { next: "repro", note: `${testFile} does not exist; asking again`, usage: r.usage };
   const run = await d.checks.run("reproducing test", `npx vitest run ${JSON.stringify(testFile)}`, cwd);
   if (run.ok) return { next: "repro", note: `${testFile} passes, so it does not reproduce the bug; asking again`, usage: r.usage };
+  // A test that cannot even load is not a reproduction: it must fail on an assertion about the bug.
+  if (BROKEN_TEST_RE.test(run.tail)) return { next: "repro", note: `${testFile} fails to load instead of failing on the bug; asking again`, usage: r.usage };
+  s.testHash = hash;
+  s.regression = { testFile, failedBefore: true, greenAfter: null };
   return { next: "dev", note: `${testFile} fails as it should`, usage: r.usage };
 }
 
@@ -114,26 +125,63 @@ async function dev(s: RunState, d: Deps): Promise<NodeResult> {
 async function qa(s: RunState, d: Deps): Promise<NodeResult> {
   const cwd = s.worktree!;
   const checks = [];
-  for (const c of QA_COMMANDS) {
+  // Bug-to-regression (#64): the test written first must still exist unchanged and must now pass, before anything else runs.
+  if (s.kind === "bug" && s.testFile && s.regression) {
+    const regression = await regressionCheck(s, d, cwd);
+    checks.push(regression);
+    s.regression.greenAfter = regression.ok;
+  }
+  for (const c of checks.every((x) => x.ok) ? QA_COMMANDS : []) {
     const result = await d.checks.run(c.name, c.command, cwd);
     checks.push(result);
     if (!result.ok) break; // cheap checks first: no point running the slow ones on broken code
   }
+  const ok = checks.every((c) => c.ok);
+  s.qa = { ok, checks, findings: [] };
+  if (ok) return { next: "redteam", note: `${checks.length} checks passed` };
+  if ((s.attempts.dev ?? 0) > d.budget.maxQaRetries) return escalate(s, `QA still fails after ${d.budget.maxQaRetries} attempts: ${checks.filter((c) => !c.ok).map((c) => c.name).join(", ")}`);
+  return { next: "dev", note: `QA failed: ${checks.filter((c) => !c.ok).map((c) => c.name).join(", ")}` };
+}
+
+async function regressionCheck(s: RunState, d: Deps, cwd: string): Promise<QaCheck> {
+  const file = s.testFile!;
+  const command = `npx vitest run ${JSON.stringify(file)}`;
+  const now = await d.git.fileHash(cwd, file);
+  if (now !== s.testHash) {
+    const tail = now ? `${file} was changed after it was written. The reproducing test must stay exactly as it was.` : `${file} was deleted. The reproducing test must stay.`;
+    return { name: "regression test unchanged", command, ok: false, ms: 0, tail };
+  }
+  return d.checks.run("regression test (now green)", command, cwd);
+}
+
+// ---------- 5b. red-team: the adversarial reviewer, a node of its own (#65) ----------
+const PROBES = [
+  "IDOR and tenant isolation: can project A read or change project B's data through any id, token or path in this diff?",
+  "Broken authentication or authorization: a route reachable without the admin token, a token compared without a constant-time check, a secret in a log or a URL.",
+  "Injection: SQL built from strings, shell commands from input, HTML or markdown rendered without escaping, header or log injection.",
+  "Races: read-then-write without a lock or a unique constraint (double booking, double charge, duplicate job), missing idempotency on webhooks.",
+  "Rate-limit bypass: a new public endpoint without a limit, a limit keyed on a spoofable header, a cheap way to burn the AI quota.",
+  "Business invariants: working hours, slot capacity, quota, one-bot-per-token rules from docs/specs/ARCHITECTURE.md.",
+];
+
+async function redteam(s: RunState, d: Deps): Promise<NodeResult> {
+  const cwd = s.worktree!;
+  // The deterministic suite first (cheap, no tokens), then the agent reads the diff.
+  const suite = await d.checks.run("red-team suite", "npx vitest run tests/redteam.test.ts", cwd);
   let findings: Finding[] = [];
   let usage = NO_USAGE;
-  if (checks.every((c) => c.ok)) {
-    // The adversarial reviewer only reads the diff after everything else is green.
+  if (suite.ok) {
     const diff = (await d.git.diff(cwd)).slice(0, 60_000);
-    const r = await d.agent.run("redteam", `Diff of issue #${s.issue!.number} (${s.title}):\n\n${diff}`, { cwd, maxBudgetUsd: 1 });
+    const r = await d.agent.run("redteam", `Diff of issue #${s.issue!.number} (${s.title}):\n\n${diff}\n\nProbe each of these against the diff, with a concrete attack for every finding:\n${PROBES.map((p, i) => `${i + 1}. ${p}`).join("\n")}`, { cwd, maxBudgetUsd: 1 });
     findings = parseJson<{ findings?: Finding[] }>(r.text).findings ?? [];
     usage = r.usage;
   }
   const high = findings.filter((f) => f.severity === "high");
-  const report: QaReport = { ok: checks.every((c) => c.ok) && high.length === 0, checks, findings };
-  s.qa = report;
-  if (report.ok) return { next: "deploy_dev", note: `${checks.length} checks passed, ${findings.length} low/medium findings`, usage };
-  if ((s.attempts.dev ?? 0) > d.budget.maxQaRetries) return { ...escalate(s, `QA still fails after ${d.budget.maxQaRetries} attempts: ${checks.filter((c) => !c.ok).map((c) => c.name).concat(high.map(() => "security")).join(", ")}`), usage };
-  return { next: "dev", note: `QA failed: ${checks.filter((c) => !c.ok).map((c) => c.name).concat(high.map(() => "red-team")).join(", ")}`, usage };
+  const ok = suite.ok && high.length === 0;
+  s.qa = { ok, checks: [...(s.qa?.checks.filter((c) => c.name !== "red-team suite") ?? []), suite], findings };
+  if (ok) return { next: "deploy_dev", note: `red-team: ${findings.length} low/medium findings`, usage };
+  if ((s.attempts.dev ?? 0) > d.budget.maxQaRetries) return { ...escalate(s, `red-team still blocks after ${d.budget.maxQaRetries} attempts: ${[...(suite.ok ? [] : ["red-team suite"]), ...high.map((f) => f.text.slice(0, 60))].join("; ")}`), usage };
+  return { next: "dev", note: `red-team blocked: ${suite.ok ? `${high.length} high finding(s)` : "red-team suite failed"}`, usage };
 }
 
 // ---------- 6. branch, preview and PR with evidence ----------
@@ -151,6 +199,9 @@ function evidence(s: RunState): string {
     "|---|---|---|",
     rows,
     "",
+    ...(s.kind === "bug" && s.regression
+      ? ["## Bug regression proof", `\`${s.regression.testFile}\` failed before the fix (so it reproduces the bug), was not changed by the fix, and ${s.regression.greenAfter ? "passes after it" : "DOES NOT pass"}.`, ""]
+      : []),
     "## Adversarial review (red-team agent)",
     findings,
     "",
@@ -191,14 +242,15 @@ export async function approveRun(s: RunState, d: Pick<Deps, "promoteProd">): Pro
 
 export const GRAPH: GraphDef<Deps> = {
   start: "intake",
-  nodes: { intake, pm, eng_review: engReview, repro, dev, qa, deploy_dev: deployDev, promote },
+  nodes: { intake, pm, eng_review: engReview, repro, dev, qa, redteam, deploy_dev: deployDev, promote },
   edges: {
     intake: ["pm"],
     pm: ["eng_review"],
     eng_review: ["pm", "dev", "repro"],
     repro: ["repro", "dev"],
     dev: ["qa"],
-    qa: ["dev", "deploy_dev"],
+    qa: ["dev", "redteam"],
+    redteam: ["dev", "deploy_dev"],
     deploy_dev: ["promote"],
     promote: [],
   },
@@ -208,6 +260,6 @@ export const GRAPH: GraphDef<Deps> = {
 export function graphMermaid(g: GraphDef<Deps> = GRAPH): string {
   const lines = ["flowchart LR"];
   for (const [from, tos] of Object.entries(g.edges)) for (const to of tos) lines.push(`  ${from} --> ${to}`);
-  lines.push("  intake -. clarify / rejected .-> stop1[stop: ask or push back]", "  qa -. retries used up .-> stop2[escalate to human]", "  promote -. approval .-> stop3[human merges]");
+  lines.push("  intake -. clarify / rejected .-> stop1[stop: ask or push back]", "  qa -. retries used up .-> stop2[escalate to human]", "  redteam -. retries used up .-> stop2", "  promote -. approval .-> stop3[human merges]");
   return lines.join("\n");
 }
