@@ -1,0 +1,78 @@
+# AI On-Call Responder (#63): receives Alertmanager's webhook next to the plain Telegram alert, reads (read-only) the
+# metrics, logs, traces and recent commits, and sends a diagnosis packet to the same Telegram chat. It runs the worker
+# image (dist/oncall.mjs, bundled by scripts/build-worker.mjs). Applied by install.sh when ONCALL_IMAGE is set.
+# Secret, created by hand and never committed:
+#   kubectl -n observability create secret generic oncall-responder \
+#     --from-literal=ONCALL_WEBHOOK_TOKEN=<random> --from-literal=TELEGRAM_ALERT_BOT_TOKEN=<bot token> \
+#     --from-literal=GITHUB_TOKEN=<fine-grained token, Contents: read-only on this repository> \
+#     [--from-literal=ONCALL_LLM_BASE_URL=... --from-literal=ONCALL_LLM_API_KEY=... --from-literal=ONCALL_LLM_MODEL=...]
+# (without the LLM keys the diagnosis is rule-based). The same ONCALL_WEBHOOK_TOKEN is the Alertmanager bearer token below.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: slotflow-oncall
+  namespace: observability
+  labels: { app.kubernetes.io/name: slotflow-oncall }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: slotflow-oncall }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: slotflow-oncall }
+    spec:
+      automountServiceAccountToken: false # nothing in the cluster is read through the Kubernetes API
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: oncall
+          image: ${ONCALL_IMAGE}
+          command: ["node", "dist/oncall.mjs", "serve"]
+          ports: [{ name: http, containerPort: 8082 }]
+          env:
+            - { name: GITHUB_REPO, value: "${GITHUB_REPO}" }
+            - { name: TELEGRAM_ALERT_CHAT_ID, value: "${TELEGRAM_ALERT_CHAT_ID}" }
+            - { name: PROMETHEUS_URL, value: "http://kube-prometheus-stack-prometheus.observability.svc:9090" }
+            - { name: LOKI_URL, value: "http://loki.observability.svc:3100" }
+            - { name: TEMPO_URL, value: "http://tempo.observability.svc:3200" }
+          envFrom: [{ secretRef: { name: oncall-responder } }]
+          resources: { requests: { cpu: 25m, memory: 64Mi }, limits: { cpu: 250m, memory: 192Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          startupProbe: { httpGet: { path: /live, port: http }, periodSeconds: 3, failureThreshold: 20 }
+          livenessProbe: { httpGet: { path: /live, port: http }, periodSeconds: 20 }
+          readinessProbe: { httpGet: { path: /live, port: http }, periodSeconds: 10 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: slotflow-oncall
+  namespace: observability
+spec:
+  selector: { app.kubernetes.io/name: slotflow-oncall }
+  ports: [{ name: http, port: 8082, targetPort: http }]
+---
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: slotflow-oncall-responder
+  namespace: observability
+  labels: { slotflow.kz/alerting: "true" }
+spec:
+  route:
+    receiver: oncall-responder
+    matchers:
+      - { name: alertname, matchType: "=~", value: "Slotflow.*" }
+      - { name: severity, value: page }
+    groupBy: [alertname, namespace]
+    groupWait: 0s # the plain Telegram alert already waits for its group; the diagnosis starts at once
+    groupInterval: 5m
+    repeatInterval: 3h
+    continue: true
+  receivers:
+    - name: oncall-responder
+      webhookConfigs:
+        - url: http://slotflow-oncall.observability.svc:8082/alertmanager
+          sendResolved: false
+          httpConfig:
+            authorization:
+              type: Bearer
+              credentials: { name: oncall-responder, key: ONCALL_WEBHOOK_TOKEN }

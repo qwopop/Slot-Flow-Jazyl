@@ -99,4 +99,10 @@ if [ -n "${TELEGRAM_ALERT_CHAT_ID:-}" ]; then
 else
   echo "TELEGRAM_ALERT_CHAT_ID not set: alerts stay in Alertmanager (no phone delivery yet)"
 fi
+# AI On-Call Responder (#63): the worker image runs dist/oncall.mjs. Needs ONCALL_IMAGE (the worker image tag) and the Secret from alerting/oncall-responder.yaml.
+if [ -n "${ONCALL_IMAGE:-}" ] && [ -n "${TELEGRAM_ALERT_CHAT_ID:-}" ]; then
+  envsubst '${ONCALL_IMAGE} ${GITHUB_REPO} ${TELEGRAM_ALERT_CHAT_ID}' < "$DIR/alerting/oncall-responder.yaml" | "$KUBECTL" apply -f -
+else
+  echo "ONCALL_IMAGE not set: alerts arrive without the AI diagnosis"
+fi
 echo "platform ready ($TARGET)"

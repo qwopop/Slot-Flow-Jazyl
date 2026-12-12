@@ -9,6 +9,7 @@ Deliverables for Part 3 (`infra`, `observability` and `security` labels). Terraf
 | `E2E.md` | Playwright browser end-to-end suite and how to run it | done (#29) |
 | `RUNBOOKS.md` | one section per alert, rollback, secret rotation, stopping the cluster | done (#52, #56 in progress) |
 | `SLO.md` | service level objectives and the alerts built on them | done (#52) |
+| `oncall-responder.md` | AI On-Call Responder: read-only diagnosis packet attached to phone alerts | built and tested (#63); live demo at the game day (#56) |
 | `logging.md` | log and trace fields, redaction, retention | done (#35) |
 | `postmortem-01.md` | blameless postmortem from a game-day drill | todo |
 | `backup-restore-drill.md` | how backups work, the restore drill with timings and results, restoring for real | done (#50) |
