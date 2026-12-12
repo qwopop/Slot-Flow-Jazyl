@@ -16,6 +16,7 @@
     "lint:baseline": "node scripts/complexity-baseline.mjs",
     "knip": "knip --no-progress",
     "orchestrator": "tsx orchestrator/cli.ts",
+    "oncall": "tsx orchestrator/oncall-cli.ts",
     "e2e": "playwright test",
     "evals": "vitest run tests/evals.test.ts",
     "typecheck": "next typegen && tsc --noEmit",

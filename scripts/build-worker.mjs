@@ -22,7 +22,7 @@ const common = {
 
 // The worker image leaves Next.js and React out of node_modules (see Dockerfile); fail loudly if the worker starts importing them.
 const forbidden = /^(next|react|react-dom)(\/|$)/;
-for (const [entry, outfile] of [["src/worker/index.ts", "dist/worker.mjs"], ["scripts/migrate.ts", "dist/migrate.mjs"]]) {
+for (const [entry, outfile] of [["src/worker/index.ts", "dist/worker.mjs"], ["scripts/migrate.ts", "dist/migrate.mjs"], ["orchestrator/oncall-cli.ts", "dist/oncall.mjs"]]) {
   const { metafile } = await build({ ...common, entryPoints: [entry], outfile, metafile: true });
   const bad = Object.entries(metafile.inputs).flatMap(([file, v]) => v.imports.filter((i) => forbidden.test(i.path)).map((i) => `${file} imports ${i.path}`));
   if (bad.length) {
@@ -30,4 +30,4 @@ for (const [entry, outfile] of [["src/worker/index.ts", "dist/worker.mjs"], ["sc
     process.exit(1);
   }
 }
-console.log("built dist/worker.mjs and dist/migrate.mjs");
+console.log("built dist/worker.mjs, dist/migrate.mjs and dist/oncall.mjs");
