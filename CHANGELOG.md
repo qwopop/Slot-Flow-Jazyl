@@ -5,6 +5,7 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 ## 2026-12-12
 
 ### Added
+- **Loading:** the brand logo now turns like a coin while the dashboard, its tabs, lead and booking lists, analytics and dialogs load, instead of plain text; the text stays for screen readers and the turning stops for people who prefer reduced motion (#114).
 - **Brand:** new logo and favicon (chat-bubble robot on dark green) in the site header, footer, browser tab and Apple touch icon (#112).
 - **MCP:** every tool has a title and full behaviour hints (`update_prompt` is marked destructive); `list_conversations`, `list_leads` and `list_unanswered` take `limit` / `offset` and return `{total, count, offset, has_more, next_offset, items}` instead of a bare array (#104).
 - **Airtable:** every lead becomes a record in the owner's own Airtable table and is updated when the lead changes; connect with a base ID, table name and personal access token (stored encrypted). Tested against a fake Airtable API, not the live service (#99).

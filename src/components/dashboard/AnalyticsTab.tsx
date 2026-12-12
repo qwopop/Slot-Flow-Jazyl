@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLogo } from "@/components/site/LoadingLogo";
 import { useState } from "react";
 import { f, Panel, useDash, useLoad } from "./shared";
 
@@ -113,7 +114,7 @@ export function AnalyticsTab() {
         title={a.perDay}
         actions={<button type="button" className="btn-ghost btn-sm" onClick={() => setTable(!table)}>{table ? a.chartView : a.tableView}</button>}
       >
-        {!d.data ? <p className="text-sm text-muted">{t.common.loading}</p> : (
+        {!d.data ? <LoadingLogo label={t.common.loading} size={40} className="py-8" /> : (
           <>
             <div className="mb-2 flex gap-4 text-xs">
               <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm align-middle" style={{ background: C_IN }} />{a.incoming}</span>

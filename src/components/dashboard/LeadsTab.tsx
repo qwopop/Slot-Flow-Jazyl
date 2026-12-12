@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLogo } from "@/components/site/LoadingLogo";
 import { useState } from "react";
 import { errorText, fmtDate, Panel, useDash, useLoad } from "./shared";
 
@@ -76,7 +77,7 @@ export function LeadsTab() {
         </div>
       }
     >
-      {!data ? <p className="text-sm text-muted">{t.common.loading}</p> : !data.length ? <p className="text-sm text-muted">{t.dash.leads.empty}</p> : view === "table" ? (
+      {!data ? <LoadingLogo label={t.common.loading} size={40} className="py-8" /> : !data.length ? <p className="text-sm text-muted">{t.dash.leads.empty}</p> : view === "table" ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-xs uppercase text-muted">

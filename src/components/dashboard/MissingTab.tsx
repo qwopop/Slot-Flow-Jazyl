@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLogo } from "@/components/site/LoadingLogo";
 import { fmtDate, Panel, useDash, useLoad } from "./shared";
 
 interface Row { id: string; question: string; resolved: boolean; created_at: string; conversation_id: string | null }
@@ -14,7 +15,7 @@ export function MissingTab() {
   }
   return (
     <Panel title={m.title} hint={m.hint}>
-      {!d.data?.length ? <p className="text-sm text-muted">{d.loading ? t.common.loading : m.empty}</p> : (
+      {!d.data?.length ? d.loading ? <LoadingLogo label={t.common.loading} size={40} className="py-8" /> : <p className="text-sm text-muted">{m.empty}</p> : (
         <ul className="divide-y divide-line">
           {d.data.map((r) => (
             <li key={r.id} className={`flex flex-wrap items-center gap-3 py-3 text-sm ${r.resolved ? "opacity-60" : ""}`}>

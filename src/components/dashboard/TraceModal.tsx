@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLogo } from "@/components/site/LoadingLogo";
 import { Modal, useDash, useLoad } from "./shared";
 
 interface TraceData {
@@ -76,7 +77,7 @@ export function TraceModal({ messageId, onClose }: { messageId: string; onClose:
   const { data } = useLoad<TraceData>(`messages/${messageId}/trace`);
   return (
     <Modal title={t.dash.trace.title} onClose={onClose}>
-      {!data ? <p>{t.common.loading}</p> : (
+      {!data ? <LoadingLogo label={t.common.loading} size={40} className="py-6" /> : (
         <>
           <p className="mb-4 rounded-xl border border-line bg-slate-50 p-3 text-sm">{data.content}</p>
           <TraceView trace={data.trace} tokens={[data.tokens_in, data.tokens_out]} cost={Number(data.cost_usd)} />
