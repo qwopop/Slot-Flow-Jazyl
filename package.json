@@ -25,7 +25,8 @@
     "notify:setup": "tsx --tsconfig tsconfig.json scripts/notify-bot-setup.ts",
     "api:types": "tsx --tsconfig tsconfig.json scripts/gen-api-types.mts",
     "api:check": "tsx --tsconfig tsconfig.json scripts/gen-api-types.mts --check",
-    "docs:data-model": "tsx --tsconfig tsconfig.json scripts/gen-data-model.mts"
+    "docs:data-model": "tsx --tsconfig tsconfig.json scripts/gen-data-model.mts",
+    "loadtest": "node load-test/run.mjs"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",

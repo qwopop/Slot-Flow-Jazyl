@@ -2,7 +2,7 @@
 
 Deliverables for the 1K -> 100K user simulation (`load-test` label). `GET /health` must not be used as a benchmark.
 
-- Configurable simulator (user tier, ramp-up, arrival rate, weighted personas) combining real browser flows with protocol traffic — todo
+- Configurable simulator (user tier, ramp-up, arrival rate, weighted personas) combining real browser flows with protocol traffic — done (#54), see [User-interaction simulator](#user-interaction-simulator)
 - `REPORT.md`: all 7 tiers (1K, 5K, 10K, 25K, 50K, 75K, 100K) with VUs, RPS, p50/p95/p99, Web Vitals, error rate, DB load, replicas, cost, plus the bottleneck and tuning log — todo
 
 ## Load-test mode (#37)
@@ -46,3 +46,61 @@ and written with mode 600:
 ```
 
 Seeding 3 bots with 5 dialogs each took 0.8 s against a local Postgres 16.
+
+## User-interaction simulator
+
+`load-test/` holds a k6 suite (k6 + `k6/browser`): protocol virtual users for four personas and real headless Chromium
+visitors that report Core Web Vitals (`browser_web_vital_lcp`, `_fcp`, `_inp`). It never calls `/health`, `/api/live` or
+`/api/ready`, and it relies on load-test mode (#37), so no metered API is touched.
+
+```bash
+npm run loadtest:seed -- --bots 50 --history 40 --out load-test/.tenants.json   # tenants and admin tokens (git-ignored)
+npm run loadtest -- --tier 10K --base https://dev.<domain>.kz --ramp 300 --hold 600 --dry-run   # print the plan only
+npm run loadtest -- --tier 10K --base https://dev.<domain>.kz --ramp 300 --hold 600             # run it (needs k6 on PATH)
+```
+
+| Parameter | Flag | Default |
+|---|---|---|
+| Tier | `--tier 1K\|5K\|10K\|25K\|50K\|75K\|100K` | `1K` |
+| Ramp-up / hold (seconds) | `--ramp`, `--hold` | 300 / 600 |
+| Share of the tier online at once | `--concurrency` | 0.05 |
+| Persona weights (JSON) | `--weights '{"visitor":0.5,"customer":0.3,"owner":0.1,"webhook":0.1}'` | 60 / 25 / 10 / 5 |
+| Share of visitors in real Chromium, cap | `--browser-share`, `--max-browser-vus` | 0.10, 50 |
+| Protocol only | `--no-browser` | off |
+| Arrival rate | derived per persona (below); raise `--concurrency` for a harder run | |
+
+Personas (what each does is in `load-test/k6/main.js`):
+
+| Persona | Weight | Journey | Session | Requests |
+|---|---|---|---|---|
+| visitor | 60% | landing, niche page, widget config, blog; a share runs in real Chromium | 60 s | 4 |
+| customer | 25% | widget chat: question, poll for the AI answer, booking request with phone | 180 s | 12 |
+| owner | 10% | dashboard: project, dialogs, search by name and phone, leads filter, bookings, analytics | 240 s | 15 |
+| webhook | 5% | Telegram webhooks with the channel secret (reply pipeline and CRM sync run on the fakes) | 30 s | 3 |
+
+### Little's Law
+
+For each persona `L = lambda x W`: `L` concurrent users (= VUs while in a session), `lambda` session arrival rate per
+second, `W` mean session length in seconds including think time. Then `target RPS = sum(lambda x requests per session)`.
+
+Example, tier 10K with the defaults: 10 000 x 5% = **500 online at once** (`L`). Customers are 25% of those, so
+`L = 125`, `W = 180 s`, `lambda = 125 / 180 = 0.69` sessions/s, `x 12 requests = 8.3 RPS`. Adding the other personas the
+plan is about 34 RPS and 500 concurrent users. `maxVUs = L x 1.5` headroom lets slow responses pile up without
+throttling the arrival rate (k6's `ramping-arrival-rate` is open-model: it keeps arriving even when the system is slow,
+which is what exposes saturation). `npm run loadtest -- --tier <T> --dry-run` prints the whole table for any tier.
+
+Plan for each tier with the defaults (`--dry-run` is authoritative):
+
+| Tier | Online at once | Target RPS | Protocol VUs (max) | Browser VUs |
+|---|---|---|---|---|
+| 1K | 50 | 3.4 | 72 | 3 |
+| 100K | 5 000 | 340 | 7 425 | 50 |
+
+Real Chromium is capped (about 0.5 CPU and 400 MB each) and replaces protocol visitors one-to-one, so from 25K up the
+browser users measure frontend degradation (LCP, INP, UI errors) while protocol users load the backend and database.
+The defaults are a model of a quiet hour; a stress run uses `--concurrency 0.2` or more, and the report states which
+value each tier used. Thresholds (failed requests < 1%, per-persona p95, LCP p75 < 2.5 s, INP p75 < 200 ms) live in
+`load-test/k6/main.js`.
+
+The planning math (`load-test/lib/plan.js`) has no dependencies and is unit-tested in `tests/load-plan.test.ts`.
+Running the tiers and the results are #55; the k6 skill from the skills inventory is #59.

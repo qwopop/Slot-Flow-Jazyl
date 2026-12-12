@@ -13,6 +13,7 @@
   "ignore": [
     "src/lib/api-types.ts"
   ],
+  "ignoreBinaries": ["k6"],
   "ignoreDependencies": [
     "@types/mailparser",
     "tailwindcss"
