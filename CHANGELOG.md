@@ -2,6 +2,12 @@
 
 User-visible changes, newest first. Every entry links to the GitHub Issue it shipped under once issue tracking is in use (from 2026-12-10 onwards).
 
+## 2026-12-11
+
+### Added
+- **Infrastructure:** Helm chart for web and worker with dev and prod namespaces, probes, autoscaling and disruption budgets (#45); Postgres 16 with pgvector through CloudNativePG, PgBouncer pooler and a migration Job before every rollout (#49); Traefik edge with TLS from cert-manager, per-IP rate limits, body size caps, compression and security headers (#46); Terraform for Azure AKS, ACR, Key Vault, backup storage, budget alerts and Cloudflare DNS (#44, #53).
+- **Observability:** OpenTelemetry Collector, Prometheus, Grafana, Loki and Tempo; SlotFlow RED/USE and CloudNativePG dashboards; SLO alert rules with Telegram delivery (#51, #52). Runbooks for every alert.
+
 ## 2026-12-10
 
 ### Added

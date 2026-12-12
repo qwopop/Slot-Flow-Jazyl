@@ -1,0 +1,12 @@
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    storageSpec:
+      volumeClaimTemplate:
+        spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 20Gi } } }
+grafana:
+  grafana.ini:
+    server: { root_url: "https://obs.jazyl.kz" }
+  ingress:
+    hosts: [obs.jazyl.kz]
+    tls: [{ secretName: grafana-tls, hosts: [obs.jazyl.kz] }]

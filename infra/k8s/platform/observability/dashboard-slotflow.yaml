@@ -1,0 +1,332 @@
+# Grafana picks this up through the dashboard sidecar (label grafana_dashboard).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: slotflow-dashboard
+  namespace: observability
+  labels: { grafana_dashboard: "1" }
+data:
+  slotflow-overview.json: |
+    {
+     "uid": "slotflow-overview",
+     "title": "SlotFlow / Overview (RED + USE)",
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "refresh": "30s",
+     "time": {
+      "from": "now-3h",
+      "to": "now"
+     },
+     "tags": [
+      "slotflow"
+     ],
+     "panels": [
+      {
+       "id": 1,
+       "type": "timeseries",
+       "title": "Requests per second (edge)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps"
+        },
+        "overrides": []
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "expr": "slotflow:requests:rate5m",
+         "legendFormat": "{{env}}"
+        }
+       ]
+      },
+      {
+       "id": 2,
+       "type": "timeseries",
+       "title": "5xx ratio (SLO 0.5 %)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit"
+        },
+        "overrides": []
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "expr": "slotflow:error_ratio:rate5m",
+         "legendFormat": "{{env}} 5m"
+        },
+        {
+         "refId": "B",
+         "expr": "slotflow:error_ratio:rate1h",
+         "legendFormat": "{{env}} 1h"
+        }
+       ]
+      },
+      {
+       "id": 3,
+       "type": "timeseries",
+       "title": "Latency p95 / p99 (SLO p95 < 1 s)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s"
+        },
+        "overrides": []
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "expr": "slotflow:latency_seconds:p95_5m",
+         "legendFormat": "{{env}} p95"
+        },
+        {
+         "refId": "B",
+         "expr": "slotflow:latency_seconds:p99_5m",
+         "legendFormat": "{{env}} p99"
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "type": "timeseries",
+       "title": "Requests by status code",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps"
+        },
+        "overrides": []
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "expr": "sum by (code) (rate(traefik_service_requests_total{service=~\"slotflow-(dev|prod)-.*-web-.*\"}[5m]))",
+         "legendFormat": "{{code}}"
+        }
+       ]
+      },
+      {
+       "id": 5,
+       "type": "timeseries",
+       "title": "Queue: due jobs and oldest wait",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short"
+        },
+        "overrides": []
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "expr": "cnpg_slotflow_queue_due",
+         "legendFormat": "{{namespace}} due"
+        },
+        {
+         "refId": "B",
+         "expr": "cnpg_slotflow_queue_oldest_due_seconds",
+         "legendFormat": "{{namespace}} oldest (s)"
+        }
+       ]
+      },
+      {
+       "id": 6,
+       "type": "timeseries",
+       "title": "Worker heartbeat age",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s"
+        },
+        "overrides": []
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "expr": "cnpg_slotflow_worker_heartbeat_age_seconds",
+         "legendFormat": "{{namespace}}"
+        }
+       ]
+      },
+      {
+       "id": 7,
+       "type": "timeseries",
+       "title": "CPU by pod (USE)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "cores"
+        },
+        "overrides": []
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"slotflow-(dev|prod)\", container!=\"\"}[5m]))",
+         "legendFormat": "{{pod}}"
+        }
+       ]
+      },
+      {
+       "id": 8,
+       "type": "timeseries",
+       "title": "Memory by pod (USE)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes"
+        },
+        "overrides": []
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"slotflow-(dev|prod)\", container!=\"\"})",
+         "legendFormat": "{{pod}}"
+        }
+       ]
+      },
+      {
+       "id": 9,
+       "type": "timeseries",
+       "title": "Postgres connections (backends) and pooler clients",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short"
+        },
+        "overrides": []
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "expr": "sum by (namespace) (cnpg_backends_total{namespace=~\"slotflow-(dev|prod)\"})",
+         "legendFormat": "{{namespace}} backends"
+        },
+        {
+         "refId": "B",
+         "expr": "sum by (namespace) (cnpg_pgbouncer_pools_cl_active{namespace=~\"slotflow-(dev|prod)\"})",
+         "legendFormat": "{{namespace}} pooler clients"
+        }
+       ]
+      },
+      {
+       "id": 10,
+       "type": "timeseries",
+       "title": "Pod restarts (15 min)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short"
+        },
+        "overrides": []
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "expr": "sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"slotflow-(dev|prod)\"}[15m]))",
+         "legendFormat": "{{pod}}"
+        }
+       ]
+      }
+     ],
+     "links": [
+      {
+       "title": "Traces (Tempo)",
+       "type": "link",
+       "url": "/explore?left=%7B%22datasource%22:%22tempo%22%7D"
+      }
+     ]
+    }

@@ -1,0 +1,9 @@
+prometheus:
+  prometheusSpec:
+    resources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 1Gi } }
+grafana:
+  grafana.ini:
+    server: { root_url: "https://obs.slotflow.localhost:8443" }
+  ingress:
+    hosts: [obs.slotflow.localhost]
+    tls: [{ secretName: grafana-tls, hosts: [obs.slotflow.localhost] }]

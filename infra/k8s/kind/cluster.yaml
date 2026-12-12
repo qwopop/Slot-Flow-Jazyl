@@ -1,0 +1,19 @@
+# Local production-like cluster for rehearsing deploys, chaos drills and load tests before the cloud cluster exists.
+#   kind create cluster --config infra/k8s/kind/cluster.yaml
+# Two workers so PodDisruptionBudgets and topology spreading have something to spread over.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: slotflow
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      - { containerPort: 80, hostPort: 8080, protocol: TCP }
+      - { containerPort: 443, hostPort: 8443, protocol: TCP }
+  - role: worker
+  - role: worker

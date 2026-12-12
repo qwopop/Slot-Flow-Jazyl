@@ -1,0 +1,111 @@
+{{- if .Values.ingress.enabled }}
+{{- $name := include "slotflow.fullname" . }}
+{{- $ns := .Release.Namespace }}
+{{- $svc := printf "%s-web" $name }}
+{{- $mw := printf "%s-%s" $ns $name }}
+{{- $i := .Values.ingress }}
+# ---------- Traefik middlewares (edge policy) ----------
+{{- range $kind, $rl := $i.rateLimit }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-ratelimit-{{ $kind }}
+  labels: {{- include "slotflow.labels" $ | nindent 4 }}
+spec:
+  rateLimit:
+    average: {{ $rl.average }}
+    burst: {{ $rl.burst }}
+    period: 1s
+    sourceCriterion:
+      ipStrategy: { depth: {{ $i.trustedProxyDepth }} }
+{{- end }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-body-limit
+  labels: {{- include "slotflow.labels" . | nindent 4 }}
+spec:
+  buffering:
+    maxRequestBodyBytes: {{ int64 $i.maxRequestBodyBytes }}
+    memRequestBodyBytes: 2097152
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-compress
+  labels: {{- include "slotflow.labels" . | nindent 4 }}
+spec:
+  compress:
+    encodings: [br, gzip]
+    minResponseBodyBytes: 1024
+---
+# Site, dashboard and API: no framing, strict CSP, HSTS.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-headers-app
+  labels: {{- include "slotflow.labels" . | nindent 4 }}
+spec:
+  headers:
+    stsSeconds: {{ int64 $i.hsts.seconds }}
+    stsIncludeSubdomains: true
+    stsPreload: {{ $i.hsts.preload }}
+    contentTypeNosniff: true
+    customFrameOptionsValue: SAMEORIGIN
+    referrerPolicy: strict-origin-when-cross-origin
+    contentSecurityPolicy: {{ $i.contentSecurityPolicy | quote }}
+    permissionsPolicy: "camera=(), microphone=(), geolocation=()"
+---
+# Embeddable chat widget: may be framed by customers' sites (the app sets frame-ancestors *).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-headers-widget
+  labels: {{- include "slotflow.labels" . | nindent 4 }}
+spec:
+  headers:
+    stsSeconds: {{ int64 $i.hsts.seconds }}
+    stsIncludeSubdomains: true
+    stsPreload: {{ $i.hsts.preload }}
+    contentTypeNosniff: true
+# ---------- Routes ----------
+{{- $routes := list
+  (dict "id" "app" "host" $i.hosts.app "paths" (list "/") "mws" (list "headers-app" "ratelimit-app" "body-limit" "compress"))
+  (dict "id" "widget" "host" $i.hosts.app "paths" (list "/widget/") "mws" (list "headers-widget" "ratelimit-app" "body-limit" "compress"))
+}}
+{{- if $i.hosts.api }}
+{{- $routes = append $routes (dict "id" "api" "host" $i.hosts.api "paths" (list "/api") "mws" (list "headers-app" "ratelimit-api" "body-limit" "compress")) }}
+{{- end }}
+{{- range $r := $routes }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}-{{ $r.id }}
+  labels: {{- include "slotflow.labels" $ | nindent 4 }}
+  annotations:
+    {{- if ne $r.id "widget" }}
+    # The widget route shares the app host and its certificate; only one Ingress requests it.
+    cert-manager.io/cluster-issuer: {{ $i.clusterIssuer | quote }}
+    {{- end }}
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: {{ range $k, $m := $r.mws }}{{ if $k }},{{ end }}{{ $mw }}-{{ $m }}@kubernetescrd{{ end }}
+spec:
+  ingressClassName: {{ $i.className }}
+  tls:
+    - hosts: [{{ $r.host | quote }}]
+      secretName: {{ $i.tlsSecretName }}{{ if eq $r.id "api" }}-api{{ end }}
+  rules:
+    - host: {{ $r.host | quote }}
+      http:
+        paths:
+          {{- range $p := $r.paths }}
+          - path: {{ $p }}
+            pathType: Prefix
+            backend: { service: { name: {{ $svc }}, port: { name: http } } }
+          {{- end }}
+{{- end }}
+{{- end }}

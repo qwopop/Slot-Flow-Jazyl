@@ -1,0 +1,110 @@
+# Defaults shared by every environment; values-dev.yaml / values-prod.yaml override them.
+environment: dev
+
+image:
+  registry: ""          # e.g. slotflowacr.azurecr.io (set by CI)
+  web: slotflow-web
+  worker: slotflow-worker
+  tag: "local"           # CI sets the git SHA; never "latest"
+  pullPolicy: IfNotPresent
+
+# Non-secret configuration (rendered into a ConfigMap).
+config:
+  APP_URL: "http://localhost:3000"
+  DEPLOY_ENV: ""                  # dev | prod; prod refuses LOAD_TEST_MODE (#37)
+  LLM_PROVIDER: ""                # empty = openai when OPENAI_API_KEY is present, otherwise mock
+  REPLY_PACING: "on"
+  LOG_LEVEL: "info"
+  DB_POOL_MAX: "10"
+  DB_PREPARE: "true"
+  DB_APPLICATION_NAME: "slotflow"
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""   # e.g. http://otel-collector.observability:4318
+  OTEL_TRACES_SAMPLER: "parentbased_traceidratio"
+  OTEL_TRACES_SAMPLER_ARG: "1"
+
+# Application secrets are never stored in this chart. They come from a Kubernetes Secret that External Secrets
+# syncs from Azure Key Vault (infra/k8s/platform/secrets). Required key: ENCRYPTION_KEY.
+existingSecret: slotflow-secrets
+
+# Database credentials come from the CloudNativePG app secret in the same namespace (infra/k8s/platform/database).
+# The app connects through the PgBouncer pooler; migrations connect to the primary directly (ADR-0007).
+# Set cnpgSecret to "" to read DATABASE_URL (and optionally MIGRATION_DATABASE_URL) from existingSecret instead.
+database:
+  cnpgSecret: slotflow-db-app
+  name: slotflow
+  pooledHost: slotflow-db-pooler-rw
+  directHost: slotflow-db-rw
+
+serviceAccount:
+  create: true
+  name: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile: { type: RuntimeDefault }
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: ["ALL"] }
+
+web:
+  replicas: 2
+  port: 3000
+  resources:
+    requests: { cpu: 250m, memory: 384Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 65
+  pdb:
+    minAvailable: 1
+  terminationGracePeriodSeconds: 30
+  preStopSleepSeconds: 5
+
+worker:
+  replicas: 1
+  healthPort: 8081
+  resources:
+    requests: { cpu: 200m, memory: 384Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+    targetCPUUtilizationPercentage: 70
+  pdb:
+    minAvailable: 1
+  terminationGracePeriodSeconds: 30
+
+migrations:
+  enabled: true
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+
+# Traefik v3 (ingress-nginx is retired). Middlewares enforce per-route limits and security headers at the edge.
+ingress:
+  enabled: false
+  className: traefik
+  clusterIssuer: letsencrypt-prod
+  hosts:
+    app: ""   # e.g. jazyl.kz
+    api: ""   # e.g. api.jazyl.kz (same app, API paths only)
+  tlsSecretName: slotflow-tls
+  # Per client IP: average requests per second and burst. Stricter on the API host.
+  rateLimit:
+    app: { average: 20, burst: 100 }
+    api: { average: 10, burst: 30 }
+  # Request body cap (bytes); knowledge-base uploads are the largest legitimate bodies.
+  maxRequestBodyBytes: 10485760
+  # Depth of trusted proxies in X-Forwarded-For (Cloudflare in front = 1).
+  trustedProxyDepth: 0
+  hsts:
+    seconds: 31536000
+    preload: true
+  contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"

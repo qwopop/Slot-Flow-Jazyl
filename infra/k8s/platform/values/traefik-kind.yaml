@@ -1,0 +1,9 @@
+# kind: Traefik binds the control-plane node's ports 80/443, which kind maps to localhost:8080/8443.
+deployment: { replicas: 1 }
+nodeSelector: { ingress-ready: "true" }
+tolerations:
+  - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+ports:
+  web: { hostPort: 80 }
+  websecure: { hostPort: 443 }
+service: { spec: { type: ClusterIP } }

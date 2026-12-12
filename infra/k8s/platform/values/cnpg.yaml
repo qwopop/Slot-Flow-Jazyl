@@ -1,0 +1,2 @@
+monitoring: { podMonitorEnabled: true, podMonitorAdditionalLabels: { release: kube-prometheus-stack } }
+resources: { requests: { cpu: 50m, memory: 128Mi } }

@@ -1,0 +1,29 @@
+# Node agent: tails container stdout (the app's JSON log lines, Traefik access logs) and ships them to Loki over OTLP.
+# Loki keeps each line as-is; query with `| json` and jump to Tempo through the trace_id derived field in Grafana.
+mode: daemonset
+image: { repository: otel/opentelemetry-collector-contrib }
+presets:
+  logsCollection: { enabled: true, includeCollectorLogs: false }
+  kubernetesAttributes: { enabled: true }
+config:
+  receivers:
+    filelog:
+      include:
+        - /var/log/pods/slotflow-dev_*/*/*.log
+        - /var/log/pods/slotflow-prod_*/*/*.log
+        - /var/log/pods/traefik_*/*/*.log
+  processors:
+    memory_limiter: { check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 25 }
+    batch: {}
+  exporters:
+    otlphttp/loki:
+      endpoint: http://loki-gateway.observability/otlp
+  service:
+    pipelines:
+      logs:
+        receivers: [filelog]
+        processors: [memory_limiter, k8sattributes, batch]
+        exporters: [otlphttp/loki]
+      traces: null
+      metrics: null
+resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }

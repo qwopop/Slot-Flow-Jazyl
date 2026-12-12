@@ -1,0 +1,13 @@
+{{- range $c := list "web" "worker" }}
+{{- $v := index $.Values $c }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "slotflow.fullname" $ }}-{{ $c }}
+  labels: {{- include "slotflow.labels" $ | nindent 4 }}
+spec:
+  minAvailable: {{ $v.pdb.minAvailable }}
+  selector:
+    matchLabels: { app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: {{ $c }} }
+{{- end }}

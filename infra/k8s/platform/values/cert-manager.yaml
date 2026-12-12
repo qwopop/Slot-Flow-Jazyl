@@ -1,0 +1,3 @@
+crds: { enabled: true }
+prometheus: { enabled: true, servicemonitor: { enabled: true } }
+resources: { requests: { cpu: 20m, memory: 64Mi } }

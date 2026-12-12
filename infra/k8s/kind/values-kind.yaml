@@ -1,0 +1,15 @@
+# helm upgrade --install slotflow infra/helm/slotflow -n slotflow-dev -f infra/helm/slotflow/values-dev.yaml -f infra/k8s/kind/values-kind.yaml
+# Images are loaded into the nodes with `kind load docker-image`, so they are never pulled.
+image: { tag: local, pullPolicy: Never }
+config:
+  APP_URL: "https://app.slotflow.localhost:8443"
+  LLM_PROVIDER: mock
+  TELEGRAM_MODE: polling
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector-opentelemetry-collector.observability:4318"
+web:
+  replicas: 2
+  autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 4, targetCPUUtilizationPercentage: 60 }
+  pdb: { minAvailable: 1 }
+ingress:
+  enabled: true
+  hosts: { app: app.slotflow.localhost, api: api.slotflow.localhost }

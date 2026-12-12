@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "westeurope"
+alert_emails    = ["team@example.com"]
+# Your public IP as /32 (curl -s https://ifconfig.me); add each teammate who runs kubectl or sets secrets.
+admin_ip_ranges = ["203.0.113.7/32"]
+# From the bootstrap: terraform -chdir=bootstrap output -raw state_storage_account_id
+# tfstate_storage_account_id = "/subscriptions/.../resourceGroups/rg-slotflow-tfstate/providers/Microsoft.Storage/storageAccounts/..."
+# After the domain is bought and its zone added to Cloudflare:
+# domain             = "jazyl.kz"
+# cloudflare_zone_id = "..."
+# ingress_ip         = "x.x.x.x"   # kubectl -n traefik get svc traefik

@@ -1,0 +1,23 @@
+# Load-test overlay for the kind dev environment (#37, #54, #55), applied after values-dev.yaml and values-kind.yaml:
+#   helm upgrade --install slotflow infra/helm/slotflow -n slotflow-dev -f infra/helm/slotflow/values-dev.yaml \
+#     -f infra/k8s/kind/values-kind.yaml -f infra/k8s/kind/values-loadtest.yaml --wait --atomic
+# LOAD_TEST_MODE fakes every metered or person-facing API (mock LLM with model-like latency); the app refuses it on
+# DEPLOY_ENV=prod. Telegram runs in webhook mode so the webhook persona exercises /api/telegram/<channel>.
+config:
+  LOAD_TEST_MODE: "true"
+  LOAD_TEST_LLM_LATENCY_MS: "900"
+  LOAD_TEST_FAKE_LATENCY_MS: "150"
+  TELEGRAM_MODE: webhook
+  REPLY_PACING: "off"
+  LOG_LEVEL: warn
+  OTEL_TRACES_SAMPLER_ARG: "0.05"
+web:
+  autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 60 }
+worker:
+  autoscaling: { enabled: true, minReplicas: 1, maxReplicas: 4, targetCPUUtilizationPercentage: 60 }
+# The edge limits protect production from abuse; the load test measures the application behind them, and all
+# virtual users come from one generator address. Production keeps values.yaml's limits.
+ingress:
+  rateLimit:
+    app: { average: 100000, burst: 100000 }
+    api: { average: 100000, burst: 100000 }
