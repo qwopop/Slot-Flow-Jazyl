@@ -39,7 +39,7 @@ export interface Finding {
   severity: "low" | "medium" | "high";
   text: string;
 }
-export interface QaReport {
+interface QaReport {
   ok: boolean;
   checks: QaCheck[];
   findings: Finding[];
