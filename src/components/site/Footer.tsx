@@ -56,7 +56,10 @@ export function Footer({ locale, t }: { locale: Locale; t: Dict }) {
         <div>
           <p className={head}>{t.footer.contacts}</p>
           <ul className={col}>
-            {SITE.telegram && <li><a href={SITE.telegram} rel="noopener" className="hover:text-ink">Telegram</a></li>}
+            <li><a href={SITE.telegram} target="_blank" rel="noopener noreferrer" className="hover:text-ink">Telegram</a></li>
+            <li><a href={SITE.whatsapp} target="_blank" rel="noopener noreferrer" className="hover:text-ink">WhatsApp</a></li>
+            <li><a href={SITE.instagram} target="_blank" rel="noopener noreferrer" className="hover:text-ink">Instagram</a></li>
+            <li><a href={SITE.phoneHref} className="hover:text-ink">{SITE.phone}</a></li>
             {SITE.email && <li><a href={`mailto:${SITE.email}`} className="hover:text-ink">{SITE.email}</a></li>}
             {SITE.github && <li><a href={SITE.github} rel="noopener" className="hover:text-ink">GitHub</a></li>}
             <li className="pt-2 font-medium text-ink">{t.footer.legal}</li>

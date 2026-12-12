@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Attribution } from "@/components/landing/Attribution";
+import { ContactCard } from "@/components/landing/ContactCard";
 import { DemoWidget } from "@/components/landing/DemoWidget";
 import { IntegrationsGrid } from "@/components/landing/IntegrationsGrid";
 import { NightCounter, PlatformStats } from "@/components/landing/NightCounter";
@@ -307,6 +308,8 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
           ))}
         </div>
       </Section>
+
+      <ContactCard t={t} />
 
       {/* 12. Final CTA */}
       <section className="container-x py-12">

@@ -267,6 +267,11 @@ export const en = {
       { q: "How do I contact support?", a: "Write to us in Telegram — the link is in the footer. We usually answer within a working day." },
     ],
   },
+  contact: {
+    title: "Have a question? We answer ourselves",
+    text: "The SlotFlow team is in Astana and usually replies within a working day.",
+    phone: "Or call:",
+  },
   finalCta: {
     title: "A customer is writing to you right now",
     subtitle: "Let them get an answer in seconds — even if you're asleep.",
