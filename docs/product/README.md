@@ -6,7 +6,9 @@ Deliverables for Part 1 (Product). Nothing here is generated or invented: each f
 |---|---|---|
 | `office-hours.md`, `ceo-review.md`, `design-review.md`, `eng-review.md` | gstack validation outputs + what was cut or changed | todo |
 | `cusdev-script.md` | non-leading Mom Test interview guide | done (#14) |
-| `cusdev-log.md` | anonymized notes from >= 15 real target-user interviews | todo |
+| `cusdev-log.md` | anonymized notes from >= 15 real target-user interviews | format ready, **0 entries**; `npm run cusdev:report` scores it against the kill gate (#110) |
+| `outreach-kit.md` | ICP, tracked links, ru/kk/en drafts, tracking table for the 100 messages | ready, nothing sent (#73) |
+| `ship-cycles.md` | the 3 feedback-to-ship cycles under 24 h | table ready, 0 cycles (#77) |
 | `cusdev-synthesis.md` | top 3 validated pains, invalidated assumptions, spec changes | todo |
 | `validation-proof.md` | >= 3 AI-era demand / willingness-to-pay proofs | todo |
 | `competitive-teardown.md` | 3 real competitors + kill/pivot criteria | written (#28) from web search, re-verify prices; local KZ players not yet covered |

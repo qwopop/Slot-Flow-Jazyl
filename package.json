@@ -28,6 +28,7 @@
     "api:check": "tsx --tsconfig tsconfig.json scripts/gen-api-types.mts --check",
     "docs:data-model": "tsx --tsconfig tsconfig.json scripts/gen-data-model.mts",
     "loadtest": "node load-test/run.mjs",
+    "cusdev:report": "tsx --tsconfig tsconfig.json scripts/cusdev-report.mts",
     "funnel:report": "tsx --tsconfig tsconfig.json scripts/funnel-report.ts",
     "bench:queue": "tsx --tsconfig tsconfig.json scripts/bench-queue.mts"
   },
