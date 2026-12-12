@@ -1,5 +1,7 @@
 # Architecture
 
+Version: 1.0.0
+
 Written from the code (see file paths). Where something is not measured or not built, it says so.
 Table-level detail lives in [`DATA_MODEL.md`](DATA_MODEL.md); every HTTP route is in [`openapi.yaml`](openapi.yaml).
 

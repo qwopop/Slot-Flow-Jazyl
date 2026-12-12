@@ -95,6 +95,9 @@ export async function renderDataModel(sql: Sql): Promise<string> {
   out.push("# Data model\n");
   out.push("> Generated from the database schema by `npm run docs:data-model` (after `npm run db:migrate`). Do not edit by hand: `tests/data-model.test.ts` fails when this file is out of date. Purposes live in `scripts/lib/data-model.ts`.\n");
   out.push(`PostgreSQL 16 with the \`pgvector\` and \`pgcrypto\` extensions. ${tables.length} tables.\n`);
+  // The schema's version is its latest migration (forward-only), so this line moves with every migration and cannot drift (#165).
+  const [last] = await sql`SELECT name FROM schema_migrations ORDER BY name DESC LIMIT 1`;
+  if (last) out.push(`Schema version: ${String(last.name).split("_")[0]} (latest migration \`${last.name}\`).\n`);
 
   // Relationship diagram from foreign keys.
   const fks = cons.filter((c) => c.kind === "f");
