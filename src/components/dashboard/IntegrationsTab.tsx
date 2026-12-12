@@ -80,6 +80,82 @@ function SheetsPanel() {
   );
 }
 
+type AirtableInfo = { enabled: false } | { enabled: true; base_id: string; table_name: string; last_error: string | null; last_sync_at: string | null; synced_count: number };
+
+function AirtablePanel() {
+  const { api, t } = useDash();
+  const a = t.dash.integrations.airtable;
+  const [info, setInfo] = useState<AirtableInfo | undefined>(undefined);
+  const [form, setForm] = useState({ baseId: "", table: "", token: "" });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api.get<AirtableInfo>("integrations/airtable").then((d) => alive && setInfo(d), () => alive && setInfo({ enabled: false }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function act(fn: () => Promise<AirtableInfo | { ok: boolean; error?: string | null } | void>, okText?: string) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fn();
+      if (r && "enabled" in r) setInfo(r);
+      if (r && "ok" in r && !r.ok) setMsg({ ok: false, text: r.error || t.common.error });
+      else if (okText) setMsg({ ok: true, text: okText });
+      if (!r || !("enabled" in r)) setInfo(await api.get<AirtableInfo>("integrations/airtable"));
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(t, e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={a.title} hint={a.hint}>
+      {info === undefined && <p className="text-sm text-muted">…</p>}
+      {info && info.enabled && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium">✓ {a.connected}</p>
+          <p className="text-sm text-muted">{info.base_id} · {info.table_name} · {a.lastSync}: {info.last_sync_at ? new Date(info.last_sync_at).toLocaleString() : a.never} · {a.rows}: {info.synced_count}</p>
+          {info.last_error && <p className="text-sm text-danger">{a.lastError}: {info.last_error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => act(() => api.post<{ ok: boolean; error: string | null }>("integrations/airtable/check"), a.checkOk)}>{a.check}</button>
+            <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => act(async () => { await api.post("integrations/airtable/resync"); }, a.resyncDone)}>{a.resync}</button>
+            <button type="button" className="btn-danger btn-sm ml-auto" disabled={busy} onClick={() => act(() => api.del<AirtableInfo>("integrations/airtable"))}>{a.disconnect}</button>
+          </div>
+        </div>
+      )}
+      {info && !info.enabled && (
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); act(() => api.post<AirtableInfo>("integrations/airtable", { baseId: form.baseId.trim(), table: form.table.trim(), token: form.token.trim() })); }}>
+          <ol className="list-decimal space-y-1 pl-5 text-sm">{a.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+          <div className="grid gap-3 md:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="at-base">{a.baseLabel}</label>
+              <input id="at-base" className="input" autoComplete="off" placeholder="appXXXXXXXXXXXXXX" value={form.baseId} onChange={(e) => setForm({ ...form, baseId: e.target.value })} />
+            </div>
+            <div>
+              <label className="label" htmlFor="at-table">{a.tableLabel}</label>
+              <input id="at-table" className="input" autoComplete="off" value={form.table} onChange={(e) => setForm({ ...form, table: e.target.value })} />
+            </div>
+            <div className="md:col-span-2">
+              <label className="label" htmlFor="at-token">{a.tokenLabel}</label>
+              <input id="at-token" type="password" className="input" autoComplete="new-password" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} />
+            </div>
+          </div>
+          <button className="btn-primary btn-sm" disabled={busy || !/^app[A-Za-z0-9]{14}$/.test(form.baseId.trim()) || !form.table.trim() || form.token.trim().length < 20}>{a.connect}</button>
+        </form>
+      )}
+      {info && <p className="mt-2 text-xs text-muted">{a.note}</p>}
+      {msg && <p className={`mt-2 text-sm ${msg.ok ? "" : "text-danger"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+    </Panel>
+  );
+}
+
 interface Data {
   tools: { id: string; name: string; description: string; url: string; method: string; enabled: boolean }[];
   webhooks: { id: string; url: string; events: string[]; secret: string }[];
@@ -381,6 +457,7 @@ export function IntegrationsTab() {
       <AmoPanel />
       <BitrixPanel />
       <SheetsPanel />
+      <AirtablePanel />
       <p className="text-sm text-muted">{t.dash.integrations.soon}</p>
     </div>
   );

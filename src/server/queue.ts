@@ -11,7 +11,8 @@ export type JobType =
   | "wa_qr.send"
   | "sheets.sync"
   | "amo.sync"
-  | "bitrix.sync";
+  | "bitrix.sync"
+  | "airtable.sync";
 
 export interface EnqueueOptions {
   runAt?: Date;

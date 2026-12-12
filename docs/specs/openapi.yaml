@@ -1047,6 +1047,66 @@ paths:
         "200": { $ref: "#/components/responses/JsonObject" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/airtable:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Airtable state"
+      operationId: get_admin_integrations_airtable
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AirtableInfo" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: ["Dashboard API"]
+      summary: "Connect Airtable (base ID, table, personal access token)"
+      operationId: post_admin_integrations_airtable
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: ["Dashboard API"]
+      summary: "Disconnect Airtable"
+      operationId: delete_admin_integrations_airtable
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/airtable/check:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Test Airtable"
+      operationId: post_admin_integrations_airtable_check
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/integrations/airtable/resync:
+    post:
+      tags: ["Dashboard API"]
+      summary: "Re-send all leads to Airtable"
+      operationId: post_admin_integrations_airtable_resync
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonObject" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/integrations/google-sheets:
     get:
       tags: ["Dashboard API"]
@@ -1900,6 +1960,18 @@ components:
         ical_url: { type: [string, "null"] }
         mcp_url: { type: string }
         api_base: { type: string }
+    AirtableInfo:
+      oneOf:
+        - { $ref: "#/components/schemas/ChannelDisabled" }
+        - type: object
+          required: [enabled, base_id, table_name, last_error, last_sync_at, synced_count]
+          properties:
+            enabled: { const: true }
+            base_id: { type: string }
+            table_name: { type: string }
+            last_error: { type: [string, "null"] }
+            last_sync_at: { type: [string, "null"], format: date-time }
+            synced_count: { type: integer }
     SheetsInfo:
       oneOf:
         - { $ref: "#/components/schemas/ChannelDisabled" }

@@ -36,6 +36,8 @@ const PURPOSES: Record<string, string> = {
   amocrm: "amoCRM integration per project: account address, encrypted token, pipeline and stage mapping.",
   amocrm_links: "Maps a lead / customer to its amoCRM deal and contact ids (so edits update instead of duplicate).",
   bitrix24: "Bitrix24 integration per project: inbound webhook (encrypted), lead or deal mode and mapping.",
+  airtable: "Airtable integration per project: personal access token (encrypted), base and table of the owner.",
+  airtable_links: "Maps a lead to its Airtable record id.",
   bitrix24_links: "Maps a lead / customer to its Bitrix24 lead / deal / contact ids.",
   schema_migrations: "Names of the SQL migrations already applied (forward-only).",
 };

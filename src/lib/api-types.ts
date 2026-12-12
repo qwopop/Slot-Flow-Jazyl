@@ -1064,6 +1064,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/integrations/airtable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Airtable state */
+        get: operations["get_admin_integrations_airtable"];
+        put?: never;
+        /** Connect Airtable (base ID, table, personal access token) */
+        post: operations["post_admin_integrations_airtable"];
+        /** Disconnect Airtable */
+        delete: operations["delete_admin_integrations_airtable"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/integrations/airtable/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Airtable */
+        post: operations["post_admin_integrations_airtable_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/integrations/airtable/resync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-send all leads to Airtable */
+        post: operations["post_admin_integrations_airtable_resync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/integrations/google-sheets": {
         parameters: {
             query?: never;
@@ -1944,6 +1997,16 @@ export interface components {
             ical_url: string | null;
             mcp_url: string;
             api_base: string;
+        };
+        AirtableInfo: components["schemas"]["ChannelDisabled"] | {
+            /** @constant */
+            enabled: true;
+            base_id: string;
+            table_name: string;
+            last_error: string | null;
+            /** Format: date-time */
+            last_sync_at: string | null;
+            synced_count: number;
         };
         SheetsInfo: components["schemas"]["ChannelDisabled"] | {
             /** @constant */
@@ -4387,6 +4450,102 @@ export interface operations {
         };
     };
     post_admin_integrations_bitrix24_resync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["JsonObject"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    get_admin_integrations_airtable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AirtableInfo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    post_admin_integrations_airtable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["JsonObject"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    delete_admin_integrations_airtable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["JsonObject"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    post_admin_integrations_airtable_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["JsonObject"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    post_admin_integrations_airtable_resync: {
         parameters: {
             query?: never;
             header?: never;
