@@ -14,6 +14,9 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 - **On-call:** an AI On-Call Responder that attaches a read-only diagnosis (suspected cause, affected endpoint, recent commit diff, rollback or fix) to every production page alert (#63).
 - **Load testing:** a configurable k6 simulator with four weighted personas and real Chromium visitors (#54).
 
+### Fixed
+- **Viber:** two different customer messages could be treated as one (the message token is a 64-bit number), so the second got no answer; and a failed reconnect with a new token replaced the working connection. Both found by a code review and fixed test-first (#101).
+
 ## 2026-12-11
 
 ### Added

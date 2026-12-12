@@ -1,6 +1,6 @@
 # Skills inventory
 
-Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed and actually used, each with evidence (a PR, a log, a generated artifact). **Status: not done.** No GitHub skill has been installed in this repository yet, and this file must not list one until it has been used. Listing skills without evidence would be exactly what the requirement forbids.
+Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed and actually used, each with evidence (a PR, a log, a generated artifact). **Status: 6 of 10 done** (see below). A skill is listed only after it was used on a real task with an output you can open; listing skills without evidence would be exactly what the requirement forbids.
 
 ## Custom skills (ours, in `.agents/skills/`)
 
@@ -10,19 +10,27 @@ Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed an
 | `add-integration` | Checklist for a new integration following the repo's pattern | Used to build the Airtable integration (#99); the run found gaps in the skill (idempotent calls, a credentials check before saving, the data-model `PURPOSES` step, the separate i18n `errors` block, runtime fixtures), now fixed in its text |
 | `add-channel` | Checklist for a new messenger channel | Used to build the Viber channel (#97); the run found five gaps in the skill, now fixed in its text (migration for the type constraint, four label maps, 409 check, i18n error codes, test and lint pitfalls) |
 
-## GitHub skills to install and use (the team owns this)
+## GitHub skills installed and used
 
-Sources named in the course brief are real and a good start. A skill goes in the table below **only after** it was run on this repo and produced something you can link.
+Installed under `.agents/skills/<name>/` with the upstream licence and used on this repository's own work. Each row names the output that proves the use. Source: https://github.com/obra/superpowers (MIT, commit `522986d`, Dec 2026); the skills were read in full before installing. Upstream files that are not Markdown or shell (a `.ts` example) were not copied.
 
-| Candidate | Source | Intended use here | Status |
+| Skill | Source | Used for | Evidence |
 |---|---|---|---|
-| gstack skill suite (office hours, CEO / design / eng review) | https://github.com/garrytan/gstack | Part 1 validation outputs in `docs/product/` | not installed |
-| xk6-subcommand-agent (k6 browser load flows) | https://github.com/grafana/xk6-subcommand-agent | Load simulation, belongs to the deployment work | not installed |
-| artillery-engine-playwright | https://github.com/artilleryio/artillery-engine-playwright | Load simulation alternative | not installed |
-| Playwright / browser QA skill | search GitHub for a `SKILL.md` for Playwright | E2E tests | not chosen |
-| OWASP / security audit skill | search GitHub | Complements `tests/redteam.test.ts` and Semgrep | not chosen |
-| OpenAPI / Next.js skill | search GitHub | Contract and App Router review | not chosen |
-| Kubernetes / Terraform / OpenTelemetry skills | search GitHub | Infra part (deployment work) | not chosen |
+| `requesting-code-review` | https://github.com/obra/superpowers/tree/main/skills/requesting-code-review | Review of the merged Viber channel and Airtable integration; found two real defects | [`skill-evidence/code-review-viber-airtable.md`](skill-evidence/code-review-viber-airtable.md), issue #101. Run by the code's author, not a fresh subagent (stated in the file) |
+| `receiving-code-review` | https://github.com/obra/superpowers/tree/main/skills/receiving-code-review | Each review item verified against the code before acting; one pushed back as a documented limit | "Response" table in the same file |
+| `systematic-debugging` | https://github.com/obra/superpowers/tree/main/skills/systematic-debugging | Root cause of the lost Viber message and the broken reconnect | [`skill-evidence/debugging-viber-message-token.md`](skill-evidence/debugging-viber-message-token.md) |
+| `test-driven-development` | https://github.com/obra/superpowers/tree/main/skills/test-driven-development | Both defects: failing test first, quoted failure, minimal fix | `tests/viber.test.ts` (#101), red output in the debugging record |
+| `verification-before-completion` | https://github.com/obra/superpowers/tree/main/skills/verification-before-completion | Fresh commands before claiming the fix works; what was not verified is listed | [`skill-evidence/verification-before-completion-pr-101.md`](skill-evidence/verification-before-completion-pr-101.md) |
+| `writing-plans` | https://github.com/obra/superpowers/tree/main/skills/writing-plans | Plan for the real load-tier runs (#55) | [`docs/superpowers/plans/2026-12-12-load-tier-runs.md`](../superpowers/plans/2026-12-12-load-tier-runs.md) |
+
+**Count: 6 of the 10 required.** The requirement is not met yet; #59 stays open. Candidates for the remaining four, each to be installed and used on a real task before it is listed above:
+
+| Candidate | Source | Intended use here |
+|---|---|---|
+| gstack suite (office hours, CEO / design / eng review) | https://github.com/garrytan/gstack | Part 1 validation outputs in `docs/product/` (#67, #68); needs the team's real answers |
+| Browser testing skill | https://github.com/anthropics/skills (`webapp-testing`) | Render the new Viber and Airtable dashboard panels, which no test has ever opened in a browser |
+| Security review skill | https://github.com/trailofbits/skills | Review of the webhook and credential code paths, complementing `tests/redteam.test.ts` |
+| xk6-subcommand-agent | https://github.com/grafana/xk6-subcommand-agent | k6 browser flows for the load simulation |
 
 ## How to add one (so the evidence is real)
 

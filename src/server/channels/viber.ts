@@ -76,7 +76,7 @@ export async function connectViber(projectId: string, token: string) {
   const [other] = await sql`SELECT project_id FROM channels WHERE type = 'viber' AND external_id = ${account.id} AND project_id <> ${projectId}`;
   if (other) throw new HttpError(409, "viber_already_connected_elsewhere");
   const name = (account.name ?? account.id).slice(0, 28);
-  const [existing] = await sql`SELECT id FROM channels WHERE project_id = ${projectId} AND type = 'viber'`;
+  const [existing] = await sql`SELECT id, credentials_enc, external_id, external_name, status, last_error FROM channels WHERE project_id = ${projectId} AND type = 'viber'`;
   let channelId: string;
   if (existing) {
     channelId = existing.id;
@@ -87,10 +87,16 @@ export async function connectViber(projectId: string, token: string) {
     channelId = row.id;
   }
   try {
-    // Viber calls the address once, right away, with a signed "webhook" event: the route must already be able to answer it.
+    // Viber calls the address once, right away, with an event signed by the NEW token: the new token must already be
+    // stored for the route to accept it. If registration fails, the previous connection is put back as it was.
     await call(token, "set_webhook", { url: webhookUrl(channelId), event_types: ["message"] });
   } catch (e) {
-    if (!existing) await sql`DELETE FROM channels WHERE id = ${channelId}`;
+    if (existing) {
+      await sql`UPDATE channels SET credentials_enc = ${existing.credentials_enc}, external_id = ${existing.external_id}, external_name = ${existing.external_name},
+        status = ${existing.status}, last_error = ${existing.last_error} WHERE id = ${channelId}`;
+    } else {
+      await sql`DELETE FROM channels WHERE id = ${channelId}`;
+    }
     throw new HttpError(400, "viber_webhook_failed", e instanceof ViberError ? e.message : undefined);
   }
   await audit(projectId, "owner", "channel.viber.connected", { account: name });
@@ -177,7 +183,8 @@ export async function handleViberWebhook(channelId: string, raw: string, signatu
   if (!signature || !safeEqual(signature, hmacSha256(tokenOf(ch as never), raw))) return { status: 401 as const };
   let ev: ViberEvent;
   try {
-    ev = JSON.parse(raw);
+    // message_token is a 64-bit integer: read as a JavaScript number it loses digits and two messages collide. Keep it as text.
+    ev = JSON.parse(raw.replace(/("message_token"\s*:\s*)(\d+)/, '$1"$2"'));
   } catch {
     return { status: 400 as const };
   }
