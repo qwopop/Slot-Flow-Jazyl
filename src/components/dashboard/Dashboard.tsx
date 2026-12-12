@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLogo } from "@/components/site/LoadingLogo";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -15,7 +16,7 @@ import { DashCtx, type ProjectInfo } from "./shared";
 import { UsageMeter, UsageTab } from "./UsageTab";
 
 // Tabs are loaded on demand, so the dashboard opens faster and only ships the code of the tab you use.
-const tabLoading = () => <p className="text-sm text-muted">…</p>;
+const tabLoading = () => <LoadingLogo size={40} className="py-10" />;
 const AnalyticsTab = dynamic(() => import("./AnalyticsTab").then((m) => m.AnalyticsTab), { loading: tabLoading });
 const AutomationTab = dynamic(() => import("./AutomationTab").then((m) => m.AutomationTab), { loading: tabLoading });
 const BookingsTab = dynamic(() => import("./BookingsTab").then((m) => m.BookingsTab), { loading: tabLoading });
@@ -69,7 +70,7 @@ export function Dashboard({ token, locale, t }: { token: string; locale: Locale;
     setMenu(false);
   }, []);
 
-  if (state === "loading") return <div className="container-x py-20 text-center text-muted">{t.dash.loading}</div>;
+  if (state === "loading") return <LoadingLogo label={t.dash.loading} size={64} className="container-x py-20" />;
   if (state === "invalid" || state === "error" || !info) {
     return (
       <div className="container-x py-20 text-center">

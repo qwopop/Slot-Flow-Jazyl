@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLogo } from "@/components/site/LoadingLogo";
 import { useEffect, useMemo, useState } from "react";
 import { Panel, useDash, useLoad } from "./shared";
 
@@ -100,7 +101,7 @@ export function BookingsTab() {
       </div>
 
       {!data ? (
-        <p className="text-sm text-muted">{t.common.loading}</p>
+        <LoadingLogo label={t.common.loading} size={40} className="py-8" />
       ) : !rows.length ? (
         <p className="rounded-xl bg-slate-50 p-6 text-center text-sm text-muted">{b.empty}</p>
       ) : !shown.length ? (

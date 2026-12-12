@@ -241,3 +241,22 @@ body {
   animation: sf-draw 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: var(--d, 0s);
 }
+
+/* Loading logo: a full turn around the vertical axis (edge-on twice), then a pause; about 1.6 s per loop, measured from the reference video. */
+.sf-coin {
+  display: inline-block;
+  line-height: 0;
+  animation: sf-coin 1.6s ease-in-out infinite;
+}
+.sf-coin img {
+  border-radius: 22%;
+}
+@keyframes sf-coin {
+  0% {
+    transform: perspective(500px) rotateY(0deg);
+  }
+  60%,
+  100% {
+    transform: perspective(500px) rotateY(360deg);
+  }
+}

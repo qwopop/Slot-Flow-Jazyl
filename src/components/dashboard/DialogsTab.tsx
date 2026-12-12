@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLogo } from "@/components/site/LoadingLogo";
 import { useEffect, useRef, useState } from "react";
 import { ChatIllustration, Icon } from "./icons";
 import { errorText, fmtDate, useDash, useLoad } from "./shared";
@@ -138,7 +139,7 @@ export function DialogsTab({ initial }: { initial?: string }) {
       <div className={`card-soft flex min-h-0 flex-col overflow-hidden ${selected ? "flex" : "hidden lg:flex"}`}>
         {!selected || !c ? (
           selected ? (
-            <p className="m-auto text-sm text-muted">{t.common.loading}</p>
+            <LoadingLogo label={t.common.loading} size={40} className="m-auto" />
           ) : (
             <div className="m-auto flex flex-col items-center px-6 text-center">
               <ChatIllustration />

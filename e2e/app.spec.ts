@@ -87,6 +87,19 @@ test.describe("owner dashboard", () => {
     await expect(page.getByText("E2E Dental").first()).toBeVisible({ timeout: 15_000 });
   });
 
+  test("the logo spins while the bot loads, then the business replaces it (#114)", async ({ page }) => {
+    await page.route("**/api/admin/project", async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await page.goto(`/en/bot/${seed.token}`);
+    const loader = page.getByRole("status").filter({ hasText: "Loading your bot" });
+    await expect(loader).toBeVisible();
+    await expect(loader.locator(".sf-coin img")).toBeVisible();
+    await expect(page.getByText("E2E Dental").first()).toBeVisible({ timeout: 15_000 });
+    await expect(loader).toHaveCount(0);
+  });
+
   test("a malformed token is a 404 and a wrong but well-formed token does not leak anything", async ({ page }) => {
     expect((await page.goto("/en/bot/short"))?.status()).toBe(404);
     await page.goto(`/en/bot/${"a".repeat(48)}`);
