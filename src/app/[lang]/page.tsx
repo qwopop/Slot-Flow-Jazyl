@@ -95,7 +95,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
   const quota = Number(process.env.DAILY_AI_REPLY_QUOTA || 200);
 
   const jsonLd = [
-    { "@context": "https://schema.org", "@type": "Organization", name: SITE.company, url: SITE.url, logo: `${SITE.url}/icon.svg` },
+    { "@context": "https://schema.org", "@type": "Organization", name: SITE.company, url: SITE.url, logo: `${SITE.url}/logo-512.png` },
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
