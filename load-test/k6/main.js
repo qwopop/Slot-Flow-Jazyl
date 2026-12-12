@@ -115,7 +115,7 @@ export function webhook() {
   group("webhook", () => {
     for (let i = 0; i < 3; i++) {
       const chat = 7000000 + ((__VU * 1000 + __ITER) % 900000); // deterministic and unique per VU and iteration
-      const update = { update_id: Date.now() + i, message: { message_id: __ITER * 10 + i, date: Math.floor(Date.now() / 1000), chat: { id: chat, type: "private" }, from: { id: chat, first_name: "LT Customer" }, text: pick(QUESTIONS) } };
+      const update = { update_id: Date.now() + i, message: { message_id: __ITER * 10 + i, date: Math.floor(Date.now() / 1000), chat: { id: chat, type: "private" }, from: { id: chat, first_name: "LT Customer" }, text: QUESTIONS[(__VU + __ITER + i) % QUESTIONS.length] } };
       const r = http.post(`${BASE}/api/telegram/${t.telegram.channelId}`, JSON.stringify(update), { tags, headers: { ...who(), "x-telegram-bot-api-secret-token": t.telegram.webhookSecret } });
       check(r, { "webhook 200": (res) => res.status === 200 });
       sleep(5 + Math.random() * 10);
