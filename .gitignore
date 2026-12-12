@@ -52,3 +52,7 @@ playwright-report/
 
 # worker/migration bundles (npm run build:worker)
 /dist/
+
+# load-test tenant credentials written by npm run loadtest:seed (#37)
+/load-test/.tenants*.json
+/load-test/results/

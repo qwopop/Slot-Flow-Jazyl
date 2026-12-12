@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto";
 import type { ChatMessage, ChatRequest, ChatResult, LLMProvider, ToolCall } from "./types";
 import { EMBEDDING_DIM } from "./types";
+import { jittered, llmLatencyMs, loadTestMode } from "../load-test";
 
 type L = "en" | "kk" | "ru";
 
@@ -343,9 +344,12 @@ export function createMockProvider(): LLMProvider {
   return {
     name: "mock",
     async chat(req) {
+      // Load tests: answer after a delay like a hosted model's, so worker concurrency and queue age are realistic.
+      if (loadTestMode()) await jittered(llmLatencyMs());
       return mockChat(req);
     },
     async embed(texts) {
+      if (loadTestMode()) await jittered(llmLatencyMs() / 8);
       return texts.map(mockEmbed);
     },
     async transcribe() {

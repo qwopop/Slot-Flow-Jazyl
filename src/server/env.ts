@@ -6,6 +6,9 @@ function num(name: string, def: number): number {
   return Number.isFinite(n) ? n : def;
 }
 
+/** LOAD_TEST_MODE (#37, src/server/load-test.ts) always uses the offline mock LLM: load tests never spend money. */
+const loadTest = () => process.env.LOAD_TEST_MODE === "true" || process.env.LOAD_TEST_MODE === "1";
+
 export const env = {
   get databaseUrl() {
     return process.env.DATABASE_URL || "postgres://postgres:postgres@localhost:5432/slotflow";
@@ -26,6 +29,7 @@ export const env = {
     return process.env.ENCRYPTION_KEY || "";
   },
   get llmProvider(): "openai" | "mock" {
+    if (loadTest()) return "mock";
     const p = process.env.LLM_PROVIDER;
     if (p === "openai" || p === "mock") return p;
     return process.env.OPENAI_API_KEY ? "openai" : "mock";
@@ -38,7 +42,7 @@ export const env = {
   },
   /** LLM_PROVIDER=mock forces the offline provider even if keys are present (dev / tests). */
   get forceMock() {
-    return process.env.LLM_PROVIDER === "mock";
+    return process.env.LLM_PROVIDER === "mock" || loadTest();
   },
   get geminiKey() {
     return process.env.GEMINI_API_KEY || "";

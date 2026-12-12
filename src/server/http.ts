@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { loadTestClientId } from "./load-test";
 import { reportError } from "./logger";
 
 /**
@@ -7,6 +8,9 @@ import { reportError } from "./logger";
  * Unset keeps the original behaviour (first entry), which is only safe when the proxy overwrites the header.
  */
 export function clientIp(req: Request): string {
+  // Load-test mode only: each virtual user is its own "visitor" for per-IP limits (header ignored otherwise).
+  const lt = loadTestClientId(req);
+  if (lt) return lt;
   const xf = req.headers.get("x-forwarded-for");
   const hops = Number(process.env.TRUSTED_PROXY_HOPS || 0);
   if (xf && hops > 0) {

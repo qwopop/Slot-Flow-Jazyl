@@ -15,11 +15,14 @@ import { env } from "@/server/env";
 import { pollNotifyBotOnce } from "@/server/notify-bot";
 import { enqueue } from "@/server/queue";
 import { startDraining } from "@/server/lifecycle";
+import { startLoadTestMode } from "@/server/load-test";
 import { startTelemetry } from "@/server/otel";
 import { markLoop, startHealthServer } from "./health";
 import { beat, recoverStuckJobs, tick } from "./run";
 
 let running = true;
+// Load-test mode (#37) fakes external APIs before the loop starts; refuses to start on prod.
+startLoadTestMode();
 const telemetry = startTelemetry("slotflow-worker");
 
 async function main() {

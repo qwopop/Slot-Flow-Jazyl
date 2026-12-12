@@ -7,6 +7,9 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // Load-test mode (#37) fakes external APIs before anything can call them; refuses to start on prod.
+  const { startLoadTestMode } = await import("./server/load-test");
+  startLoadTestMode();
   const { startTelemetry } = await import("./server/otel");
   const telemetry = startTelemetry("slotflow-web");
   const { startDraining } = await import("./server/lifecycle");
