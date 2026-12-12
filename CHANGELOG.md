@@ -5,6 +5,7 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 ## 2026-12-12
 
 ### Added
+- **Skills:** the `add-channel` and `add-integration` skills now ship a helper script each (`scripts/check-channel.mjs`, `scripts/check-integration.mjs`) that lists every wiring point still missing for a new channel or integration and exits 1 until none is; both are tested (#167).
 - **AI diagnosis:** `npm run ai:check` calls each model the app would use and prints the provider's own error (bad key, unknown model, blocked network), or says the offline AI is in use and why. Added because the landing demo only shows "Something went wrong" for every model failure (#120).
 - **Loading:** the turning logo also shows when you move between pages that take a moment to open (for example Create bot), while a bot is being created, and on the status page until its checks answer (#116).
 - **Loading:** the brand logo now turns like a coin while the dashboard, its tabs, lead and booking lists, analytics and dialogs load, instead of plain text; the text stays for screen readers and the turning stops for people who prefer reduced motion (#114).

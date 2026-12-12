@@ -19,6 +19,16 @@ A channel does two things: turn what the platform sends into one `InboundMessage
 5. **Admin**: connect/disconnect/health routes in `src/server/admin-api.ts`, a card in `ChannelsTab.tsx`, strings in en, kk and ru (the card's labels plus the `errors` codes the module throws; `npm run i18n:check` fails otherwise).
 6. **Contract and docs**: routes in `docs/specs/openapi.yaml` (webhook route and an info schema included), `npm run api:types`, `npm run docs:data-model` (the check constraint is part of it), update the channel table and the diagram in `docs/specs/ARCHITECTURE.md`.
 
+## Wiring check (helper script)
+
+After steps 1-6, and again before the PR:
+
+```bash
+node .agents/skills/add-channel/scripts/check-channel.mjs <type>   # e.g. viber; add --test <name> if the tests share a file
+```
+
+It prints `ok` or `MISSING -> what to add` for the type union, the migration, the four label maps, `adapterFor`, the OpenAPI route, `ARCHITECTURE.md` and the test file, and exits 1 until nothing is missing. It reads files only. It cannot judge the adapter, the signature check or the strings; do those by hand.
+
 ## Tests
 
 - an inbound fixture becomes a reply through a **fake** platform client (inject it; never call the live API);
@@ -28,4 +38,4 @@ A channel does two things: turn what the platform sends into one `InboundMessage
 - `makeProject()` already creates other channels, so filter by `type` when asserting rows;
 - keep functions under the complexity ceiling (15): a lookup table of converters per message type instead of a long `switch`; do not export what only the file itself uses (knip).
 
-Then run the **ship-check** skill.
+Then run the wiring check above and the **ship-check** skill.
