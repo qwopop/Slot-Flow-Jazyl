@@ -18,6 +18,7 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "load-test/k6/**", // k6 runtime globals (__ENV, open); the math lives in load-test/lib and is tested
   ]),
   { files: ["src/**/*.{ts,tsx}"], rules: { complexity: ["error", CEILING] } },
   ...Object.entries(baseline).map(([file, max]) => ({ files: [file], rules: { complexity: ["error", max] } })),

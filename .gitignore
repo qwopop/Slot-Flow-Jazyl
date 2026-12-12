@@ -56,3 +56,6 @@ playwright-report/
 # load-test tenant credentials written by npm run loadtest:seed (#37)
 /load-test/.tenants*.json
 /load-test/results/
+
+# load-test output
+/load-test/results-*.json
