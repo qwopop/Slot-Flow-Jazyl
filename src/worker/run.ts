@@ -6,6 +6,7 @@ import { processReplyJob } from "@/server/engine/reply";
 import { sendQueuedWaMessage } from "@/server/channels/whatsapp-qr";
 import { syncLeadToBitrix } from "@/server/integrations/bitrix24";
 import { syncLeadToAmo } from "@/server/integrations/amocrm";
+import { syncLeadToAirtable } from "@/server/integrations/airtable";
 import { syncLeadToSheet } from "@/server/integrations/google-sheets";
 import { indexDocument } from "@/server/knowledge";
 import { reportError, withLogContext } from "@/server/logger";
@@ -28,6 +29,9 @@ async function handleJob(job: Job) {
       return;
     case "webhook.deliver":
       await deliverWebhook(p);
+      return;
+    case "airtable.sync":
+      await syncLeadToAirtable(p);
       return;
     case "bitrix.sync":
       await syncLeadToBitrix(p);

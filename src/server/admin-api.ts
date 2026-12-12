@@ -14,6 +14,7 @@ import { getDict } from "@/i18n";
 import { SHEET_TEXT } from "./integrations/sheets-script";
 import { zonedParts } from "./time";
 import { buildXlsx, excelSerial } from "./xlsx";
+import { checkAirtable, connectAirtable, disconnectAirtable, airtableInfo, resyncAirtable } from "./integrations/airtable";
 import { CHANNEL_LABELS, leadDetails, checkSheets, connectSheets, disconnectSheets, resyncSheets, sheetsInfo, startSheets } from "./integrations/google-sheets";
 import { disconnectWhatsappQr, startWhatsappQr, whatsappQrInfo } from "./channels/whatsapp-qr";
 import { connectViber, connectSchema as viberConnectSchema, disconnectViber, viberHealth, viberInfo } from "./channels/viber";
@@ -483,6 +484,15 @@ const routes: Record<string, Handler> = {
     mcp_url: `${env.appUrl}/api/mcp`,
     api_base: `${env.appUrl}/api/v1`,
   }),
+  "GET integrations/airtable": async ({ p }) => airtableInfo(p.id),
+  "POST integrations/airtable": async ({ req, p }) =>
+    connectAirtable(p.id, await body(req, z.object({ baseId: z.string().trim().max(30), table: z.string().trim().min(1).max(100), token: z.string().trim().min(20).max(300).regex(/^\S+$/) }))),
+  "POST integrations/airtable/check": async ({ p }) => checkAirtable(p.id),
+  "POST integrations/airtable/resync": async ({ p }) => resyncAirtable(p.id),
+  "DELETE integrations/airtable": async ({ p }) => {
+    await disconnectAirtable(p.id);
+    return { enabled: false };
+  },
   "GET integrations/google-sheets": async ({ p }) => sheetsInfo(p.id),
   "POST integrations/google-sheets": async ({ p }) => startSheets(p.id),
   "POST integrations/google-sheets/connect": async ({ req, p }) => connectSheets(p.id, (await body(req, z.object({ url: z.string().trim().max(500) }))).url),

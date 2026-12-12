@@ -16,20 +16,24 @@ Every integration has the same seven parts. Copy the closest existing one (`src/
 
 1. **Migration**: new forward-only file in `db/migrations/` (next number). One row per project, `project_id uuid PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE`, encrypted credential column(s), `last_error`, `last_sync_at`, `synced_count`. Add a mapping table if leads must update instead of duplicate (see `amocrm_links`).
 2. **Module** `src/server/integrations/<name>.ts`:
-   - an injectable fetch (`setXFetch`) so tests never touch the network, and external calls go through `safe-fetch.ts` when the address is owner-supplied;
+   - an injectable fetch (`setXFetch`) so tests never touch the network; every call goes through `resilientFetch` (timeout, retry, circuit breaker) and says whether it is `idempotent`: a create (`POST`) must not be repeated after a timeout, an update by id may be. Use `safe-fetch.ts` instead when the address is owner-supplied (SSRF); a fixed vendor host needs neither;
+   - map the vendor's HTTP errors to a small set of codes (bad token, forbidden, not found, rate limited, unreachable) so the dashboard can explain each one;
    - `info(projectId)` returning `{ enabled: false }` or the connected state (no secrets);
-   - `connect`, `check`, `disconnect`, `resync`;
+   - `connect` proves the credentials with a cheap read **before** saving anything (for example one record of the table), `check`, `disconnect`, `resync`;
    - `queueXSync(projectId, leadId)` (cheap when not connected, idempotency key per lead) and `syncLeadToX(payload)` (throws on failure so the queue retries).
-3. **Job type**: add `"x.sync"` to `JobType` in `src/server/queue.ts` and a `case` in `src/worker/run.ts`.
+3. **Job type**: add `"x.sync"` to `JobType` in `src/server/queue.ts` and a `case` (plus its import) in `src/worker/run.ts`.
 4. **Hook**: call the new `queueXSync` from `leadChanged` in `src/server/integrations/index.ts`.
 5. **Admin routes** in `src/server/admin-api.ts` (`GET/POST/DELETE integrations/<name>` plus `check`, `resync`).
-6. **Dashboard panel** in `src/components/dashboard/IntegrationsTab.tsx`; **every string in en, kk and ru** (`src/i18n/dictionaries/`).
-7. **Contract and docs**: add the routes and a typed info schema to `docs/specs/openapi.yaml`, run `npm run api:types` and `npm run docs:data-model`.
+6. **Dashboard panel** in `src/components/dashboard/IntegrationsTab.tsx`, rendered in the tab's list at the bottom of the file; **every string in en, kk and ru** (`src/i18n/dictionaries/`), including the `errors` codes the module throws (the `errors` block is separate from the panel's own block).
+7. **Contract and docs**: add the routes and a typed info schema to `docs/specs/openapi.yaml`, run `npm run api:types`. Add one line per new table to `PURPOSES` in `scripts/lib/data-model.ts` **before** `npm run docs:data-model`, which fails for a table without one. Add a line to `CHANGELOG.md`.
 
 ## Tests (required, written first for bugs)
 
 - connect with a bad address/token, connect OK, sync on lead create and on lead edit, no duplicate rows, test-chat leads are not sent, failure keeps `last_error` visible and the job retries.
-- raw columns hold no clear-text secret (see `tests/google-sheets.test.ts`).
+- raw columns hold no clear-text secret (see `tests/google-sheets.test.ts`);
+- a record deleted on the vendor's side is created again on the next sync;
+- build token-shaped fixtures at runtime (`"x".repeat(14)`), not as literals: gitleaks scans the whole history;
+- a real customer chat (Telegram test helpers `captureTelegram`, `tgUpdate`, then `drain()`) ends up in the fake, which proves the `leadChanged` hook and the worker case, not only the module.
 - the real-response check in `tests/openapi.test.ts` covers the new info route.
 
 Then run the **ship-check** skill. Say plainly in the PR that the integration was tested against fakes, not the live service.

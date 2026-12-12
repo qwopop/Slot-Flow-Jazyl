@@ -7,7 +7,7 @@ Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed an
 | Skill | Purpose | Evidence of use |
 |---|---|---|
 | `ship-check` | One command that runs the whole CI gate before a PR (7 steps) | Used before every commit since #13; its output is the "All 7 steps passed" line in the work log |
-| `add-integration` | Checklist for a new integration following the repo's pattern | Written (#13); not yet used to build one |
+| `add-integration` | Checklist for a new integration following the repo's pattern | Used to build the Airtable integration (#99); the run found gaps in the skill (idempotent calls, a credentials check before saving, the data-model `PURPOSES` step, the separate i18n `errors` block, runtime fixtures), now fixed in its text |
 | `add-channel` | Checklist for a new messenger channel | Used to build the Viber channel (#97); the run found five gaps in the skill, now fixed in its text (migration for the type constraint, four label maps, 409 check, i18n error codes, test and lint pitfalls) |
 
 ## GitHub skills to install and use (the team owns this)

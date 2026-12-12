@@ -2,12 +2,15 @@
 
 > Generated from the database schema by `npm run docs:data-model` (after `npm run db:migrate`). Do not edit by hand: `tests/data-model.test.ts` fails when this file is out of date. Purposes live in `scripts/lib/data-model.ts`.
 
-PostgreSQL 16 with the `pgvector` and `pgcrypto` extensions. 32 tables.
+PostgreSQL 16 with the `pgvector` and `pgcrypto` extensions. 34 tables.
 
 ## Relationships
 
 ```mermaid
 erDiagram
+  projects ||--o{ airtable : "project_id"
+  leads ||--o{ airtable_links : "lead_id"
+  projects ||--o{ airtable_links : "project_id"
   projects ||--o{ amocrm : "project_id"
   leads ||--o{ amocrm_links : "lead_id"
   projects ||--o{ amocrm_links : "project_id"
@@ -61,6 +64,8 @@ These hold for every row and are enforced by the schema (constraints below) or b
 
 ## Tables
 
+- [`airtable`](#airtable)
+- [`airtable_links`](#airtable_links)
 - [`amocrm`](#amocrm)
 - [`amocrm_links`](#amocrm_links)
 - [`audit_log`](#audit_log)
@@ -93,6 +98,37 @@ These hold for every row and are enforced by the schema (constraints below) or b
 - [`usage_counters`](#usage_counters)
 - [`wa_auth`](#wa_auth)
 - [`webhooks`](#webhooks)
+
+### airtable
+
+Airtable integration per project: personal access token (encrypted), base and table of the owner.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `project_id` | uuid | no |  | FK → projects(id) ON DELETE CASCADE; PK |
+| `token_enc` | text | no |  |  |
+| `base_id` | text | no |  |  |
+| `table_name` | text | no |  |  |
+| `last_error` | text | yes |  |  |
+| `last_sync_at` | timestamptz | yes |  |  |
+| `synced_count` | int | no | `0` |  |
+| `created_at` | timestamptz | no | `now()` |  |
+
+### airtable_links
+
+Maps a lead to its Airtable record id.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `lead_id` | uuid | no |  | FK → leads(id) ON DELETE CASCADE; PK |
+| `project_id` | uuid | no |  | FK → projects(id) ON DELETE CASCADE |
+| `base_id` | text | no |  |  |
+| `record_id` | text | no |  |  |
+| `updated_at` | timestamptz | no | `now()` |  |
+
+Indexes:
+
+- `INDEX ON airtable_links USING btree (project_id)`
 
 ### amocrm
 
