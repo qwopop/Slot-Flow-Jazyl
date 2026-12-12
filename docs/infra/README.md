@@ -13,5 +13,5 @@ Deliverables for Part 3 (`infra`, `observability` and `security` labels). Terraf
 | `logging.md` | log and trace fields, redaction, retention | done (#35) |
 | `postmortem-01.md` | blameless postmortem from a game-day drill | todo |
 | `backup-restore-drill.md` | how backups work, the restore drill with timings and results, restoring for real | done (#50) |
-| `finops.md` | idle vs. peak monthly cost | todo |
+| `finops.md` | idle vs. peak monthly cost (a model until deployed, #57) | done (#57) |
 | `dashboards/` | export of the SlotFlow RED + USE dashboard (live copy: `infra/k8s/platform/observability/`) | done (#51) |
