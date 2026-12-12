@@ -873,6 +873,7 @@ export const en = {
       meta_rejected_credentials: "Meta rejected the access token or the account ID. Check both values.",
       meta_already_connected_elsewhere: "This account is already connected to another bot.",
       viber_rejected_token: "Viber rejected the token. Copy the bot's authentication token again.",
+      viber_unreachable: "Could not reach Viber. Try again in a minute.",
       viber_already_connected_elsewhere: "This Viber bot is already connected to another account.",
       viber_webhook_failed: "Viber could not register the webhook. Check that APP_URL is a public https address and try again.",
       whatsapp_qr_disabled: "Linking personal WhatsApp numbers is switched off on this server.",

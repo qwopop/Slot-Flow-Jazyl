@@ -625,6 +625,7 @@ paths:
             schema: { type: object, additionalProperties: true }
       responses:
         "200": { $ref: "#/components/responses/JsonObject" }
+        "502": { description: "Viber could not be reached (network or gateway failure); the token was not judged" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     delete:

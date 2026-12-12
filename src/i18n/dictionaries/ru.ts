@@ -870,6 +870,7 @@ export const ru: Dict = {
       meta_rejected_credentials: "Meta отклонила токен доступа или ID аккаунта. Проверьте оба значения.",
       meta_already_connected_elsewhere: "Этот аккаунт уже подключён к другому боту.",
       viber_rejected_token: "Viber не принял токен. Скопируйте токен аутентификации бота ещё раз.",
+      viber_unreachable: "Не удалось связаться с Viber. Попробуйте ещё раз через минуту.",
       viber_already_connected_elsewhere: "Этот бот Viber уже подключён к другому аккаунту.",
       viber_webhook_failed: "Viber не смог зарегистрировать вебхук. Проверьте, что APP_URL — публичный https-адрес, и повторите.",
       whatsapp_qr_disabled: "Привязка личных номеров WhatsApp отключена на этом сервере.",

@@ -70,7 +70,9 @@ export async function connectViber(projectId: string, token: string) {
   try {
     account = await call(token, "get_account_info", {});
   } catch (e) {
-    throw new HttpError(400, "viber_rejected_token", e instanceof ViberError ? e.message : undefined);
+    // Only a real answer from Viber (non-zero status) means the token is wrong; anything else is a network or gateway problem.
+    if (e instanceof ViberError && e.status > 0) throw new HttpError(400, "viber_rejected_token", e.message);
+    throw new HttpError(502, "viber_unreachable", e instanceof Error ? e.message : undefined);
   }
   if (!account.id) throw new HttpError(400, "viber_rejected_token");
   const [other] = await sql`SELECT project_id FROM channels WHERE type = 'viber' AND external_id = ${account.id} AND project_id <> ${projectId}`;
