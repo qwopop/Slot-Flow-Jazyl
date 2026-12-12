@@ -14,6 +14,8 @@ import { pollTelegramOnce } from "@/server/channels/telegram-service";
 import { env } from "@/server/env";
 import { pollNotifyBotOnce } from "@/server/notify-bot";
 import { enqueue } from "@/server/queue";
+import { startDraining } from "@/server/lifecycle";
+import { markLoop, startHealthServer } from "./health";
 import { beat, recoverStuckJobs, tick } from "./run";
 
 let running = true;
@@ -26,6 +28,7 @@ async function main() {
   let lastEmailCheck = 0;
   let lastWaSync = 0;
   while (running) {
+    markLoop();
     try {
       const now = Date.now();
       if (now - lastBeat > 10_000) {
@@ -64,11 +67,23 @@ async function main() {
   await closeSql();
 }
 
+const health = env.workerHealthPort > 0 ? startHealthServer(env.workerHealthPort, env.workerLivenessStaleMs) : null;
+
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, () => {
-    log.info("worker stopping");
+    if (!running) return;
+    log.info("worker stopping", { signal: sig });
     running = false;
+    startDraining();
+    // The current tick finishes first (jobs are not cut off mid-way); if it hangs, exit anyway before Kubernetes kills the pod.
+    setTimeout(() => {
+      log.warn("worker shutdown timed out, exiting");
+      process.exit(1);
+    }, env.shutdownTimeoutMs).unref();
   });
 }
 
-main();
+main().finally(() => {
+  health?.close();
+  log.info("worker stopped");
+});

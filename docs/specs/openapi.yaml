@@ -36,6 +36,21 @@ paths:
       responses:
         "200": { description: Healthy or degraded worker, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
         "503": { description: Database unreachable, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+  /api/live:
+    get:
+      tags: [Public]
+      summary: Kubernetes liveness probe (no dependency checks)
+      operationId: getLive
+      responses:
+        "200": { description: The process serves HTTP, content: { application/json: { schema: { $ref: "#/components/schemas/Live" } } } }
+  /api/ready:
+    get:
+      tags: [Public]
+      summary: Kubernetes readiness probe (database answers, process not shutting down)
+      operationId: getReady
+      responses:
+        "200": { description: Ready for traffic, content: { application/json: { schema: { $ref: "#/components/schemas/Ready" } } } }
+        "503": { description: Database unreachable or shutting down, content: { application/json: { schema: { $ref: "#/components/schemas/Ready" } } } }
   /api/stats:
     get:
       tags: [Public]
@@ -1355,6 +1370,18 @@ components:
         worker_last_beat_seconds: { type: [integer, "null"] }
         queue_backlog: { type: integer }
         status: { type: string, enum: [ok, degraded] }
+    Live:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok] }
+    Ready:
+      type: object
+      required: [status, database, draining]
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+        database: { type: string, enum: [ok, down] }
+        draining: { type: boolean, description: "true once SIGTERM was received" }
     Stats:
       type: object
       required: [lastNightAnswers, from, to, customerMessages, nightShare, medianWaitSeconds]
