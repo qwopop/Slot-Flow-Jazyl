@@ -78,3 +78,40 @@ describe("MCP connector and admin API", () => {
     expect(JSON.stringify(info)).not.toContain("admin_token_hash");
   });
 });
+
+describe("MCP tool metadata and paging (mcp-builder best practices, #59)", () => {
+  beforeEach(resetDb);
+
+  it("gives every tool a title and all four behaviour hints, so a client can decide what needs confirmation", async () => {
+    const { project } = await makeProject();
+    const p = (await getProject(project.id))!;
+    const list = (await handleRpc(p, { jsonrpc: "2.0", id: 1, method: "tools/list" })) as { result: { tools: { name: string; title?: string; annotations?: Record<string, unknown> }[] } };
+    for (const t of list.result.tools) {
+      expect(typeof t.title, `${t.name} title`).toBe("string");
+      for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) expect(typeof t.annotations?.[hint], `${t.name} ${hint}`).toBe("boolean");
+    }
+    const byName = Object.fromEntries(list.result.tools.map((t) => [t.name, t.annotations]));
+    expect(byName.get_stats).toMatchObject({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+    expect(byName.send_message).toMatchObject({ readOnlyHint: false, openWorldHint: true });
+  });
+
+  it("pages the list tools and says when there is more, instead of cutting the list silently", async () => {
+    const { project } = await makeProject();
+    const p = (await getProject(project.id))!;
+    for (let i = 0; i < 3; i++) {
+      const [cu] = await sql`INSERT INTO customers (project_id, channel, external_id) VALUES (${p.id}, 'telegram', ${`page${i}`}) RETURNING id`;
+      const [cv] = await sql`INSERT INTO conversations (project_id, customer_id, channel) VALUES (${p.id}, ${cu.id}, 'telegram') RETURNING id`;
+      await sql`INSERT INTO leads (project_id, conversation_id, customer_id, name, phone, request) VALUES (${p.id}, ${cv.id}, ${cu.id}, ${`Lead ${i}`}, '+77000000000', 'x')`;
+    }
+    const first = await call(p, "list_leads", { limit: 2 });
+    expect(first.data).toMatchObject({ total: 3, count: 2, offset: 0, has_more: true, next_offset: 2 });
+    expect(first.data.items).toHaveLength(2);
+    const second = await call(p, "list_leads", { limit: 2, offset: 2 });
+    expect(second.data).toMatchObject({ total: 3, count: 1, offset: 2, has_more: false, next_offset: null });
+    const all = await call(p, "list_leads", {});
+    expect(all.data).toMatchObject({ total: 3, count: 3, has_more: false });
+    const conv = await call(p, "list_conversations", { limit: 1 });
+    expect(conv.data).toMatchObject({ total: 3, count: 1, has_more: true });
+    expect((await call(p, "list_unanswered", {})).data).toMatchObject({ total: 0, count: 0, has_more: false, items: [] });
+  });
+});

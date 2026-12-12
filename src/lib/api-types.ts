@@ -3783,6 +3783,13 @@ export interface operations {
             200: components["responses"]["JsonObject"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            /** @description Viber could not be reached (network or gateway failure); the token was not judged */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     delete_admin_channels_viber: {

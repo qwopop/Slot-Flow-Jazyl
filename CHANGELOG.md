@@ -5,6 +5,7 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 ## 2026-12-12
 
 ### Added
+- **MCP:** every tool has a title and full behaviour hints (`update_prompt` is marked destructive); `list_conversations`, `list_leads` and `list_unanswered` take `limit` / `offset` and return `{total, count, offset, has_more, next_offset, items}` instead of a bare array (#104).
 - **Airtable:** every lead becomes a record in the owner's own Airtable table and is updated when the lead changes; connect with a base ID, table name and personal access token (stored encrypted). Tested against a fake Airtable API, not the live service (#99).
 - **Viber channel:** connect a Viber bot by pasting its token; customers' text, photos, files and locations are answered by the AI. Webhook calls are signature-checked, the token is stored encrypted. Tested against a fake Viber API, not the live service (#97).
 - **Plans:** the landing page shows a free plan and two paid plans (Pro, Business) in English, Kazakh and Russian. A click on a paid plan opens a short "join the pilot" form. Nothing is charged; the prices are test values until the pricing decision (#38).
@@ -15,6 +16,7 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 - **Load testing:** a configurable k6 simulator with four weighted personas and real Chromium visitors (#54).
 
 ### Fixed
+- **Viber:** connecting while Viber is unreachable said the token was rejected; it now says Viber could not be reached (#103).
 - **Viber:** two different customer messages could be treated as one (the message token is a 64-bit number), so the second got no answer; and a failed reconnect with a new token replaced the working connection. Both found by a code review and fixed test-first (#101).
 
 ## 2026-12-11

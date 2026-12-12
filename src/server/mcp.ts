@@ -17,25 +17,36 @@ const MCP_PROTOCOL = "2025-06-18";
 
 interface Tool {
   name: string;
+  title: string;
   description: string;
   inputSchema: Record<string, unknown>;
-  annotations?: Record<string, unknown>;
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
 }
 
 const obj = (properties: Record<string, unknown> = {}, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
 
+/** Paging for the list tools: `limit` (1-100) and `offset`, with the totals a client needs to know whether to ask again. */
+const paging = (defaultLimit: number) => ({
+  limit: { type: "integer", minimum: 1, maximum: 100, default: defaultLimit, description: "How many items to return" },
+  offset: { type: "integer", minimum: 0, default: 0, description: "How many items to skip (use next_offset from the previous page)" },
+});
+
+// Behaviour hints (MCP tool annotations) let a client decide what needs the user's approval. Every tool states all four.
+const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const UPDATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
 const MCP_TOOLS: Tool[] = [
-  { name: "get_stats", description: "Totals for the bot over the last N days: messages, bot replies, night messages, leads, bookings, handoffs, follow-ups, median response time.", inputSchema: obj({ days: { type: "integer", minimum: 1, maximum: 90, default: 7 } }), annotations: { readOnlyHint: true } },
-  { name: "get_usage", description: "Today's AI-reply usage and the daily free limit.", inputSchema: obj(), annotations: { readOnlyHint: true } },
-  { name: "list_conversations", description: "Recent conversations. filter: all | human (needs a human) | leads | unread.", inputSchema: obj({ filter: { type: "string", enum: ["all", "human", "leads", "unread"] }, query: { type: "string", description: "Search by name or phone" } }), annotations: { readOnlyHint: true } },
-  { name: "get_conversation", description: "Messages, leads and bookings of one conversation.", inputSchema: obj({ conversation_id: { type: "string" } }, ["conversation_id"]), annotations: { readOnlyHint: true } },
-  { name: "list_leads", description: "Leads (name, phone, request, status), newest first.", inputSchema: obj({ status: { type: "string", enum: ["new", "in_progress", "won", "lost"] } }), annotations: { readOnlyHint: true } },
-  { name: "list_unanswered", description: "Customer questions the bot could not answer from the business data.", inputSchema: obj(), annotations: { readOnlyHint: true } },
-  { name: "get_settings", description: "Bot instruction (prompt), business facts, price list and FAQ.", inputSchema: obj(), annotations: { readOnlyHint: true } },
-  { name: "update_prompt", description: "Replace the bot instruction. Read it with get_settings first and keep what the owner wrote.", inputSchema: obj({ prompt: { type: "string", maxLength: 100000 } }, ["prompt"]), annotations: { destructiveHint: false } },
-  { name: "upsert_prices", description: "Add price-list items or change prices of existing items (matched by name, case-insensitive). Never removes items.", inputSchema: obj({ items: { type: "array", maxItems: 100, items: obj({ name: { type: "string" }, price: { type: "string" } }, ["name", "price"]) } }, ["items"]), annotations: { destructiveHint: false } },
-  { name: "update_lead_status", description: "Set a lead's status.", inputSchema: obj({ lead_id: { type: "string" }, status: { type: "string", enum: ["new", "in_progress", "won", "lost"] } }, ["lead_id", "status"]) },
-  { name: "send_message", description: "Send a message to a customer as the owner. First call without confirmation_code: a code is sent to the owner's Telegram; ask the owner for it, then call again with the same text and the code. Sending switches the chat to human mode.", inputSchema: obj({ conversation_id: { type: "string" }, text: { type: "string", maxLength: 4000 }, confirmation_code: { type: "string" } }, ["conversation_id", "text"]), annotations: { openWorldHint: true } },
+  { name: "get_stats", title: "Bot statistics", description: "Totals for the bot over the last N days: messages, bot replies, night messages, leads, bookings, handoffs, follow-ups, median response time.", inputSchema: obj({ days: { type: "integer", minimum: 1, maximum: 90, default: 7 } }), annotations: READ },
+  { name: "get_usage", title: "Today's AI usage", description: "Today's AI-reply usage and the daily free limit.", inputSchema: obj(), annotations: READ },
+  { name: "list_conversations", title: "List conversations", description: "Recent conversations. filter: all | human (needs a human) | leads | unread. Paged: see total, has_more and next_offset.", inputSchema: obj({ filter: { type: "string", enum: ["all", "human", "leads", "unread"] }, query: { type: "string", description: "Search by name or phone" }, ...paging(50) }), annotations: READ },
+  { name: "get_conversation", title: "Get a conversation", description: "Messages, leads and bookings of one conversation.", inputSchema: obj({ conversation_id: { type: "string" } }, ["conversation_id"]), annotations: READ },
+  { name: "list_leads", title: "List leads", description: "Leads (name, phone, request, status), newest first. Paged: see total, has_more and next_offset.", inputSchema: obj({ status: { type: "string", enum: ["new", "in_progress", "won", "lost"] }, ...paging(100) }), annotations: READ },
+  { name: "list_unanswered", title: "List unanswered questions", description: "Customer questions the bot could not answer from the business data. Paged: see total, has_more and next_offset.", inputSchema: obj(paging(100)), annotations: READ },
+  { name: "get_settings", title: "Get bot settings", description: "Bot instruction (prompt), business facts, price list and FAQ.", inputSchema: obj(), annotations: READ },
+  { name: "update_prompt", title: "Replace the bot instruction", description: "Replace the bot instruction. Read it with get_settings first and keep what the owner wrote.", inputSchema: obj({ prompt: { type: "string", maxLength: 100000 } }, ["prompt"]), annotations: { ...UPDATE, destructiveHint: true } },
+  { name: "upsert_prices", title: "Add or change prices", description: "Add price-list items or change prices of existing items (matched by name, case-insensitive). Never removes items.", inputSchema: obj({ items: { type: "array", maxItems: 100, items: obj({ name: { type: "string" }, price: { type: "string" } }, ["name", "price"]) } }, ["items"]), annotations: UPDATE },
+  { name: "update_lead_status", title: "Set a lead's status", description: "Set a lead's status.", inputSchema: obj({ lead_id: { type: "string" }, status: { type: "string", enum: ["new", "in_progress", "won", "lost"] } }, ["lead_id", "status"]), annotations: UPDATE },
+  { name: "send_message", title: "Message a customer", description: "Send a message to a customer as the owner. First call without confirmation_code: a code is sent to the owner's Telegram; ask the owner for it, then call again with the same text and the code. Sending switches the chat to human mode.", inputSchema: obj({ conversation_id: { type: "string" }, text: { type: "string", maxLength: 4000 }, confirmation_code: { type: "string" } }, ["conversation_id", "text"]), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
 ];
 
 type Json = Record<string, unknown>;
@@ -45,6 +56,15 @@ async function admin(p: Project, method: string, path: string, body?: unknown) {
   const req = new Request(`http://internal/api/admin/${path}`, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const res = await dispatchAdmin(req, p, path.split("?")[0].split("/"));
   return res.json();
+}
+
+/** One page of a list: `limit` and `offset` from the arguments, plus what the client needs to ask for the next one. */
+function page(rows: unknown[], a: Json, defaultLimit: number) {
+  const limit = Math.min(100, Math.max(1, Math.trunc(Number(a.limit)) || defaultLimit));
+  const offset = Math.max(0, Math.trunc(Number(a.offset)) || 0);
+  const items = rows.slice(offset, offset + limit);
+  const end = offset + items.length;
+  return { total: rows.length, count: items.length, offset, has_more: end < rows.length, next_offset: end < rows.length ? end : null, items };
 }
 
 const uuid = /^[0-9a-f-]{36}$/;
@@ -100,7 +120,7 @@ async function callTool(p: Project, name: string, a: Json): Promise<unknown> {
     case "list_conversations": {
       const qs = new URLSearchParams({ filter: String(a.filter || "all"), q: String(a.query || "") });
       const rows = (await admin(p, "GET", `conversations?${qs}`)) as Json[];
-      return rows.slice(0, 50).map((r) => ({ id: r.id, name: r.name || r.username, phone: r.phone, channel: r.channel, needs_human: r.needs_human, has_lead: r.has_lead, last_message_at: r.last_message_at, last_text: r.last_text }));
+      return page(rows.map((r) => ({ id: r.id, name: r.name || r.username, phone: r.phone, channel: r.channel, needs_human: r.needs_human, has_lead: r.has_lead, last_message_at: r.last_message_at, last_text: r.last_text })), a, 50);
     }
     case "get_conversation": {
       const r = await admin(p, "GET", `conversations/${id(a.conversation_id, "conversation_id")}`);
@@ -109,10 +129,10 @@ async function callTool(p: Project, name: string, a: Json): Promise<unknown> {
     }
     case "list_leads": {
       const rows = (await admin(p, "GET", "leads")) as Json[];
-      return rows.filter((l) => !l.is_test && (!a.status || l.status === a.status)).slice(0, 100).map((l) => ({ id: l.id, name: l.name, phone: l.phone, request: l.request, status: l.status, created_at: l.created_at, conversation_id: l.conversation_id }));
+      return page(rows.filter((l) => !l.is_test && (!a.status || l.status === a.status)).map((l) => ({ id: l.id, name: l.name, phone: l.phone, request: l.request, status: l.status, created_at: l.created_at, conversation_id: l.conversation_id })), a, 100);
     }
     case "list_unanswered":
-      return ((await admin(p, "GET", "unanswered")) as Json[]).filter((r) => !r.resolved).slice(0, 100);
+      return page(((await admin(p, "GET", "unanswered")) as Json[]).filter((r) => !r.resolved), a, 100);
     case "get_settings": {
       const [info, prices, faq] = await Promise.all([admin(p, "GET", "project"), admin(p, "GET", "prices"), admin(p, "GET", "faq")]);
       return { name: info.project.name, prompt: info.project.prompt, business_info: info.project.business_info, working_hours: info.project.working_hours, prices, faq };
@@ -175,7 +195,7 @@ export async function handleRpc(p: Project, msg: RpcRequest): Promise<Json | nul
       if (!MCP_TOOLS.some((t) => t.name === name)) return fail(-32602, `Unknown tool: ${name}`);
       try {
         const result = await callTool(p, name, args);
-        return reply({ content: [{ type: "text", text: JSON.stringify(result, null, 2) }], structuredContent: Array.isArray(result) ? { items: result } : (result as Json) });
+        return reply({ content: [{ type: "text", text: JSON.stringify(result, null, 2) }], structuredContent: result as Json });
       } catch (e) {
         const text = e instanceof HttpError ? `${e.code}: ${e.message}` : e instanceof ZodError ? `invalid_input: ${e.issues.map((i) => i.message).join("; ")}` : "internal error";
         return reply({ content: [{ type: "text", text }], isError: true });

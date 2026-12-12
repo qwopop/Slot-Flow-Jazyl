@@ -1,6 +1,6 @@
 # Skills inventory
 
-Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed and actually used, each with evidence (a PR, a log, a generated artifact). **Status: 6 of 10 done** (see below). A skill is listed only after it was used on a real task with an output you can open; listing skills without evidence would be exactly what the requirement forbids.
+Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed and actually used, each with evidence (a PR, a log, a generated artifact). **Status: 8 of 10 done** (see below). A skill is listed only after it was used on a real task with an output you can open; listing skills without evidence would be exactly what the requirement forbids.
 
 ## Custom skills (ours, in `.agents/skills/`)
 
@@ -12,7 +12,7 @@ Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed an
 
 ## GitHub skills installed and used
 
-Installed under `.agents/skills/<name>/` with the upstream licence and used on this repository's own work. Each row names the output that proves the use. Source: https://github.com/obra/superpowers (MIT, commit `522986d`, Dec 2026); the skills were read in full before installing. Upstream files that are not Markdown or shell (a `.ts` example) were not copied.
+Installed under `.agents/skills/<name>/` with the upstream licence and used on this repository's own work. Each row names the output that proves the use. Superpowers source: https://github.com/obra/superpowers (MIT, commit `522986d`, Dec 2026); the skills were read in full before installing. Upstream files that are not Markdown or shell (a `.ts` example) were not copied.
 
 | Skill | Source | Used for | Evidence |
 |---|---|---|---|
@@ -22,13 +22,14 @@ Installed under `.agents/skills/<name>/` with the upstream licence and used on t
 | `test-driven-development` | https://github.com/obra/superpowers/tree/main/skills/test-driven-development | Both defects: failing test first, quoted failure, minimal fix | `tests/viber.test.ts` (#101), red output in the debugging record |
 | `verification-before-completion` | https://github.com/obra/superpowers/tree/main/skills/verification-before-completion | Fresh commands before claiming the fix works; what was not verified is listed | [`skill-evidence/verification-before-completion-pr-101.md`](skill-evidence/verification-before-completion-pr-101.md) |
 | `writing-plans` | https://github.com/obra/superpowers/tree/main/skills/writing-plans | Plan for the real load-tier runs (#55) | [`docs/superpowers/plans/2026-12-12-load-tier-runs.md`](../superpowers/plans/2026-12-12-load-tier-runs.md) |
+| `webapp-testing` | https://github.com/anthropics/skills/tree/main/skills/webapp-testing (Apache-2.0, commit `c82f95b`) | Drove the new Viber and Airtable panels in Chromium; found a wrong error message (#103) | [`skill-evidence/webapp-testing-panels.md`](skill-evidence/webapp-testing-panels.md), screenshots and script beside it |
+| `mcp-builder` | https://github.com/anthropics/skills/tree/main/skills/mcp-builder (Apache-2.0, commit `c82f95b`) | Reviewed the MCP server against its best practices; titles, annotations and paging added (#104) | [`skill-evidence/mcp-builder-review.md`](skill-evidence/mcp-builder-review.md), `tests/mcp-api.test.ts` |
 
-**Count: 6 of the 10 required.** The requirement is not met yet; #59 stays open. Candidates for the remaining four, each to be installed and used on a real task before it is listed above:
+**Count: 8 of the 10 required.** The requirement is not met yet; #59 stays open. Candidates for the remaining two, each to be installed and used on a real task before it is listed above:
 
 | Candidate | Source | Intended use here |
 |---|---|---|
 | gstack suite (office hours, CEO / design / eng review) | https://github.com/garrytan/gstack | Part 1 validation outputs in `docs/product/` (#67, #68); needs the team's real answers |
-| Browser testing skill | https://github.com/anthropics/skills (`webapp-testing`) | Render the new Viber and Airtable dashboard panels, which no test has ever opened in a browser |
 | Security review skill | https://github.com/trailofbits/skills | Review of the webhook and credential code paths, complementing `tests/redteam.test.ts` |
 | xk6-subcommand-agent | https://github.com/grafana/xk6-subcommand-agent | k6 browser flows for the load simulation |
 

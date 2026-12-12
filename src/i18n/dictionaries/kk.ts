@@ -870,6 +870,7 @@ export const kk: Dict = {
       meta_rejected_credentials: "Meta қолжетімділік токенін немесе аккаунт ID-ін қабылдамады. Екі мәнді тексеріңіз.",
       meta_already_connected_elsewhere: "Бұл аккаунт басқа ботқа қосылған.",
       viber_rejected_token: "Viber токенді қабылдамады. Боттың аутентификация токенін қайта көшіріңіз.",
+      viber_unreachable: "Viber-ге қосылу мүмкін болмады. Бір минуттан кейін қайталап көріңіз.",
       viber_already_connected_elsewhere: "Бұл Viber боты басқа аккаунтқа қосылған.",
       viber_webhook_failed: "Viber вебхукты тіркей алмады. APP_URL жария https мекенжай екенін тексеріп, қайталаңыз.",
       whatsapp_qr_disabled: "Жеке WhatsApp нөмірлерін байланыстыру бұл серверде өшірілген.",

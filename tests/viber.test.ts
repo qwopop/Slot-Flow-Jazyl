@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encrypt, hmacSha256 } from "@/server/crypto";
 import { closeSql, sql } from "@/server/db";
+import { resetBreakers } from "@/server/resilience";
 import { connectViber, disconnectViber, handleViberWebhook, normalizeViberEvent, setViberFetch, viberAdapter, viberHealth, viberInfo } from "@/server/channels/viber";
 import type { ChannelRow } from "@/server/channels/types";
 import { drain, makeProject, resetDb } from "./helpers";
@@ -179,6 +180,20 @@ describe("viber connection", () => {
     const [row] = await sql`SELECT credentials_enc FROM channels WHERE project_id = ${project.id} AND type = 'viber'`;
     expect(row.credentials_enc).not.toContain(TOKEN);
     expect(JSON.stringify(await viberInfo(project.id))).not.toContain(TOKEN);
+  });
+
+  it("reports an unreachable Viber as 502, not as a rejected token (#103)", async () => {
+    const { project } = await makeProject();
+    setViberFetch(async () => {
+      throw new Error("getaddrinfo ENOTFOUND chatapi.viber.com");
+    });
+    await expect(connectViber(project.id, TOKEN)).rejects.toMatchObject({ status: 502, code: "viber_unreachable" });
+    setViberFetch(async () => new Response("<html>Bad gateway</html>", { status: 502 }));
+    await expect(connectViber(project.id, TOKEN)).rejects.toMatchObject({ status: 502, code: "viber_unreachable" });
+    expect(await sql`SELECT 1 FROM channels WHERE project_id = ${project.id} AND type = 'viber'`).toHaveLength(0);
+    resetBreakers(); // the failures above legitimately opened the circuit for this host
+    fakeViber({ badToken: true });
+    await expect(connectViber(project.id, TOKEN)).rejects.toMatchObject({ status: 400, code: "viber_rejected_token" });
   });
 
   it("rejects a bad token, a refused webhook and a bot used by another project", async () => {
