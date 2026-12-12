@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { existsSync, symlinkSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 
 const exec = promisify(execFile);
@@ -11,6 +12,8 @@ export interface Git {
   commitAll(cwd: string, message: string): Promise<boolean>;
   push(cwd: string, branch: string): Promise<void>;
   diff(cwd: string): Promise<string>;
+  /** SHA-256 of a file inside the worktree, or null when it does not exist. */
+  fileHash(cwd: string, relativePath: string): Promise<string | null>;
 }
 
 const BRANCH_RE = /^ai\/[a-z0-9][a-z0-9._/-]{2,80}$/;
@@ -60,5 +63,10 @@ export class GitCli implements Git {
   async diff(cwd: string) {
     await this.git(cwd, "add", "-A");
     return this.git(cwd, "diff", "--cached", "origin/main");
+  }
+
+  async fileHash(cwd: string, relativePath: string) {
+    const file = join(cwd, relativePath);
+    return existsSync(file) ? createHash("sha256").update(readFileSync(file)).digest("hex") : null;
   }
 }

@@ -8,6 +8,7 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 - **Plans:** the landing page shows a free plan and two paid plans (Pro, Business) in English, Kazakh and Russian. A click on a paid plan opens a short "join the pilot" form. Nothing is charged; the prices are test values until the pricing decision (#38).
 - **Funnel:** UTM parameters are captured on the landing page and carried through bot creation; anonymous events for landing view, bot created, channel connected, first customer reply and activity on day 1, 3 and 7, with a report per step and per source (#39).
 - **Growth loop:** the website chat shows a small "Made with SlotFlow" link that opens the landing page with `utm_source=widget` (#40).
+- **Agent graph:** bug runs now prove the fix with the test written first (it must fail on an assertion, stay unchanged and pass after the fix), and the red-team review is a node of its own in the graph, with concrete probes and its findings in the PR (#64, #65).
 - **On-call:** an AI On-Call Responder that attaches a read-only diagnosis (suspected cause, affected endpoint, recent commit diff, rollback or fix) to every production page alert (#63).
 - **Load testing:** a configurable k6 simulator with four weighted personas and real Chromium visitors (#54).
 

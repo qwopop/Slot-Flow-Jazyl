@@ -67,6 +67,9 @@ export interface RunState {
   branch?: string;
   worktree?: string;
   testFile?: string;
+  /** SHA-256 of the reproducing test when it was written: dev must not weaken or delete it (#64). */
+  testHash?: string;
+  regression?: { testFile: string; failedBefore: boolean; greenAfter: boolean | null };
   pr?: { number: number; url: string };
   preview?: string | null;
   qa?: QaReport;

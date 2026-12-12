@@ -27,7 +27,7 @@ const HELP = [
   "Reply `approve <run id>` to approve a finished run.",
 ].join("\n");
 
-const ICON: Record<string, string> = { intake: "1/7 intake", pm: "2/7 spec", eng_review: "3/7 architecture review", repro: "4/7 reproducing the bug", dev: "4/7 building", qa: "5/7 tests and security review", deploy_dev: "6/7 pull request", promote: "7/7 waiting for you" };
+const ICON: Record<string, string> = { intake: "1/8 intake", pm: "2/8 spec", eng_review: "3/8 architecture review", repro: "4/8 reproducing the bug", dev: "4/8 building", qa: "5/8 tests", redteam: "6/8 red-team review", deploy_dev: "7/8 pull request", promote: "8/8 waiting for you" };
 
 export function summary(s: RunState): string {
   const head = s.issue ? `Issue #${s.issue.number}: ${s.issue.url}` : "";
