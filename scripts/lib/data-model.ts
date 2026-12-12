@@ -6,6 +6,8 @@
 type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Record<string, unknown>[]>;
 
 const PURPOSES: Record<string, string> = {
+  funnel_events: "Anonymous acquisition funnel: landing view, pricing click, bot created, channel connected, first customer reply, active on day 1 / 3 / 7. A random browser id and a project id only; no foreign key, so deleting an inactive bot keeps the history.",
+  pilot_requests: "\"Join the pilot\" requests from the fake-door pricing section: the plan, the contact the visitor typed and the UTM source. Nobody is charged.",
   projects: "One business = one bot. Settings, instruction, working hours, booking / follow-up / handoff config, model, quota flags. No user accounts: access is a secret admin token of which only the SHA-256 hash is stored.",
   channels: "A connected way for customers to reach a bot: Telegram, website chat, email, WhatsApp (Cloud API or QR), Instagram, Messenger, plus the dashboard test chat. Credentials are stored encrypted (AES-256-GCM).",
   customers: "A person who writes to a bot, identified by the channel's external id (chat id, email address, session id).",

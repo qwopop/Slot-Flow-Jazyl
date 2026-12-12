@@ -4,13 +4,14 @@ import { hashIp } from "./crypto";
 import { sql } from "./db";
 import { env } from "./env";
 import { HttpError } from "./http";
+import { attributionSchema, recordProjectEvent } from "./engine/funnel";
 import { generateBot } from "./engine/generate";
 import { parseHours, profileFacts, profileSchema } from "./engine/interview";
 import { enqueue } from "./queue";
 import { createProject, publicProject } from "./projects";
 import { rateLimit } from "./ratelimit";
 
-export const createSchema = z.object({
+export const createSchema = attributionSchema.extend({
   description: z.string().trim().min(3).max(500),
   locale: z.enum(["en", "kk", "ru"]),
   timezone: z.string().max(64).optional(),
@@ -82,6 +83,7 @@ async function build(input: z.infer<typeof createSchema>, ipHash: string) {
     const [doc] = await sql`INSERT INTO knowledge_documents (project_id, kind, title, source, raw_text) VALUES (${project.id}, 'url', ${gen.source.title.slice(0, 200)}, ${gen.source.url}, ${gen.source.text.slice(0, 2_000_000)}) RETURNING id`;
     await enqueue("index_document", { documentId: doc.id });
   }
+  await recordProjectEvent(project.id, "bot_created", input);
   return { token, project: publicProject(project) };
 }
 

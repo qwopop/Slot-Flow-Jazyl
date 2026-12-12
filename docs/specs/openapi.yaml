@@ -65,6 +65,30 @@ paths:
       operationId: getCaptcha
       responses:
         "200": { description: Challenge, content: { application/json: { schema: { $ref: "#/components/schemas/Captcha" } } } }
+  /api/events:
+    post:
+      tags: [Public]
+      summary: Record a landing view or a pricing click (anonymous funnel beacon, 60 per minute per IP)
+      operationId: postFunnelEvent
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FunnelEventRequest" } } }
+      responses:
+        "200": { description: Recorded, content: { application/json: { schema: { $ref: "#/components/schemas/Ok" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/pilot:
+    post:
+      tags: [Public]
+      summary: Join the pilot of a paid plan (fake-door pricing; no payment is taken; 5 per hour per IP)
+      operationId: postPilotRequest
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PilotRequest" } } }
+      responses:
+        "200": { description: Stored, content: { application/json: { schema: { $ref: "#/components/schemas/Ok" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /api/projects:
     post:
       tags: [Public]
@@ -1434,6 +1458,30 @@ components:
         website: { type: string, maxLength: 300 }
         profile: { $ref: "#/components/schemas/InterviewProfile" }
         captcha: { type: string, minLength: 1, maxLength: 4000 }
+        visitorId: { type: string, pattern: "^[A-Za-z0-9_-]{16,64}$", description: Random browser id used by the funnel report }
+        utm: { $ref: "#/components/schemas/Utm" }
+    Utm:
+      type: object
+      properties:
+        source: { type: string, maxLength: 100 }
+        medium: { type: string, maxLength: 100 }
+        campaign: { type: string, maxLength: 100 }
+    FunnelEventRequest:
+      type: object
+      required: [event]
+      properties:
+        event: { type: string, enum: [landing_view, pricing_click] }
+        plan: { type: string, enum: [free, pro, business] }
+        visitorId: { type: string, pattern: "^[A-Za-z0-9_-]{16,64}$" }
+        utm: { $ref: "#/components/schemas/Utm" }
+    PilotRequest:
+      type: object
+      required: [plan, contact]
+      properties:
+        plan: { type: string, enum: [pro, business] }
+        contact: { type: string, minLength: 3, maxLength: 200, description: Email, phone or Telegram username typed by the visitor }
+        visitorId: { type: string, pattern: "^[A-Za-z0-9_-]{16,64}$" }
+        utm: { $ref: "#/components/schemas/Utm" }
     CreateProjectResponse:
       type: object
       required: [token, project]

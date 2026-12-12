@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Attribution } from "@/components/landing/Attribution";
 import { DemoWidget } from "@/components/landing/DemoWidget";
 import { IntegrationsGrid } from "@/components/landing/IntegrationsGrid";
 import { NightCounter, PlatformStats } from "@/components/landing/NightCounter";
+import { PricingTiers } from "@/components/landing/PricingTiers";
 import { ThreeSteps } from "@/components/landing/ThreeSteps";
 import { FEATURED_NICHES } from "@/content/niches";
 import { isLocale, type Locale } from "@/i18n/config";
@@ -104,6 +106,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
 
   return (
     <>
+      <Attribution />
       {/* nosemgrep: slotflow-no-raw-html -- JSON-LD built from our own data, "<" is escaped so it cannot close the tag */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
@@ -283,6 +286,11 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
             <Link href={h("/create")} className="btn-primary mt-6">{t.free.cta}</Link>
           </div>
         </div>
+      </Section>
+
+      {/* 10b. Plans: fake-door pricing with intent tracking (#38) */}
+      <Section id="plans" eyebrow={t.pricing.eyebrow} title={t.pricing.title} subtitle={t.pricing.subtitle}>
+        <PricingTiers t={t.pricing} createHref={h("/create")} />
       </Section>
 
       {/* 11. FAQ */}
