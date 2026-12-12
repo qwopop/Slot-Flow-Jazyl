@@ -19,6 +19,8 @@ npx next build
 npm run e2e
 ```
 
+`npm run e2e:gate` does all three steps in one command (migrate the e2e database, build, run the suite) and exits non-zero on the first failure; it is the last step of the orchestrator's QA gate (`docs/agents/ORCHESTRATOR.md`, #163).
+
 Set `E2E_DATABASE_URL` to use another database. Where the Playwright browser is not downloaded, point `PW_CHROMIUM_PATH` at a Chromium binary. CI runs this as its own job (`e2e` in `.github/workflows/ci.yml`).
 
 ## Scope

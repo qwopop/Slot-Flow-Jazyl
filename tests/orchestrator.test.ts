@@ -188,6 +188,38 @@ describe("orchestrator graph", () => {
     expect(agent.calls.filter((c) => c.role === "redteam")).toHaveLength(1); // only after green
   });
 
+  it("runs the browser end-to-end suite last, after every cheaper check (#163)", async () => {
+    const agent = new ScriptedAgent(goodScript());
+    const checks = new FakeChecks();
+    const s = await startRun({ request, source: "cli" }, mkDeps(agent, checks), { store });
+    expect(s.status).toBe("awaiting_approval");
+    expect(checks.log.slice(0, 7)).toEqual(["typecheck", "lint", "dead code", "api contract", "i18n", "tests", "browser e2e"]); // the red-team suite comes after the QA gate
+    expect(checks.commands[6]).toBe("npm run e2e:gate");
+    expect(gh.prs[0].body).toContain("| browser e2e | passed |");
+  });
+
+  it("sends a failing end-to-end suite back to dev with its output (#163)", async () => {
+    const agent = new ScriptedAgent(goodScript());
+    const checks = new FakeChecks((name, n) => name === "browser e2e" && n === 1, () => "1) widget chat answers a price question: reply never appeared");
+    const s = await startRun({ request, source: "cli" }, mkDeps(agent, checks), { store });
+    expect(s.status).toBe("awaiting_approval");
+    expect(s.attempts.dev).toBe(2);
+    expect(agent.calls.filter((c) => c.role === "dev")[1].prompt).toContain("reply never appeared");
+    expect(agent.calls.filter((c) => c.role === "redteam")).toHaveLength(1); // the review only starts once the browser journeys are green
+  });
+
+  it("shows a skipped end-to-end suite as skipped, never as passed (#163)", async () => {
+    const agent = new ScriptedAgent(goodScript());
+    const checks = new FakeChecks();
+    const s = await startRun({ request, source: "cli" }, mkDeps(agent, checks, { skipE2e: true }), { store });
+    expect(s.status).toBe("awaiting_approval");
+    expect(checks.log).not.toContain("browser e2e"); // it was not run
+    const row = s.qa!.checks.find((c) => c.name === "browser e2e")!;
+    expect(row.skipped).toBe(true);
+    expect(gh.prs[0].body).toContain("| browser e2e | SKIPPED |");
+    expect(gh.prs[0].body).not.toContain("| browser e2e | passed |");
+  });
+
   it("escalates to a human when QA keeps failing, and never opens a PR", async () => {
     const agent = new ScriptedAgent(goodScript());
     const checks = new FakeChecks((name) => name === "lint");
