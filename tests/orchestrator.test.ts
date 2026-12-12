@@ -53,6 +53,16 @@ class FakeGit implements Git {
   async diff() {
     return "diff --git a/x b/x\n+console.log(1)";
   }
+  spec = "";
+  shots: string[] = [];
+  screenshotCalls = 0;
+  async specDiff() {
+    return this.spec;
+  }
+  async attachScreenshots(_c: string, issue: number) {
+    this.screenshotCalls++;
+    return this.shots.map((n) => `docs/evidence/issue-${issue}/${n}`);
+  }
   /** path -> hash; a missing path means the file exists with a stable default hash, null means it was deleted. */
   hashes = new Map<string, string | null>();
   async fileHash(_c: string, path: string) {
@@ -193,9 +203,31 @@ describe("orchestrator graph", () => {
     const checks = new FakeChecks();
     const s = await startRun({ request, source: "cli" }, mkDeps(agent, checks), { store });
     expect(s.status).toBe("awaiting_approval");
-    expect(checks.log.slice(0, 7)).toEqual(["typecheck", "lint", "dead code", "api contract", "i18n", "tests", "browser e2e"]); // the red-team suite comes after the QA gate
-    expect(checks.commands[6]).toBe("npm run e2e:gate");
+    expect(checks.log.slice(0, 8)).toEqual(["typecheck", "lint", "dead code", "api contract", "i18n", "security scan", "tests", "browser e2e"]); // the red-team suite comes after the QA gate
+    expect(checks.commands[5]).toBe("npm run security:scan");
+    expect(checks.commands[7]).toBe("npm run e2e:gate");
     expect(gh.prs[0].body).toContain("| browser e2e | passed |");
+  });
+
+  it("puts the spec diff, the security scan summary and the e2e screenshots into the PR (#171)", async () => {
+    git.spec = "diff --git a/docs/specs/features/issue-101.md b/docs/specs/features/issue-101.md\n+Export bookings";
+    git.shots = ["01-booking-flow.png"];
+    const s = await startRun({ request, source: "cli" }, mkDeps(new ScriptedAgent(goodScript()), new FakeChecks(), { repo: "acme/shop" }), { store });
+    const body = gh.prs[0].body;
+    expect(s.status).toBe("awaiting_approval");
+    expect(body).toContain("Spec diff (docs/specs)");
+    expect(body).toContain("+Export bookings");
+    expect(body).toContain("## Security scan\npassed");
+    expect(body).toContain(`![01-booking-flow.png](https://github.com/acme/shop/blob/${s.branch}/docs/evidence/issue-101/01-booking-flow.png?raw=true)`);
+  });
+
+  it("does not claim screenshots when the e2e suite was skipped, and says there is no spec change (#171)", async () => {
+    git.shots = ["01-booking-flow.png"];
+    await startRun({ request, source: "cli" }, mkDeps(new ScriptedAgent(goodScript()), new FakeChecks(), { skipE2e: true }), { store });
+    expect(git.screenshotCalls).toBe(0);
+    expect(gh.prs[0].body).toContain("SKIPPED on this machine");
+    expect(gh.prs[0].body).not.toContain("01-booking-flow.png");
+    expect(gh.prs[0].body).toContain("No change under docs/specs.");
   });
 
   it("sends a failing end-to-end suite back to dev with its output (#163)", async () => {
@@ -359,6 +391,29 @@ describe("orchestrator graph", () => {
     expect(s.message).toContain("red-team");
     expect(agent.calls.filter((c) => c.role === "redteam")).toHaveLength(0);
     expect(gh.prs).toHaveLength(prs);
+  });
+
+  it("GitCli.attachScreenshots copies at most six small PNGs into docs/evidence and ignores the rest (#171)", async () => {
+    const { mkdirSync, writeFileSync, existsSync } = await import("node:fs");
+    const dir = mkdtempSync(join(tmpdir(), "shots-"));
+    try {
+      const g = new GitCli(dir);
+      expect(await g.attachScreenshots(dir, 7)).toEqual([]); // no test-results folder: nothing to claim
+      for (let i = 0; i < 8; i++) {
+        mkdirSync(join(dir, "test-results", `app-journey-${i}`), { recursive: true });
+        writeFileSync(join(dir, "test-results", `app-journey-${i}`, "test-finished-1.png"), "png");
+      }
+      writeFileSync(join(dir, "test-results", "app-journey-0", "trace.zip"), "zip");
+      mkdirSync(join(dir, "test-results", "huge"));
+      writeFileSync(join(dir, "test-results", "huge", "big.png"), Buffer.alloc(500_000));
+      const out = await g.attachScreenshots(dir, 7);
+      expect(out).toHaveLength(6);
+      expect(out[0]).toBe("docs/evidence/issue-7/01-app-journey-0.png");
+      expect(out.every((f) => existsSync(join(dir, f)))).toBe(true);
+      expect(out.join()).not.toContain("huge");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("GitCli.fileHash hashes a real file, changes with its content and is null when the file is gone (#64)", async () => {

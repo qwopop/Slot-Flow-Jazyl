@@ -18,6 +18,7 @@
     "orchestrator": "tsx orchestrator/cli.ts",
     "oncall": "tsx orchestrator/oncall-cli.ts",
     "e2e": "playwright test",
+    "security:scan": "tsx --tsconfig tsconfig.json scripts/security-scan.mts",
     "e2e:gate": "tsx --tsconfig tsconfig.json scripts/e2e-gate.mts",
     "evals": "vitest run tests/evals.test.ts",
     "typecheck": "next typegen && tsc --noEmit",

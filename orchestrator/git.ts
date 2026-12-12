@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, symlinkSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 const exec = promisify(execFile);
 
@@ -12,8 +12,19 @@ export interface Git {
   commitAll(cwd: string, message: string): Promise<boolean>;
   push(cwd: string, branch: string): Promise<void>;
   diff(cwd: string): Promise<string>;
+  /** The `docs/specs/` part of the diff against origin/main (the spec the PM wrote plus any contract change), capped. */
+  specDiff(cwd: string): Promise<string>;
+  /** Copies up to `max` Playwright screenshots from `test-results/` into `docs/evidence/issue-<n>/` and returns their repo paths. */
+  attachScreenshots(cwd: string, issue: number, max?: number): Promise<string[]>;
   /** SHA-256 of a file inside the worktree, or null when it does not exist. */
   fileHash(cwd: string, relativePath: string): Promise<string | null>;
+}
+
+const SPEC_DIFF_MAX = 6000;
+
+function findPngs(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? findPngs(join(dir, e.name)) : e.name.endsWith(".png") ? [join(dir, e.name)] : []));
 }
 
 const BRANCH_RE = /^ai\/[a-z0-9][a-z0-9._/-]{2,80}$/;
@@ -63,6 +74,22 @@ export class GitCli implements Git {
   async diff(cwd: string) {
     await this.git(cwd, "add", "-A");
     return this.git(cwd, "diff", "--cached", "origin/main");
+  }
+
+  async specDiff(cwd: string) {
+    await this.git(cwd, "add", "-A");
+    return (await this.git(cwd, "diff", "--cached", "origin/main", "--", "docs/specs")).slice(0, SPEC_DIFF_MAX);
+  }
+
+  async attachScreenshots(cwd: string, issue: number, max = 6) {
+    const found = findPngs(join(cwd, "test-results")).filter((f) => statSync(f).size <= 400_000).sort().slice(0, max);
+    const dest = `docs/evidence/issue-${issue}`;
+    if (found.length) mkdirSync(join(cwd, dest), { recursive: true });
+    return found.map((f, i) => {
+      const name = `${String(i + 1).padStart(2, "0")}-${basename(dirname(f)).replace(/[^A-Za-z0-9]+/g, "-").slice(0, 60)}.png`;
+      copyFileSync(f, join(cwd, dest, name));
+      return `${dest}/${name}`;
+    });
   }
 
   async fileHash(cwd: string, relativePath: string) {
