@@ -28,7 +28,8 @@
     "api:check": "tsx --tsconfig tsconfig.json scripts/gen-api-types.mts --check",
     "docs:data-model": "tsx --tsconfig tsconfig.json scripts/gen-data-model.mts",
     "loadtest": "node load-test/run.mjs",
-    "funnel:report": "tsx --tsconfig tsconfig.json scripts/funnel-report.ts"
+    "funnel:report": "tsx --tsconfig tsconfig.json scripts/funnel-report.ts",
+    "bench:queue": "tsx --tsconfig tsconfig.json scripts/bench-queue.mts"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
