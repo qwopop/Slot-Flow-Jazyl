@@ -1,0 +1,45 @@
+# Full local stack from the production images (#32): Postgres + migrations + web + worker.
+#   docker compose up --build        then open http://localhost:3000
+# Development values only (offline AI, a throwaway encryption key). Production config comes from the cluster's secrets.
+name: slotflow
+services:
+  postgres:
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: slotflow
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 20
+    volumes: [pgdata:/var/lib/postgresql/data]
+
+  migrate:
+    build: { context: ., target: worker }
+    image: slotflow-worker:local
+    command: ["node", "dist/migrate.mjs"]
+    environment: &appenv
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/slotflow
+      ENCRYPTION_KEY: "1111111111111111111111111111111111111111111111111111111111111111"
+      APP_URL: http://localhost:3000
+      LLM_PROVIDER: mock
+      REPLY_PACING: "off"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    build: { context: ., target: web }
+    image: slotflow-web:local
+    environment: *appenv
+    ports: ["3000:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    image: slotflow-worker:local
+    environment: *appenv
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:

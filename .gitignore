@@ -49,3 +49,6 @@ orchestrator/runs/
 e2e/.seed.json
 test-results/
 playwright-report/
+
+# worker/migration bundles (npm run build:worker)
+/dist/

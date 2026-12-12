@@ -1,0 +1,25 @@
+# Never send secrets or local state into the build context (#32).
+.env
+.env.*
+!.env.example
+**/*.pem
+**/*.key
+.git
+.github
+node_modules
+.next
+dist
+coverage
+playwright-report
+test-results
+tests
+e2e
+docs
+presentation
+orchestrator
+evals
+infra
+load-testing
+*.log
+Dockerfile
+docker-compose*.yml
