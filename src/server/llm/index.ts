@@ -136,6 +136,38 @@ export async function chatWithFallback(req: ChatRequest, ownApiKey?: string | nu
   throw lastError;
 }
 
+export interface AiCheckResult {
+  model: string;
+  provider: ProviderId;
+  ok: boolean;
+  /** What the model answered, or the provider's own error text (API keys are removed). */
+  detail: string;
+  ms: number;
+}
+
+/**
+ * Diagnosis for `npm run ai:check`: one tiny real call per model the app would use right now (the same chain as chatWithFallback),
+ * so a bad key, an unknown model id or a blocked network shows up with the provider's own message instead of a generic page error.
+ */
+export async function checkAi(): Promise<{ mode: "real" | "mock"; note?: string; results: AiCheckResult[] }> {
+  if (env.forceMock) return { mode: "mock", note: "LLM_PROVIDER=mock forces the offline AI, so no real model is called. Remove that line from .env.local and restart the app.", results: [] };
+  const chain = modelChain(env.defaultModel);
+  if (!chain.length) return { mode: "mock", note: "no API key is set (GEMINI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY or OPENAI_API_KEY), so the offline AI answers.", results: [] };
+  const secrets = [env.geminiKey, env.openrouterKey, env.groqKey, env.openaiKey].filter(Boolean);
+  const redact = (text: string) => secrets.reduce((t, k) => t.split(k).join("***"), text);
+  const results: AiCheckResult[] = [];
+  for (const m of chain) {
+    const started = Date.now();
+    try {
+      const r = await createProvider(m.provider, keyForModel(m)).chat({ model: m.id, messages: [{ role: "user", content: "Reply with the single word: ok" }], maxTokens: 20 });
+      results.push({ model: m.id, provider: m.provider, ok: true, detail: `answered: "${r.content.trim().slice(0, 40)}"`, ms: Date.now() - started });
+    } catch (e) {
+      results.push({ model: m.id, provider: m.provider, ok: false, detail: redact(e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, 300), ms: Date.now() - started });
+    }
+  }
+  return { mode: "real", results };
+}
+
 export async function describeImageWithFallback(imageUrl: string, model: string, language: string, ownApiKey?: string | null): Promise<string> {
   const vision = modelInfo(model).vision;
   const r = await chatWithFallback(

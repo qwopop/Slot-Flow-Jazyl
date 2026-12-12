@@ -59,6 +59,7 @@ cp .env.example .env.local        # set ENCRYPTION_KEY (see the comment in the f
 npm run db:migrate
 npm run db:seed                   # optional: sample bot, prints its admin link
 npm run dev:all                   # web on :3000 + worker
+npm run ai:check                  # if the bot or the landing demo says "Something went wrong": calls each model and prints the provider's own error
 ```
 
 Without `OPENAI_API_KEY` the app runs with a deterministic offline provider (simple rules over your price list, FAQ and knowledge base), so everything can be tried without any external service.
@@ -129,6 +130,7 @@ Secrets are never committed (`.env*` is git-ignored except `.env.example`).
 |---|---|
 | `npm run dev` / `npm run worker` / `npm run dev:all` | web, worker, both |
 | `npm run build` | i18n check + production build |
+| `npm run ai:check` | one tiny call per AI model the app would use; prints the provider's error (bad key, unknown model, network) and never the key |
 | `npm run db:migrate` | apply `db/migrations/*.sql` once each |
 | `npm run build:worker` | bundle the worker and migration runner into `dist/` (used by the worker image) |
 | `npm run i18n:check` | verify en/kk/ru have identical shape and placeholders |
