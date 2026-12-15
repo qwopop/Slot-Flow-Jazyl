@@ -1,6 +1,6 @@
 # Copy to terraform.tfvars (git-ignored) and fill in.
 region       = "eu-central-1"
-alert_emails = ["team@example.com"]
+alert_emails = ["team@example.com"]   # optional: budget alert emails
 # IAM ARNs of teammates who also get cluster admin (whoever runs terraform apply already has it):
 # cluster_admin_arns = ["arn:aws:iam::123456789012:user/teammate"]
 # If the account already has a GitHub OIDC provider:

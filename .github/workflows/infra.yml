@@ -1,0 +1,140 @@
+# Creates and updates the AWS infrastructure (#181). Run by hand: Actions -> Infrastructure -> Run workflow.
+#   plan   read-only role, no approval: `terraform plan`, shown in the run summary
+#   apply  admin role, waits for a reviewer on the `infrastructure` environment, then applies exactly the plan that was
+#          shown, installs the cluster platform (infra/k8s/platform/install.sh aws) and seeds ENCRYPTION_KEY if empty
+# Both roles come from infra/aws/bootstrap-github.sh (run once in AWS CloudShell); no AWS keys are stored in GitHub.
+#
+# Repository variables: AWS_ACCOUNT_ID (required), AWS_REGION (default eu-central-1), ALERT_EMAILS (JSON list, e.g.
+# ["me@example.com"]), DOMAIN and CLOUDFLARE_ZONE_ID (once the domain is on Cloudflare). Secret: CLOUDFLARE_API_TOKEN.
+name: Infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: plan-and-apply waits for approval before changing anything; plan-only just shows the plan
+        type: choice
+        options: [plan-and-apply, plan-only]
+        default: plan-and-apply
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: infrastructure
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'eu-central-1' }}
+  AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+  TF_VERSION: "1.10.5"
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+  TF_VAR_region: ${{ vars.AWS_REGION || 'eu-central-1' }}
+  TF_VAR_create_github_oidc_provider: "false" # created by the CloudShell bootstrap
+  TF_VAR_alert_emails: ${{ vars.ALERT_EMAILS || '[]' }}
+  TF_VAR_domain: ${{ vars.DOMAIN }}
+  TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+  TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+jobs:
+  plan:
+    name: Plan
+    if: vars.AWS_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    environment: infrastructure-plan
+    defaults: { run: { working-directory: infra/terraform } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/slotflow-github-infra-plan
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "${{ env.TF_VERSION }}", terraform_wrapper: false }
+      - name: Find the Traefik load balancer (for DNS records)
+        run: ../aws/ingress-hostname.sh >> "$GITHUB_ENV"
+      - name: Init
+        run: |
+          terraform init -backend-config="bucket=slotflow-tfstate-$AWS_ACCOUNT_ID" -backend-config="key=slotflow.tfstate" \
+            -backend-config="region=$AWS_REGION" -backend-config="encrypt=true" -backend-config="use_lockfile=true"
+      - name: Plan
+        run: |
+          set -o pipefail
+          terraform plan -lock=false -out=tfplan -no-color | tee plan.txt
+          {
+            echo "## Terraform plan"
+            echo
+            grep -E '^Plan:|^No changes' plan.txt || true
+            echo
+            echo '<details><summary>Full plan</summary>'
+            echo
+            echo '```'
+            grep -vE '^\s*(#|$)' plan.txt | tail -n 400
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tfplan
+          path: infra/terraform/tfplan
+          retention-days: 1
+
+  apply:
+    name: Apply and install the platform
+    needs: plan
+    if: inputs.stage == 'plan-and-apply'
+    runs-on: ubuntu-latest
+    # Required reviewers on this environment: nothing below runs until someone approves the plan above.
+    environment: infrastructure
+    timeout-minutes: 90
+    defaults: { run: { working-directory: infra/terraform } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/slotflow-github-infra
+          aws-region: ${{ env.AWS_REGION }}
+          role-duration-seconds: 7200
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "${{ env.TF_VERSION }}", terraform_wrapper: false }
+      - uses: azure/setup-helm@v5
+        with: { version: v3.17.0 }
+      - name: Init
+        run: |
+          terraform init -backend-config="bucket=slotflow-tfstate-$AWS_ACCOUNT_ID" -backend-config="key=slotflow.tfstate" \
+            -backend-config="region=$AWS_REGION" -backend-config="encrypt=true" -backend-config="use_lockfile=true"
+      - uses: actions/download-artifact@v4
+        with: { name: tfplan, path: infra/terraform }
+      - name: Apply the approved plan
+        run: terraform apply -no-color tfplan
+      - name: Seed ENCRYPTION_KEY where the secret is still empty
+        run: ../aws/seed-secrets.sh
+      - name: Install the cluster platform
+        working-directory: .
+        run: |
+          set -euo pipefail
+          out() { terraform -chdir=infra/terraform output -raw "$1"; }
+          aws eks update-kubeconfig --name "$(out cluster_name)" --region "$AWS_REGION"
+          ESO_ROLE_ARN="$(out external_secrets_role_arn)" BACKUP_BUCKET="$(out backup_bucket)" \
+            DB_BACKUP_ROLE_ARN="$(out db_backup_role_arn)" infra/k8s/platform/install.sh aws
+      - name: Summary
+        working-directory: .
+        run: |
+          set -euo pipefail
+          lb=""
+          for _ in $(seq 1 30); do
+            lb="$(kubectl -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' || true)"
+            [ -n "$lb" ] && break
+            sleep 10
+          done
+          {
+            echo "## Infrastructure ready"
+            echo
+            echo "| Next step | Value |"
+            echo "|---|---|"
+            echo "| Repository variable \`AWS_DEPLOY_ROLE_ARN\` (turns on the Deploy workflow) | \`$(terraform -chdir=infra/terraform output -raw github_deploy_role_arn)\` |"
+            echo "| Traefik load balancer (Cloudflare CNAME target; the next run of this workflow creates the records when DOMAIN is set) | \`${lb:-not ready yet}\` |"
+            echo "| Application secrets | Secrets Manager \`slotflow/dev\` and \`slotflow/prod\` (ENCRYPTION_KEY is set; add OPENAI_API_KEY and bot tokens there) |"
+          } >> "$GITHUB_STEP_SUMMARY"

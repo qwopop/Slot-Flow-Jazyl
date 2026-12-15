@@ -38,7 +38,8 @@ variable "budget_monthly_usd" {
 
 variable "alert_emails" {
   type        = list(string)
-  description = "Who receives budget alerts."
+  default     = []
+  description = "Who receives budget alerts; empty keeps the budget without email alerts (see it in AWS Billing)."
 }
 
 variable "github_repository" {

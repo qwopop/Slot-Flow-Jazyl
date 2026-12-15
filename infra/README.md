@@ -39,7 +39,35 @@ curl -k --resolve app.slotflow.localhost:8443:127.0.0.1 https://app.slotflow.loc
 Grafana: https://obs.slotflow.localhost:8443 (`--resolve` or a hosts entry for `obs.slotflow.localhost`), user `admin`,
 password `kubectl -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d`.
 
-## AWS: from nothing to a live domain
+## AWS from the browser: CloudShell + GitHub Actions (recommended)
+
+No tools to install, and no AWS keys anywhere (#181).
+
+1. **AWS CloudShell** (terminal icon at the bottom of the AWS console, already logged in as you), once:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/qwopop/Slot-Flow-Jazyl/main/infra/aws/bootstrap-github.sh | bash
+   ```
+   It creates the GitHub OIDC provider, the Terraform state bucket, and two roles that only this repository's GitHub
+   environments can use: `slotflow-github-infra-plan` (read-only) and `slotflow-github-infra` (administrator). It is
+   safe to run again. Delete the roles to revoke GitHub's access.
+2. **GitHub settings**:
+   - Environments: `infrastructure` with yourself as a required reviewer and deployments limited to `main`;
+     `infrastructure-plan` limited to `main`; `production` with yourself as a required reviewer.
+   - Variables: `AWS_ACCOUNT_ID` (printed by the script), optionally `AWS_REGION` (default `eu-central-1`) and
+     `ALERT_EMAILS` (e.g. `["you@example.com"]` for budget alerts).
+3. **Actions -> Infrastructure -> Run workflow.** The plan appears in the run summary; nothing changes until you
+   approve the `infrastructure` environment. The approved run applies exactly that plan (about 20 minutes), installs
+   the cluster platform and generates `ENCRYPTION_KEY` for dev and prod in Secrets Manager (never replacing a stored
+   one). Its summary lists the next values.
+4. Set the variable `AWS_DEPLOY_ROLE_ARN` from that summary: from then on every merge to `main` deploys.
+5. **Domain**: once it is on Cloudflare, set the variables `DOMAIN` and `CLOUDFLARE_ZONE_ID` and the secret
+   `CLOUDFLARE_API_TOKEN`, then run Infrastructure again: it finds the load balancer itself and creates the DNS
+   records. Add `OPENAI_API_KEY` (or another LLM key) and bot tokens to the `slotflow/prod` secret in Secrets Manager.
+
+Without a domain the app is deployed but has no public address: Let's Encrypt cannot issue a certificate for the
+load balancer's `amazonaws.com` name.
+
+## AWS from your own machine
 
 Needs the AWS CLI (logged in as an admin of the account), `terraform` >= 1.10, `kubectl`, `helm`, `envsubst`.
 Everything below runs once; after that every merge to `main` deploys itself (next section).

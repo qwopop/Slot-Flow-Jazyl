@@ -7,7 +7,7 @@ resource "aws_budgets_budget" "monthly" {
   time_unit    = "MONTHLY"
 
   dynamic "notification" {
-    for_each = [
+    for_each = length(var.alert_emails) == 0 ? [] : [
       { threshold = 50, type = "ACTUAL" },
       { threshold = 80, type = "ACTUAL" },
       { threshold = 100, type = "ACTUAL" },
