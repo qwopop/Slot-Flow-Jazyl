@@ -53,6 +53,12 @@ variable "github_repository" {
   description = "Repository whose GitHub Actions may push images and deploy (OIDC, no stored secrets)."
 }
 
+variable "github_subject_prefix" {
+  type        = string
+  default     = "repo:qwopop@207896234/Slot-Flow-Jazyl@1492484727"
+  description = "Start of the OIDC subject GitHub puts in its tokens. It now carries the owner id and the repository id (see the AADSTS700213 message in a failed azure/login step): repo:<owner>@<owner id>/<repo>@<repo id>."
+}
+
 variable "domain" {
   type        = string
   default     = ""
