@@ -42,10 +42,9 @@ env:
   AZURE_CLIENT_ID: fb01569e-f3a3-479e-a8d5-ea3eae63b518
   AZURE_TENANT_ID: 347fd89f-696a-49ca-9f8b-9724f5750471
   AZURE_SUBSCRIPTION_ID: 58678312-5f20-42da-bdd5-ea5c6f2b7da4
-  # Public names of the environments. While the .kz domain is not bought they are sslip.io names that resolve to the
-  # Traefik load balancer; switch these two lines to dev.<domain>.kz and app.<domain>.kz afterwards.
-  DEV_HOST: dev.4-225-245-102.sslip.io
-  PROD_HOST: app.4-225-245-102.sslip.io
+  # Public names of the environments (A records at ps.kz point to the Traefik load balancer).
+  DEV_HOST: dev.slotflow.kz
+  PROD_HOST: app.slotflow.kz
   TRIVY_VERSION: "0.77.0"
 
 jobs:

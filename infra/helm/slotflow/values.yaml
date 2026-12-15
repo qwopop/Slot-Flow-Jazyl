@@ -93,8 +93,8 @@ ingress:
   className: traefik
   clusterIssuer: letsencrypt-prod
   hosts:
-    app: ""   # e.g. jazyl.kz
-    api: ""   # e.g. api.jazyl.kz (same app, API paths only)
+    app: ""   # e.g. app.slotflow.kz
+    api: ""   # e.g. api.slotflow.kz (same app, API paths only)
   tlsSecretName: slotflow-tls
   # Per client IP: average requests per second and burst. Stricter on the API host.
   rateLimit:

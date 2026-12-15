@@ -6,7 +6,7 @@ prometheus:
         spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 20Gi } } }
 grafana:
   grafana.ini:
-    server: { root_url: "https://obs.jazyl.kz" }
+    server: { root_url: "https://obs.slotflow.kz" }
   ingress:
-    hosts: [obs.jazyl.kz]
-    tls: [{ secretName: grafana-tls, hosts: [obs.jazyl.kz] }]
+    hosts: [obs.slotflow.kz]
+    tls: [{ secretName: grafana-tls, hosts: [obs.slotflow.kz] }]
