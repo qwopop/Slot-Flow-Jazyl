@@ -10,7 +10,7 @@ Status: **APPROVED** (approach A, chosen by the team).
 |---|---|
 | Buyer: the small-business owner (PRD section 1) | Buyer: the agency or ad freelancer, per client account; the owner approves prices |
 | Pitch: a free AI assistant for any business | An after-hours lead answerer for agencies' ad clients |
-| Pricing: fake-door Pro 9,900 ₸ and Business 24,900 ₸ | About 15,000 ₸ per client account: the median *stated* price. The 4 prices backed by a signed LOI range from 8,000 to 30,000 ₸ (median 22,500 ₸) |
+| Pricing: fake-door Pro 9,900 ₸ and Business 24,900 ₸ | About 15,000 ₸ per client account: the median *stated* price. The 4 prices backed by a signed LOI range from 8,000 to 30,000 ₸ per client account (median 22,500 ₸), and the letters name 9-21 client accounts: 135,000-315,000 ₸ a month at 15,000 ₸ if all convert |
 | "Many people created bots" counted as demand | Only the 4 signed LOIs count as demand; nobody has paid yet; bot creation is activation |
 | Approval treated as a reason to pivot to draft-and-approve | A one-time price sign-off per client |
 
