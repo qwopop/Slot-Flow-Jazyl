@@ -10,8 +10,9 @@ variable "prefix" {
 }
 
 variable "kubernetes_version" {
-  type    = string
-  default = "1.34"
+  type        = string
+  default     = "1.34"
+  description = "An EKS version in standard support: aws eks describe-cluster-versions lists them."
 }
 
 variable "node_instance_type" {
