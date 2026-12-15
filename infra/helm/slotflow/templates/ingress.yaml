@@ -108,4 +108,41 @@ spec:
             backend: { service: { name: {{ $svc }}, port: { name: http } } }
           {{- end }}
 {{- end }}
+{{- if $i.hosts.apex }}
+---
+# The bare domain only redirects to the app host.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-redirect-apex
+  labels: {{- include "slotflow.labels" . | nindent 4 }}
+spec:
+  redirectRegex:
+    regex: "^https://[^/]+/?(.*)"
+    replacement: "https://{{ $i.hosts.app }}/${1}"
+    permanent: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}-apex
+  labels: {{- include "slotflow.labels" . | nindent 4 }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ $i.clusterIssuer | quote }}
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: {{ $mw }}-redirect-apex@kubernetescrd
+spec:
+  ingressClassName: {{ $i.className }}
+  tls:
+    - hosts: [{{ $i.hosts.apex | quote }}]
+      secretName: {{ $i.tlsSecretName }}-apex
+  rules:
+    - host: {{ $i.hosts.apex | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: {{ $svc }}, port: { name: http } } }
+{{- end }}
 {{- end }}

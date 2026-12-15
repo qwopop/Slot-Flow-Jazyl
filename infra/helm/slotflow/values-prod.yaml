@@ -13,5 +13,5 @@ worker:
 ingress:
   enabled: true
   clusterIssuer: letsencrypt-prod
-  hosts: { app: app.slotflow.kz, api: api.slotflow.kz }
+  hosts: { app: app.slotflow.kz, api: api.slotflow.kz, apex: slotflow.kz }
   tlsSecretName: slotflow-prod-tls
