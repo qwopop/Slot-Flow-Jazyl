@@ -1,0 +1,119 @@
+# Continuous deployment to AWS EKS (#178, #47). After CI passes on main: build web + worker images, block critical
+# CVEs with Trivy, push them to ECR tagged with the commit SHA, deploy to slotflow-dev, smoke-test it, then deploy to
+# slotflow-prod once someone approves the `production` environment. No AWS keys are stored: the jobs assume
+# AWS_DEPLOY_ROLE_ARN (terraform output github_deploy_role_arn) through GitHub OIDC.
+#
+# Repository variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   AWS_DEPLOY_ROLE_ARN  required; until it is set this workflow does nothing
+#   AWS_REGION           default eu-central-1
+#   EKS_CLUSTER_NAME     default slotflow-eks
+#   DOMAIN               e.g. jazyl.kz; prod serves DOMAIN and api.DOMAIN, dev serves dev.DOMAIN. Empty = no ingress.
+#   NEXT_PUBLIC_*        optional public build values (company name, support contacts, Turnstile site key)
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# One deploy at a time; a newer commit waits instead of cancelling a rollout halfway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'eu-central-1' }}
+  EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME || 'slotflow-eks' }}
+  DOMAIN: ${{ vars.DOMAIN }}
+  # workflow_run builds exactly the commit CI tested, not whatever main points at now.
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  build:
+    name: Build, scan and push images
+    if: >-
+      vars.AWS_DEPLOY_ROLE_ARN != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.SHA }}" }
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v4
+      - name: Build web
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: web
+          load: true
+          tags: ${{ steps.ecr.outputs.registry }}/slotflow-web:${{ env.SHA }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+          build-args: |
+            NEXT_PUBLIC_COMPANY_NAME=${{ vars.NEXT_PUBLIC_COMPANY_NAME || 'SlotFlow' }}
+            NEXT_PUBLIC_COMPANY_DETAILS=${{ vars.NEXT_PUBLIC_COMPANY_DETAILS }}
+            NEXT_PUBLIC_SUPPORT_TELEGRAM=${{ vars.NEXT_PUBLIC_SUPPORT_TELEGRAM }}
+            NEXT_PUBLIC_SUPPORT_EMAIL=${{ vars.NEXT_PUBLIC_SUPPORT_EMAIL }}
+            NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+      - name: Build worker
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: worker
+          load: true
+          tags: ${{ steps.ecr.outputs.registry }}/slotflow-worker:${{ env.SHA }}
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,scope=worker,mode=max
+      # Same pinned binary as the Security workflow (not a third-party Action); critical CVEs with a fix block the deploy.
+      - name: Trivy gate (critical CVEs)
+        env: { TRIVY_VERSION: "0.77.0", REGISTRY: "${{ steps.ecr.outputs.registry }}" }
+        run: |
+          curl -sSfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" | tar -xz trivy
+          for img in slotflow-web slotflow-worker; do
+            ./trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$REGISTRY/$img:$SHA"
+          done
+      - name: Push
+        run: |
+          docker push "${{ steps.ecr.outputs.registry }}/slotflow-web:$SHA"
+          docker push "${{ steps.ecr.outputs.registry }}/slotflow-worker:$SHA"
+
+  deploy-dev:
+    name: Deploy to dev
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.SHA }}" }
+      - uses: ./.github/actions/helm-deploy
+        with:
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          environment: dev
+          host: ${{ vars.DOMAIN && format('dev.{0}', vars.DOMAIN) || '' }}
+
+  deploy-prod:
+    name: Deploy to prod
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    # Required reviewers on this environment make prod wait for a human approval.
+    environment:
+      name: production
+      url: ${{ vars.DOMAIN && format('https://{0}', vars.DOMAIN) || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.SHA }}" }
+      - uses: ./.github/actions/helm-deploy
+        with:
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          environment: prod
+          host: ${{ vars.DOMAIN }}

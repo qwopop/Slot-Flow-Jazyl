@@ -1,0 +1,35 @@
+# EKS has no default StorageClass: encrypted gp3 volumes from the EBS CSI driver (addon installed by Terraform)
+# back Postgres and Prometheus. WaitForFirstConsumer creates the volume in the zone the pod lands in.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+  annotations: { storageclass.kubernetes.io/is-default-class: "true" }
+provisioner: ebs.csi.aws.com
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+parameters: { type: gp3, encrypted: "true" }
+---
+# CI's EKS access entry gives it AmazonEKSAdminPolicy in slotflow-dev and slotflow-prod only. That policy does not
+# cover Traefik's CRDs, which the app chart creates (Middlewares), so the entry also puts CI in the Kubernetes group
+# slotflow-deployers, bound here to exactly those resources in the two app namespaces.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: slotflow-traefik-crds-editor }
+rules:
+  - apiGroups: [traefik.io]
+    resources: [middlewares, ingressroutes, serverstransports, tlsoptions]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: slotflow-deployers-traefik, namespace: slotflow-dev }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: slotflow-traefik-crds-editor }
+subjects: [{ apiGroup: rbac.authorization.k8s.io, kind: Group, name: slotflow-deployers }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: slotflow-deployers-traefik, namespace: slotflow-prod }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: slotflow-traefik-crds-editor }
+subjects: [{ apiGroup: rbac.authorization.k8s.io, kind: Group, name: slotflow-deployers }]

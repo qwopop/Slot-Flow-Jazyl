@@ -1,0 +1,28 @@
+# AWS: base backups and WAL go to the Terraform-managed S3 bucket (output backup_bucket). The barman sidecar
+# authenticates through IRSA as the slotflow-db-backup role; install.sh annotates each cluster's service account
+# with the role ARN.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: slotflow-backups
+  namespace: slotflow-dev
+spec:
+  retentionPolicy: 14d
+  configuration:
+    destinationPath: s3://${BACKUP_BUCKET}/dev
+    s3Credentials: { inheritFromIAMRole: true }
+    wal: { compression: gzip, maxParallel: 2 }
+    data: { compression: gzip, jobs: 2 }
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: slotflow-backups
+  namespace: slotflow-prod
+spec:
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: s3://${BACKUP_BUCKET}/prod
+    s3Credentials: { inheritFromIAMRole: true }
+    wal: { compression: gzip, maxParallel: 4 }
+    data: { compression: gzip, jobs: 2 }

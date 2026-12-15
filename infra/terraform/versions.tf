@@ -1,21 +1,19 @@
 terraform {
-  required_version = ">= 1.9"
+  required_version = ">= 1.10"
   required_providers {
-    azurerm    = { source = "hashicorp/azurerm", version = "~> 4.20" }
+    aws        = { source = "hashicorp/aws", version = "~> 6.20" }
     cloudflare = { source = "cloudflare/cloudflare", version = "~> 5.0" }
   }
-  # State in Azure Blob Storage (created by ./bootstrap); the backend locks with a blob lease.
+  # State in S3 (bucket created by ./bootstrap); Terraform 1.10+ locks with a lock file in the same bucket.
   # terraform init -backend-config=backend.hcl   (backend.hcl = the bootstrap output, not committed)
-  backend "azurerm" {}
+  backend "s3" {}
 }
 
-provider "azurerm" {
-  features {
-    key_vault { purge_soft_delete_on_destroy = false }
+provider "aws" {
+  region = var.region
+  default_tags {
+    tags = { project = "slotflow", managed_by = "terraform" }
   }
-  subscription_id = var.subscription_id
-  # Shared keys are off on the storage accounts, so the provider must use Entra ID for the storage data plane.
-  storage_use_azuread = true
 }
 
 # Only used when a Cloudflare zone is configured (domain bought and delegated to Cloudflare).

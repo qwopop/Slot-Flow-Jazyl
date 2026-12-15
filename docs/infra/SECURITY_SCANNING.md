@@ -25,10 +25,13 @@ npx gitleaks git --redact -c .gitleaks.toml .   # or the gitleaks binary
 
 The Trivy job installs a pinned release binary instead of a third-party Action (a first attempt pinned an Action tag that does not exist; the binary run is also what was verified locally: 0 vulnerabilities, 0 secrets, 0 misconfigurations on the lockfile).
 
-Trivy `AZU-0012` on `infra/terraform/bootstrap/main.tf` (Terraform state storage account reachable from any network) is
-suppressed inline with `#trivy:ignore:AZU-0012`. GitHub-hosted runners have changing IPs and run `terraform plan`
-against this state, so an IP allow-list would either break CI or have to be opened per run. The account is
-identity-only instead: shared keys are disabled (`shared_access_key_enabled = false`), the backend uses Entra ID
-(`use_azuread_auth = true`), and only the admin who ran the bootstrap and the two GitHub OIDC identities hold a
-data-plane role on it (read-only for the pull-request `plan` identity). The other storage account (database backups), Key Vault and the AKS API server deny the public internet
-and allow only `admin_ip_ranges` plus the AKS subnet.
+Infrastructure on AWS (#178, ADR 0010): the Terraform state and database-backup buckets block all public access,
+enforce encryption and versioning, and the backup bucket refuses plain HTTP. Nothing holds static AWS keys: GitHub
+Actions assumes `slotflow-github-deploy` through OIDC (only `main` and the `production` environment), and pods use
+IAM Roles for Service Accounts. The EKS API endpoint is public so GitHub-hosted runners can deploy; every call needs an
+IAM identity with an EKS access entry, and CI's entry is limited to the `slotflow-dev` and `slotflow-prod`
+namespaces. `api_public_cidrs` narrows it to fixed IPs if CI moves to self-hosted runners. For that reason Trivy's AWS-0040/AWS-0041 (public
+endpoint) and AWS-0104 (node egress, needed to pull images and call LLM, Telegram and Meta APIs) are suppressed inline
+on the `module "eks"` block in `infra/terraform/main.tf`. AWS-0132 (S3 encrypted with an AWS-managed rather than a
+customer-managed KMS key) is HIGH and reported, not blocking; a KMS key would add cost without changing who can read.
+The deploy workflow scans both images with the same pinned Trivy binary and blocks on fixable CRITICAL CVEs.

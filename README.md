@@ -40,7 +40,7 @@ flowchart LR
 | Agent harness: custom skills, orchestrator (graph, phone trigger, FinOps), AI On-Call responder, evals | `.agents/skills/`, `orchestrator/`, `docs/agents/` | built and tested; 3 custom and 10 GitHub skills used with evidence ([inventory](docs/agents/SKILLS_INVENTORY.md)); **no real orchestrator run or phone-triggered deploy yet** |
 | Quality gates: CI, lint ratchet, dead code, Semgrep, gitleaks, CodeQL, Trivy | `docs/infra/QUALITY_GATES.md`, `docs/infra/SECURITY_SCANNING.md` | done |
 | Tests: unit and integration (Vitest), red-team, evals, browser E2E (Playwright) | `tests/`, `e2e/`, `docs/infra/E2E.md` | done |
-| Containers, Helm chart, Terraform (Azure AKS), OpenTelemetry stack, backups, runbooks, SLOs | `Dockerfile`, `infra/`, `docs/infra/` | written and rehearsed on a local kind cluster; **not deployed to a public cluster or domain yet** |
+| Containers, Helm chart, Terraform (AWS EKS), continuous deployment, OpenTelemetry stack, backups, runbooks, SLOs | `Dockerfile`, `infra/`, `.github/workflows/deploy.yml`, `docs/infra/` | written and rehearsed on a local kind cluster; Terraform and the deploy workflow validated but **not applied: no AWS account or domain yet** (#178) |
 | Load simulator (k6 + browser, 4 personas, 7 tiers) | `load-test/`, `docs/load-testing/` | simulator and load-test mode done; **tiers not run, no `REPORT.md` yet** |
 | Chaos game day, postmortem | `docs/infra/` | not done |
 | Defense deck and infographics | `presentation/` | not started; see `presentation/README.md` |
@@ -156,6 +156,8 @@ Google Calendar OAuth (an iCal feed is provided instead) and other CRMs beyond a
 ## Deploy notes
 
 Run the web process and the worker (`npm run worker`) against the same database, behind HTTPS. Set `APP_URL`, run `npm run db:migrate` on each release, and `npm run notify:setup` once for the notification bot.
+
+Production runs on AWS EKS ([ADR 0010](docs/adr/0010-platform-aws-eks.md)). The one-time setup (AWS account, domain, Terraform, secrets, GitHub variables) is in [infra/README.md](infra/README.md#aws-from-nothing-to-a-live-domain); after it, every merge to `main` that passes CI is built, scanned and deployed to dev automatically, and to prod after one approval (`.github/workflows/deploy.yml`).
 
 ## Website chat widget
 

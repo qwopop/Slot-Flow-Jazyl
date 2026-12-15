@@ -7,7 +7,7 @@
 | Tool | CloudNativePG with the Barman Cloud plugin (CNPG-I, `plugin-barman-cloud` 0.9.0 / v0.16.0); the in-tree `barmanObjectStore` is deprecated |
 | What | continuous WAL archiving (every finished 16 MB WAL segment, gzip) plus a daily base backup |
 | Schedule | `ScheduledBackup slotflow-db-daily`: 02:00 Almaty (21:00 UTC), plus one immediately when the environment is created |
-| Where | ObjectStore `slotflow-backups`: Azure Blob container `cnpg` in the Terraform-managed backup account (`/dev`, `/prod`), reached over the AKS subnet with Workload Identity; on kind, Azurite (Microsoft's Blob emulator) so the drill runs the same Azure code path |
+| Where | ObjectStore `slotflow-backups`: on EKS, the Terraform-managed S3 bucket `slotflow-db-backup-<account>` (`/dev`, `/prod`), reached with IAM Roles for Service Accounts (#178); on kind, Azurite (a Blob emulator). This drill ran on kind, when the cloud target was still Azure |
 | Retention | dev 14 days, prod 30 days (CNPG deletes older backups and WAL); blob versioning and 14-day soft delete in the account; lifecycle rule removes anything older than 30 days |
 | Recovery point | any second inside the retention window (point-in-time recovery from base backup + WAL) |
 

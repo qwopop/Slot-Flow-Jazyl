@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the cluster platform for SlotFlow. Idempotent: safe to re-run after changing a values file.
 #   infra/k8s/platform/install.sh kind   # local rehearsal cluster (infra/k8s/kind/cluster.yaml)
-#   infra/k8s/platform/install.sh aks    # Azure cluster created by infra/terraform
+#   infra/k8s/platform/install.sh aws    # EKS cluster created by infra/terraform
 # Every chart version is pinned; bump them deliberately in a PR.
 set -euo pipefail
 TARGET="${1:-kind}"
@@ -35,11 +35,13 @@ install() { # release chart version namespace [values files...] [-- extra helm a
 }
 
 "$KUBECTL" apply -f "$DIR/namespaces.yaml"
+# EKS: default gp3 StorageClass (no default exists) and the RBAC that lets CI deploy the chart's Traefik objects.
+[ "$TARGET" = aws ] && "$KUBECTL" apply -f "$DIR/storage-aws.yaml"
 
 # ServiceMonitor/PodMonitor CRDs first: cert-manager, Traefik and CNPG ship monitors with their charts.
 install prometheus-operator-crds prometheus-community/prometheus-operator-crds 33.0.2 kube-system
 
-# kind has no metrics API; AKS ships metrics-server already (needed by the HPA).
+# kind has no metrics API; on EKS metrics-server is an addon installed by Terraform (needed by the HPA).
 if [ "$TARGET" = kind ]; then
   install metrics-server metrics-server/metrics-server 3.14.0 kube-system "$V/metrics-server-kind.yaml"
 fi
@@ -62,22 +64,22 @@ install tempo grafana-community/tempo 3.2.2 observability "$V/tempo.yaml"
 install otel-collector open-telemetry/opentelemetry-collector 0.184.3 observability "$V/otel-collector.yaml"
 install otel-agent open-telemetry/opentelemetry-collector 0.184.3 observability "$V/otel-agent.yaml"
 
-if [ "$TARGET" = aks ]; then
-  # From infra/terraform outputs: external_secrets_client_id, key_vault_uri.
-  : "${ESO_CLIENT_ID:?export ESO_CLIENT_ID=$(terraform -chdir=infra/terraform output -raw external_secrets_client_id)}"
-  : "${KEY_VAULT_URI:?export KEY_VAULT_URI=$(terraform -chdir=infra/terraform output -raw key_vault_uri)}"
-  install external-secrets external-secrets/external-secrets 2.15.0 external-secrets "$V/external-secrets.yaml" "$V/external-secrets-aks.yaml" \
-    -- --set-string "serviceAccount.annotations.azure\.workload\.identity/client-id=$ESO_CLIENT_ID"
-  envsubst '${KEY_VAULT_URI}' < "$DIR/secrets/aks.yaml" | "$KUBECTL" apply -f -
+if [ "$TARGET" = aws ]; then
+  # From infra/terraform outputs: external_secrets_role_arn, region.
+  : "${ESO_ROLE_ARN:?export ESO_ROLE_ARN=$(terraform -chdir=infra/terraform output -raw external_secrets_role_arn)}"
+  : "${AWS_REGION:?export AWS_REGION=$(terraform -chdir=infra/terraform output -raw region)}"
+  install external-secrets external-secrets/external-secrets 2.15.0 external-secrets "$V/external-secrets.yaml" "$V/external-secrets-aws.yaml" \
+    -- --set-string "serviceAccount.annotations.eks\.amazonaws\.com/role-arn=$ESO_ROLE_ARN"
+  envsubst '${AWS_REGION}' < "$DIR/secrets/aws.yaml" | "$KUBECTL" apply -f -
 else
   install external-secrets external-secrets/external-secrets 2.15.0 external-secrets "$V/external-secrets.yaml"
 fi
 
 # Backup target first (the clusters archive WAL to it from their first minute), then the databases.
-if [ "$TARGET" = aks ]; then
-  : "${BACKUP_CONTAINER_URL:?export BACKUP_CONTAINER_URL=$(terraform -chdir=infra/terraform output -raw backup_container_url)}"
-  : "${DB_BACKUP_CLIENT_ID:?export DB_BACKUP_CLIENT_ID=$(terraform -chdir=infra/terraform output -raw db_backup_client_id)}"
-  envsubst '${BACKUP_CONTAINER_URL}' < "$DIR/backup/objectstore-aks.yaml" | "$KUBECTL" apply -f -
+if [ "$TARGET" = aws ]; then
+  : "${BACKUP_BUCKET:?export BACKUP_BUCKET=$(terraform -chdir=infra/terraform output -raw backup_bucket)}"
+  : "${DB_BACKUP_ROLE_ARN:?export DB_BACKUP_ROLE_ARN=$(terraform -chdir=infra/terraform output -raw db_backup_role_arn)}"
+  envsubst '${BACKUP_BUCKET}' < "$DIR/backup/objectstore-aws.yaml" | "$KUBECTL" apply -f -
 else
   "$DIR/backup/azurite-kind.sh"
   "$KUBECTL" apply -f "$DIR/backup/azurite-kind.yaml"
@@ -85,11 +87,11 @@ fi
 
 # Database (CloudNativePG cluster + PgBouncer pooler + daily backup) and the alert rules / dashboards.
 "$KUBECTL" apply -f "$DIR/database/dev.yaml"
-[ "$TARGET" = aks ] && "$KUBECTL" apply -f "$DIR/database/prod.yaml"
-if [ "$TARGET" = aks ]; then
-  # Workload Identity for the barman sidecar: the cluster's service account carries the backup identity's client id.
+[ "$TARGET" = aws ] && "$KUBECTL" apply -f "$DIR/database/prod.yaml"
+if [ "$TARGET" = aws ]; then
+  # IRSA for the barman sidecar: the cluster's service account carries the backup role's ARN.
   for ns in slotflow-dev slotflow-prod; do
-    "$KUBECTL" -n "$ns" patch cluster slotflow-db --type merge -p "{\"spec\":{\"serviceAccountTemplate\":{\"metadata\":{\"annotations\":{\"azure.workload.identity/client-id\":\"$DB_BACKUP_CLIENT_ID\"}}},\"inheritedMetadata\":{\"labels\":{\"azure.workload.identity/use\":\"true\"}}}}"
+    "$KUBECTL" -n "$ns" patch cluster slotflow-db --type merge -p "{\"spec\":{\"serviceAccountTemplate\":{\"metadata\":{\"annotations\":{\"eks.amazonaws.com/role-arn\":\"$DB_BACKUP_ROLE_ARN\"}}}}}"
   done
 fi
 if [ -d "$DIR/observability" ]; then "$KUBECTL" apply -f "$DIR/observability/"; fi

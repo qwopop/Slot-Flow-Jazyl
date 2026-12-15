@@ -30,7 +30,7 @@ spec:
     customQueriesConfigMap:
       - { name: slotflow-queue-metrics, key: queries }
   # Continuous WAL archiving plus base backups through the Barman Cloud plugin into ObjectStore slotflow-backups
-  # (Azure Blob on AKS, Azurite on kind). Point-in-time recovery to any second inside the retention window.
+  # (S3 on EKS, Azurite on kind). Point-in-time recovery to any second inside the retention window.
   plugins:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true

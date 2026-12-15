@@ -9,7 +9,7 @@ Single source of truth for what the system does. Change the spec in the same PR 
 | `DATA_MODEL.md` | tables, ER diagram and invariants, generated from the live schema (`npm run docs:data-model`; `tests/data-model.test.ts` fails if it drifts) | done (#4) |
 | `openapi.yaml` | OpenAPI 3.1 contract: every route; typed responses for the public, owner REST, widget, health and dashboard read endpoints | done (#1, #9); dashboard writes still loose |
 | `CHANGELOG.md` | version history of the specs; a spec changed without a new version and a row here fails `npm test` (#165) | done (#165) |
-| `../adr/` | architecture decision records (copy `0000-template.md`): 0001 queue, 0002 admin link, 0003 LLM fallback, 0004 pgvector, 0005 OpenAPI gate, 0006 booking lock, 0007 PgBouncer, 0008 platform (AKS), 0009 queue, cache and rate limits stay in Postgres | done (#22); add one per new decision |
+| `../adr/` | architecture decision records (copy `0000-template.md`): 0001 queue, 0002 admin link, 0003 LLM fallback, 0004 pgvector, 0005 OpenAPI gate, 0006 booking lock, 0007 PgBouncer, 0008 platform (AKS, superseded), 0009 queue, cache and rate limits stay in Postgres, 0010 platform (AWS EKS) | done (#22); add one per new decision |
 
 ## Versions
 

@@ -1,12 +1,7 @@
-variable "subscription_id" {
+variable "region" {
   type        = string
-  description = "Azure subscription (Azure for Students)."
-}
-
-variable "location" {
-  type        = string
-  default     = "swedencentral"
-  description = "Region. Azure for Students allows only polandcentral, indiasouthcentral, norwayeast, swedencentral and germanywestcentral; of those only swedencentral offers Standard_B2als_v2."
+  default     = "eu-central-1"
+  description = "AWS region. Frankfurt is the closest EKS region to Kazakhstan with every service used here."
 }
 
 variable "prefix" {
@@ -16,13 +11,13 @@ variable "prefix" {
 
 variable "kubernetes_version" {
   type    = string
-  default = "1.32"
+  default = "1.34"
 }
 
-variable "node_vm_size" {
+variable "node_instance_type" {
   type        = string
-  default     = "Standard_B2als_v2"
-  description = "2 vCPU / 4 GiB burstable AMD, $0.0432/h in westeurope (Azure Retail Prices API, Dec 2026); students' quota is a few vCPUs per region."
+  default     = "t3.medium"
+  description = "2 vCPU / 4 GiB burstable x86. Prefix delegation on the VPC CNI lifts the per-node pod limit to 110."
 }
 
 variable "node_min" {
@@ -37,8 +32,8 @@ variable "node_max" {
 
 variable "budget_monthly_usd" {
   type        = number
-  default     = 50
-  description = "Monthly budget in USD (Azure for Students credit is $100); alerts at 50/80/100% actual and 100% forecast."
+  default     = 200
+  description = "Monthly budget in USD; alerts at 50/80/100% actual and 100% forecast."
 }
 
 variable "alert_emails" {
@@ -49,7 +44,26 @@ variable "alert_emails" {
 variable "github_repository" {
   type        = string
   default     = "qwopop/Slot-Flow-Jazyl"
-  description = "Repository whose GitHub Actions may push images and deploy (OIDC, no stored secrets)."
+  description = "Repository whose GitHub Actions may push images and deploy (OIDC, no stored keys)."
+}
+
+variable "create_github_oidc_provider" {
+  type        = bool
+  default     = true
+  description = "An AWS account holds one GitHub OIDC provider; set false if it already exists."
+}
+
+# The EKS API is public so GitHub-hosted runners (changing IPs) can deploy; every call still needs an IAM identity
+# that has an EKS access entry. Narrow this to admin IPs only if CI moves to self-hosted runners.
+variable "api_public_cidrs" {
+  type    = list(string)
+  default = ["0.0.0.0/0"]
+}
+
+# IAM principals (user or role ARNs) of teammates who get cluster admin, besides whoever applies Terraform.
+variable "cluster_admin_arns" {
+  type    = list(string)
+  default = []
 }
 
 variable "domain" {
@@ -70,31 +84,8 @@ variable "cloudflare_api_token" {
   sensitive = true
 }
 
-variable "ingress_ip" {
+variable "ingress_hostname" {
   type        = string
   default     = ""
-  description = "Public IP of the Traefik load balancer (kubectl -n traefik get svc traefik), known after the first deploy."
-}
-
-# Public IPs of the people who administer the platform (CIDR, e.g. "203.0.113.7/32"). Only these reach the AKS API
-# server and the Key Vault / backup storage data planes; workloads reach Key Vault and storage from the AKS subnet
-# through service endpoints. CI/CD never needs to be listed: it deploys through `az aks command invoke` (ARM API).
-variable "admin_ip_ranges" {
-  type = list(string)
-  validation {
-    condition     = length(var.admin_ip_ranges) > 0 && alltrue([for r in var.admin_ip_ranges : can(cidrhost(r, 0)) && !endswith(r, "/0")])
-    error_message = "List at least one admin CIDR; 0.0.0.0/0 is not allowed."
-  }
-}
-
-# Entra ID object ids of teammates who also get cluster admin (az ad signed-in-user show --query id -o tsv).
-variable "aks_admin_object_ids" {
-  type    = list(string)
-  default = []
-}
-
-# Resource id of the Terraform state account (bootstrap output `state_storage_account_id`); lets CI read state.
-variable "tfstate_storage_account_id" {
-  type    = string
-  default = null
+  description = "DNS name of the Traefik load balancer (kubectl -n traefik get svc traefik), known after the platform install."
 }

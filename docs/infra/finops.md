@@ -1,5 +1,21 @@
 # FinOps: what the infrastructure costs
 
+> **Platform moved to AWS EKS (#178, ADR 0010).** The Azure tables below are kept as the earlier model. AWS baseline,
+> eu-central-1, 730 h, approximate on-demand list prices (replace with Cost Explorer figures after a week):
+>
+> | Component | $ / month |
+> |---|---|
+> | EKS control plane ($0.10/h) | ~73 |
+> | 2 x `t3.medium` nodes | ~70 |
+> | NAT gateway (one) + data | ~35 |
+> | Network Load Balancer (Traefik) | ~18 |
+> | EBS gp3 (2 x 50 GiB node disks + ~35 GiB database + 20 GiB Prometheus) | ~13 |
+> | ECR, S3 backups, Secrets Manager (2 secrets), budget | ~3 |
+> | **Total** | **~210** |
+>
+> The budget in `infra/terraform/budget.tf` defaults to $200 with alerts at 50/80/100% and on forecast. Scaling the
+> nodes to zero outside demos (RUNBOOKS.md) saves about a third.
+
 Issue #57. **This is a model, not a bill.** Nothing is deployed yet (#43, #44), so no cost has been measured. The only
 price taken from a source is the node price in `infra/terraform/variables.tf` (Azure Retail Prices API, December 2026).
 Every other price is an approximate pay-as-you-go list price, marked `~`, to be replaced by the real figures from

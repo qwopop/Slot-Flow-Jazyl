@@ -2,6 +2,11 @@
 
 User-visible changes, newest first. Every entry links to the GitHub Issue it shipped under once issue tracking is in use (from 2026-12-10 onwards).
 
+## 2026-12-15
+
+### Changed
+- **Hosting:** the platform targets AWS EKS instead of Azure AKS (ADR 0010), and a new Deploy workflow builds, scans and deploys every merge to `main` that passes CI: to dev automatically, to prod after one approval, with automatic rollback. Not live yet: it needs an AWS account, a domain and the one-time setup in `infra/README.md` (#178).
+
 ## 2026-12-12
 
 ### Added

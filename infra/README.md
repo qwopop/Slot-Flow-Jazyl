@@ -1,18 +1,18 @@
 # Infrastructure
 
-Platform decision: [ADR 0008](../docs/adr/0008-platform-azure-aks.md) (Azure AKS + ACR, Postgres in the cluster through
-CloudNativePG, Cloudflare at the edge). Everything here runs first on a local kind cluster with the same charts.
+Platform decision: [ADR 0010](../docs/adr/0010-platform-aws-eks.md) (AWS EKS + ECR, Postgres in the cluster through
+CloudNativePG, Cloudflare at the edge; replaces the Azure plan of ADR 0008). Everything here runs first on a local kind cluster with the same charts.
 
 | Path | What |
 |---|---|
-| `terraform/bootstrap` | one-time storage account for Terraform state (locking by blob lease) |
-| `terraform/` | resource group, VNet, AKS, ACR, Key Vault, workload identities, backup storage, budget, Cloudflare DNS |
+| `terraform/bootstrap` | one-time S3 bucket for Terraform state (S3 lock file) |
+| `terraform/` | VPC, EKS, ECR, Secrets Manager, IAM roles (IRSA + GitHub OIDC), backup bucket, budget, Cloudflare DNS |
 | `k8s/platform/install.sh` | cluster add-ons as pinned Helm releases: metrics-server (kind), cert-manager, Traefik, CloudNativePG, kube-prometheus-stack, Loki, Tempo, OTel Collector + node agent, External Secrets |
 | `k8s/platform/namespaces.yaml` | `slotflow-dev` / `slotflow-prod` with quotas and default limits |
 | `k8s/platform/database/` | one CloudNativePG cluster + PgBouncer pooler per environment, queue metrics |
 | `k8s/platform/observability/` | SLO recording rules and alerts, Grafana dashboard |
 | `k8s/platform/alerting/` | Alertmanager -> Telegram |
-| `k8s/platform/secrets/` | Key Vault -> Kubernetes Secret through External Secrets (Azure) |
+| `k8s/platform/secrets/` | Secrets Manager -> Kubernetes Secret through External Secrets (AWS) |
 | `k8s/kind/` | local cluster config, values and a dev-secret helper |
 | `helm/slotflow/` | the application chart: web + worker Deployments, probes, HPA, PDB, pre-deploy migration Job, Traefik routes with rate limits and security headers |
 
@@ -39,24 +39,60 @@ curl -k --resolve app.slotflow.localhost:8443:127.0.0.1 https://app.slotflow.loc
 Grafana: https://obs.slotflow.localhost:8443 (`--resolve` or a hosts entry for `obs.slotflow.localhost`), user `admin`,
 password `kubectl -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d`.
 
-## Azure
+## AWS: from nothing to a live domain
 
-Copy `terraform/terraform.tfvars.example` to `terraform.tfvars` (git-ignored) and set `admin_ip_ranges` to the public
-IPs of the people who run `kubectl` or set secrets: only those reach the AKS API server, Key Vault and the backup
-storage. Pods reach Key Vault and storage from the AKS subnet. Cluster access is Entra ID only (no local admin
-kubeconfig), so install [`kubelogin`](https://azure.github.io/kubelogin/) once.
+Needs the AWS CLI (logged in as an admin of the account), `terraform` >= 1.10, `kubectl`, `helm`, `envsubst`.
+Everything below runs once; after that every merge to `main` deploys itself (next section).
 
-```bash
-az login
-cd infra/terraform/bootstrap && terraform init && terraform apply -var subscription_id=<id>   # once
-cd .. && terraform init -backend-config=backend.hcl && terraform apply                       # backend.hcl = bootstrap output
-az aks get-credentials -g rg-slotflow -n aks-slotflow && kubelogin convert-kubeconfig -l azurecli
-export ESO_CLIENT_ID=$(terraform output -raw external_secrets_client_id) KEY_VAULT_URI=$(terraform output -raw key_vault_uri)
-infra/k8s/platform/install.sh aks
-az keyvault secret set --vault-name <kv> --name prod-ENCRYPTION-KEY --value $(openssl rand -hex 32)   # and the other keys
-```
+1. **Account and budget.** Create an AWS account, then an IAM user or SSO login for yourself; `aws configure` (or
+   `aws sso login`).
+2. **Domain.** Buy the domain (e.g. a `.kz` from a registrar, #43), add it to a free Cloudflare account and switch the
+   registrar's name servers to Cloudflare's. Create a Cloudflare API token with "Zone DNS: Edit" and "Zone Settings:
+   Edit" on that zone.
+3. **Infrastructure** (about 20 minutes):
+   ```bash
+   cd infra/terraform/bootstrap && terraform init && terraform apply           # state bucket, once
+   terraform output -raw backend_config > ../backend.hcl && cd ..
+   cp terraform.tfvars.example terraform.tfvars                                 # set alert_emails (+ domain later)
+   terraform init -backend-config=backend.hcl && terraform apply
+   aws eks update-kubeconfig --name $(terraform output -raw cluster_name) --region $(terraform output -raw region)
+   ```
+4. **Platform** (Traefik, cert-manager, CloudNativePG, observability, External Secrets):
+   ```bash
+   export AWS_REGION=$(terraform -chdir=infra/terraform output -raw region)
+   export ESO_ROLE_ARN=$(terraform -chdir=infra/terraform output -raw external_secrets_role_arn)
+   export BACKUP_BUCKET=$(terraform -chdir=infra/terraform output -raw backup_bucket)
+   export DB_BACKUP_ROLE_ARN=$(terraform -chdir=infra/terraform output -raw db_backup_role_arn)
+   infra/k8s/platform/install.sh aws
+   ```
+5. **Secrets.** Write each environment's secret env vars as JSON (at least `ENCRYPTION_KEY`; add `OPENAI_API_KEY` or
+   another LLM key, bot tokens, `NOTIFY_BOT_WEBHOOK_SECRET`, ...), store it, and delete the file:
+   ```bash
+   echo "{\"ENCRYPTION_KEY\":\"$(openssl rand -hex 32)\"}" > prod.json   # add the other keys
+   aws secretsmanager put-secret-value --secret-id slotflow/prod --secret-string file://prod.json && rm prod.json
+   ```
+   Same for `slotflow/dev` with its own key. **Never change `ENCRYPTION_KEY` once data exists** (RUNBOOKS.md).
+6. **DNS.** `kubectl -n traefik get svc traefik` shows the NLB hostname. Put it in `terraform.tfvars` as
+   `ingress_hostname` with `domain`, `cloudflare_zone_id` and the token (`TF_VAR_cloudflare_api_token`), then
+   `terraform apply` again: Cloudflare gets proxied records for the apex, `www`, `api` and `dev`. Update `APP_URL`,
+   `hosts` in `infra/helm/slotflow/values-*.yaml` and the Grafana host in `k8s/platform/values/kube-prometheus-stack-aws.yaml`
+   if the domain is not `jazyl.kz` (CI also overrides the app hosts from the `DOMAIN` variable).
+7. **GitHub.** In the repository settings:
+   - Actions variables: `AWS_DEPLOY_ROLE_ARN` = `terraform output -raw github_deploy_role_arn`, `DOMAIN` = your
+     domain; optionally `AWS_REGION`, `EKS_CLUSTER_NAME`, `NEXT_PUBLIC_*`.
+   - Environments: create `production` and add yourself as a required reviewer.
+   Then run the **Deploy** workflow once by hand (Actions -> Deploy -> Run workflow) or merge to `main`.
 
-Images are pushed and the chart deployed by CI with OIDC (`terraform output github_client_id`), see #47. The API
-server does not accept CI's changing IPs, so the deploy step runs `helm` through `az aks command invoke`: a pod inside
-the cluster, started over the Azure Resource Manager API. CI's identity may do that and administer only the
-`slotflow-dev` and `slotflow-prod` namespaces.
+## Continuous deployment
+
+`.github/workflows/deploy.yml` starts when the CI workflow succeeds on `main`:
+
+1. builds the `web` and `worker` images from that exact commit, fails on fixable critical CVEs (Trivy), pushes them to
+   ECR tagged with the commit SHA;
+2. `helm upgrade --atomic` into `slotflow-dev` (the chart's pre-upgrade Job runs migrations first); a failed rollout
+   rolls back; then `https://dev.<domain>/api/ready` must answer 200 within two minutes or the release is rolled back;
+3. waits for approval on the `production` environment, then does the same for `slotflow-prod` and `https://<domain>`.
+
+CI holds no AWS keys: it assumes `slotflow-github-deploy` through GitHub OIDC, which only `main` and the `production`
+environment may use, and its EKS access entry reaches only the two app namespaces. Until `AWS_DEPLOY_ROLE_ARN` is set
+the workflow skips every job, so it is safe to merge before the account exists.

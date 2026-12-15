@@ -1,7 +1,8 @@
 # Cloudflare in front of the cluster: DNS, TLS edge, WAF managed rules and DDoS protection on the free plan.
-# Records are proxied, so the cluster's IP is not the public address. Created only once the domain and zone exist.
+# Records are proxied CNAMEs to the Traefik NLB (Cloudflare flattens the apex), so the load balancer is not the
+# public address. Created only once the domain and zone exist.
 locals {
-  dns_enabled = var.cloudflare_zone_id != "" && var.domain != "" && var.ingress_ip != ""
+  dns_enabled = var.cloudflare_zone_id != "" && var.domain != "" && var.ingress_hostname != ""
   dns_names   = ["@", "www", "api", "dev"]
 }
 
@@ -9,8 +10,8 @@ resource "cloudflare_dns_record" "app" {
   for_each = local.dns_enabled ? toset(local.dns_names) : toset([])
   zone_id  = var.cloudflare_zone_id
   name     = each.key == "@" ? var.domain : "${each.key}.${var.domain}"
-  type     = "A"
-  content  = var.ingress_ip
+  type     = "CNAME"
+  content  = var.ingress_hostname
   proxied  = true
   ttl      = 1
 }

@@ -65,7 +65,7 @@ integration (`last_error`) and shown on its settings page, where the owner recon
    pg_total_relation_size(relid) DESC LIMIT 10;` (usually `messages`, `jobs`, `knowledge_chunks`).
 2. Old jobs: the worker's maintenance job deletes done jobs after 3 days and failed jobs after 30 days.
 3. Grow the volume: raise `storage.size` in `infra/k8s/platform/database/prod.yaml` and apply (CNPG resizes online
-   where the storage class allows expansion, as Azure managed disks do).
+   where the storage class allows expansion, as the gp3 class on EKS does).
 
 ### SlotflowPodCrashLooping
 `kubectl -n $NS logs <pod> --previous`. OOMKilled: raise the memory limit in the chart values and redeploy. Config
@@ -79,9 +79,11 @@ additive, so the previous app version keeps working against the newer schema. CI
 post-deploy smoke test fails (#47).
 
 ### Rotate a secret
-Secrets live in Azure Key Vault (`<env>-<NAME-WITH-DASHES>`); External Secrets refreshes the Kubernetes Secret hourly.
-1. `az keyvault secret set --vault-name <kv> --name prod-OPENAI-API-KEY --value <new>` (bot tokens, LLM keys and
-   webhook secrets the same way).
+Secrets live in AWS Secrets Manager, one JSON secret per environment (`slotflow/dev`, `slotflow/prod`); External
+Secrets refreshes the Kubernetes Secret hourly.
+1. Read the JSON (`aws secretsmanager get-secret-value --secret-id slotflow/prod --query SecretString --output text >
+   prod.json`), change the one key, write it back (`aws secretsmanager put-secret-value --secret-id slotflow/prod
+   --secret-string file://prod.json`), then delete `prod.json`. Bot tokens, LLM keys and webhook secrets the same way.
 2. Force the sync and restart: `kubectl -n $NS annotate externalsecret slotflow-secrets force-sync=$(date +%s) --overwrite`
    then `kubectl -n $NS rollout restart deploy/slotflow-web deploy/slotflow-worker`.
 3. Revoke the old value at the provider.
@@ -89,11 +91,14 @@ Secrets live in Azure Key Vault (`<env>-<NAME-WITH-DASHES>`); External Secrets r
 **`ENCRYPTION_KEY` is not rotated this way.** It encrypts channel credentials stored in the database; a new key makes
 them unreadable. If it leaks: put the product in maintenance, ask owners to reconnect their channels (which stores the
 credentials again under a new key), then switch the key. The ExternalSecret keeps the Kubernetes Secret even if it is
-deleted (`deletionPolicy: Retain`), and Key Vault has purge protection.
+deleted (`deletionPolicy: Retain`), and Secrets Manager keeps a deleted secret for a 30-day recovery window.
 
-### Stop and start the Azure cluster (save credit)
-`az aks stop -g rg-slotflow -n aks-slotflow` stops all nodes (no compute charges; disks and the public IP still
-cost a little). `az aks start ...` brings it back in about 5 minutes with the same state.
+### Scale the EKS nodes to zero (save money)
+EKS has no "stop": the control plane ($0.10/h), NAT gateway and load balancer keep billing while the cluster exists.
+To cut node cost outside demos: `aws eks update-nodegroup-config --cluster-name slotflow-eks --nodegroup-name <name>
+--scaling-config minSize=0,maxSize=3,desiredSize=0` (name: `aws eks list-nodegroups --cluster-name slotflow-eks`);
+set `desiredSize=2,minSize=2` to bring it back in about 5 minutes. Volumes and data stay. To stop all charges,
+`terraform destroy` (back up first; see backup-restore-drill.md).
 
 ### Rehearse locally
 `kind create cluster --config infra/k8s/kind/cluster.yaml`, `infra/k8s/platform/install.sh kind`, load the images and

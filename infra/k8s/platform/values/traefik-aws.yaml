@@ -1,0 +1,9 @@
+# EKS: a Network Load Balancer in front (in-tree cloud provider, public subnets tagged kubernetes.io/role/elb), two
+# replicas spread over nodes, a PDB so node upgrades never drop the edge. externalTrafficPolicy Local keeps client IPs.
+deployment: { replicas: 2 }
+podDisruptionBudget: { enabled: true, minAvailable: 1 }
+service:
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: nlb
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+  spec: { type: LoadBalancer, externalTrafficPolicy: Local }

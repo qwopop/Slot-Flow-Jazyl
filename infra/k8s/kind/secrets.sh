@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Local cluster only: creates the app Secret with random values if it does not exist yet. In Azure the same Secret is
-# synced from Key Vault by External Secrets (infra/k8s/platform/secrets); nothing here is ever committed.
+# Local cluster only: creates the app Secret with random values if it does not exist yet. On EKS the same Secret is
+# synced from AWS Secrets Manager by External Secrets (infra/k8s/platform/secrets); nothing here is ever committed.
 set -euo pipefail
 NS="${1:-slotflow-dev}"
 KUBECTL="${KUBECTL:-kubectl}"

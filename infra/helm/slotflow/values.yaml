@@ -2,7 +2,7 @@
 environment: dev
 
 image:
-  registry: ""          # e.g. slotflowacr.azurecr.io (set by CI)
+  registry: ""          # e.g. 123456789012.dkr.ecr.eu-central-1.amazonaws.com (set by CI)
   web: slotflow-web
   worker: slotflow-worker
   tag: "local"           # CI sets the git SHA; never "latest"
@@ -23,7 +23,7 @@ config:
   OTEL_TRACES_SAMPLER_ARG: "1"
 
 # Application secrets are never stored in this chart. They come from a Kubernetes Secret that External Secrets
-# syncs from Azure Key Vault (infra/k8s/platform/secrets). Required key: ENCRYPTION_KEY.
+# syncs from AWS Secrets Manager (infra/k8s/platform/secrets). Required key: ENCRYPTION_KEY.
 existingSecret: slotflow-secrets
 
 # Database credentials come from the CloudNativePG app secret in the same namespace (infra/k8s/platform/database).

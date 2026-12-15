@@ -1,6 +1,6 @@
 # ADR 0008: Run on Azure Kubernetes Service with in-cluster Postgres, provisioned by Terraform
 
-- Status: accepted
+- Status: superseded by [ADR 0010](0010-platform-aws-eks.md) (#178)
 - Date: 2026-12-11
 - Issue: #44
 
