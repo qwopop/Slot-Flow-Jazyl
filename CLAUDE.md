@@ -41,3 +41,18 @@ npm run dev:all        # web :3000 + worker
 - Project skills in `.agents/skills/`: new messenger channel -> `add-channel`; new CRM/spreadsheet integration -> `add-integration`; the pre-PR gate -> `ship-check`. Open the skill before starting; agents rarely find them on their own (`docs/agents/skill-evidence/skill-creator-triggering.md`).
 - Env precedence: `.env.local` overrides `.env`. Do not name functions `use*` unless they are React hooks (lint).
 - Commits: imperative subject, explain why in the body, reference the issue (`Refs #12`).
+
+<!-- gstack:begin team-init hash:3086764f586cdc19d12b48a8ec7410d86d31e96f -->
+## gstack (recommended)
+
+This project uses [gstack](https://github.com/garrytan/gstack) for AI-assisted workflows.
+Install it for the best experience:
+
+```bash
+git clone --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack
+cd ~/.claude/skills/gstack && ./setup --team
+```
+
+Default install includes the Core-10 skills (such as /review, /qa, and /gstack-ship); your AI coding tool lists installed skills automatically.
+If the optional browser pack is installed (`./setup --pack browser`), use /browse for web browsing (Aside first, the bundled gstack browser as fallback). Use ~/.claude/skills/gstack/... for gstack file paths.
+<!-- gstack:end team-init -->
