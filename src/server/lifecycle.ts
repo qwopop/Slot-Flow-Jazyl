@@ -13,6 +13,15 @@ export function startDraining() {
 }
 
 
+/**
+ * Serving = this process should receive traffic: it is not shutting down. Deliberately ignores the database, so a database
+ * failover does not remove every replica from the Service at once (pages that need no database keep working, the rest fail
+ * on their own).
+ */
+export function isServing(): boolean {
+  return !draining;
+}
+
 /** Test helper: back to the initial state. */
 export function resetLifecycle() {
   draining = false;
