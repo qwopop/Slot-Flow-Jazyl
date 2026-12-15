@@ -5,6 +5,7 @@ image:
   registry: ""          # e.g. slotflowacr.azurecr.io (set by CI)
   web: slotflow-web
   worker: slotflow-worker
+  loadtest: slotflow-loadtest   # load-test generator image (Dockerfile target "loadtest"), used only when loadTest.enabled
   tag: "local"           # CI sets the git SHA; never "latest"
   pullPolicy: IfNotPresent
 
@@ -108,3 +109,20 @@ ingress:
     seconds: 31536000
     preload: true
   contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+# Load-test generator Job (#55). Off by default; .github/workflows/load-test.yml switches it on for one run in dev,
+# together with infra/k8s/kind/values-loadtest.yaml (LOAD_TEST_MODE). The template refuses environment=prod.
+loadTest:
+  enabled: false
+  tier: "1K"                 # 1K | 5K | 10K | 25K | 50K | 75K | 100K
+  baseUrl: ""                # e.g. https://dev.slotflow.kz (through the ingress, as real users come)
+  ramp: 300
+  hold: 600
+  concurrency: 0.05
+  maxBrowserVus: 10
+  bots: 200
+  history: 40
+  activeDeadlineSeconds: 3600
+  resources:
+    requests: { cpu: "2", memory: 2Gi }
+    limits: { cpu: "4", memory: 6Gi }
