@@ -1,0 +1,15 @@
+{
+  "_comment": "Handlers that are public on purpose. One line each: why anyone may call it, and what limits abuse. Reviewed for #208.",
+  "GET /api/health": "status page data: database up/down, worker heartbeat age, queue backlog count and the AI provider name; no tenant data",
+  "GET /api/live": "liveness probe for Kubernetes; touches nothing",
+  "GET /api/ready": "readiness probe for deploy smoke tests; reports only up/down",
+  "GET /api/serving": "readiness probe for the load balancer; reports only up/draining",
+  "GET /api/stats": "aggregate counters on the landing page, no tenant identifiers; cached 5 minutes",
+  "GET /api/captcha": "hands out a captcha challenge; the answer is checked where it is spent (demo, interview)",
+  "POST /api/events": "anonymous landing beacons; whitelisted fields only, IP hashed, rate limited per IP",
+  "POST /api/pilot": "pilot sign-up form; rate limited to 5 per hour per IP, stores a contact only",
+  "POST /api/projects": "creating a bot is the sign-up; createProjectFromRequest checks a captcha and a per-IP daily cap (production only), returns a fresh owner token",
+  "GET /api/widget/[key]": "the website chat a business embeds; the key is public by design, messages come only for the random session id the visitor holds (SESSION_RE, 16-64 chars), polling limited per IP in widgetMessages",
+  "POST /api/widget/[key]": "a visitor's chat message; 40 per minute per IP in widgetSend and the kill switch",
+  "GET /api/mcp": "returns 405 only; the MCP endpoint is POST with the owner token"
+}
