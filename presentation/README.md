@@ -2,7 +2,7 @@
 
 | File | Status | Still needed |
 |---|---|---|
-| `final_presentation.pdf` | built from `deck.html`, 10 slides (#79) | Team confirms the demo feature (slide 7) and rehearses under 7 minutes; add cluster load tiers to slide 9 when they exist. |
+| `final_presentation.pdf` | built from `deck.html`, 10 slides (#79); demo feature chosen 15 Dec: the after-hours lead answered with the approved price in Kazakh and Russian, then booked (slide 7) | Rehearse the demo on dev.slotflow.kz and the whole deck under 7 minutes; add cluster load tiers to slide 9 when they exist. |
 | `product-info.md` | written (#78) | Fake-door numbers from production; feedback-to-ship cycles once they happen. |
 | `dev-info.md` | written (#66) | A real orchestrator run (`orchestrator/runs/<id>/trace.jsonl`), the `phone-triggered` issue, the PR link and phone chat screenshots (#61, #62). |
 | `infra-info.md` | written (#58) | Cluster load tiers 50K-100K with Grafana screenshots (#55), the game-day postmortem (#56). |
