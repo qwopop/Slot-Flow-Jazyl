@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import type { Agent } from "./agents";
 import { parseJson } from "./agents";
 import type { Checks } from "./checks";
-import { E2E_CHECK, QA_COMMANDS } from "./checks";
+import { E2E_CHECK, QA_COMMANDS, SECURITY_CHECK } from "./checks";
 import type { GraphDef, NodeResult } from "./graph";
 import type { Git } from "./git";
 import { branchName } from "./git";
@@ -23,6 +23,8 @@ export interface Deps {
   promoteProd?: (state: RunState) => Promise<void>;
   /** Skip the browser end-to-end suite (`ORCH_SKIP_E2E=1`, for a machine without a browser). The skip is recorded and shown as "SKIPPED". */
   skipE2e?: boolean;
+  /** `owner/name`, used to link evidence screenshots committed on the run's branch. */
+  repo?: string;
 }
 
 const TEST_FILE_RE = /^tests\/[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*\.test\.ts$/;
@@ -191,14 +193,20 @@ async function redteam(s: RunState, d: Deps): Promise<NodeResult> {
 }
 
 // ---------- 6. branch, preview and PR with evidence ----------
-function evidence(s: RunState): string {
+function evidence(s: RunState, extra: { specDiff: string; screenshots: string[]; repo?: string }): string {
   const rows = (s.qa?.checks ?? []).map((c) => `| ${c.name} | ${c.skipped ? "SKIPPED" : c.ok ? "passed" : "FAILED"} | ${(c.ms / 1000).toFixed(1)} s |`).join("\n");
   const findings = (s.qa?.findings ?? []).map((f) => `- **${f.severity}**: ${f.text}`).join("\n") || "- none";
+  const security = s.qa?.checks.find((c) => c.name === SECURITY_CHECK);
+  const e2e = s.qa?.checks.find((c) => c.name === E2E_CHECK);
+  const raw = (path: string) => `https://github.com/${extra.repo}/blob/${s.branch}/${path}?raw=true`;
+  const shots = extra.screenshots.length && extra.repo ? extra.screenshots.map((p) => `![${p.split("/").pop()}](${raw(p)})`).join("\n") : extra.screenshots.map((p) => `- \`${p}\``).join("\n");
   return [
     `Closes #${s.issue!.number}`,
     "",
     "## Spec",
     `docs/specs/features/issue-${s.issue!.number}.md`,
+    "",
+    extra.specDiff.trim() ? `<details><summary>Spec diff (docs/specs)</summary>\n\n\`\`\`diff\n${extra.specDiff.trim()}\n\`\`\`\n\n</details>` : "No change under docs/specs.",
     "",
     "## Automated proof",
     "| Check | Result | Time |",
@@ -208,6 +216,12 @@ function evidence(s: RunState): string {
     ...(s.kind === "bug" && s.regression
       ? ["## Bug regression proof", `\`${s.regression.testFile}\` failed before the fix (so it reproduces the bug), was not changed by the fix, and ${s.regression.greenAfter ? "passes after it" : "DOES NOT pass"}.`, ""]
       : []),
+    "## Security scan",
+    security ? `${security.skipped ? "SKIPPED" : security.ok ? "passed" : "FAILED"}:\n\n\`\`\`\n${security.tail.trim()}\n\`\`\`` : "Not run.",
+    "",
+    "## Browser end-to-end evidence",
+    e2e?.skipped ? "SKIPPED on this machine; CI runs the browser suite." : extra.screenshots.length ? `${extra.screenshots.length} screenshot(s) from the passing run (failures keep a Playwright trace under test-results/):\n\n${shots}` : "No screenshots were produced.",
+    "",
     "## Adversarial review (red-team agent)",
     findings,
     "",
@@ -222,10 +236,13 @@ function evidence(s: RunState): string {
 
 async function deployDev(s: RunState, d: Deps): Promise<NodeResult> {
   const cwd = s.worktree!;
+  const e2eRan = s.qa?.checks.some((c) => c.name === E2E_CHECK && !c.skipped) ?? false;
+  const screenshots = e2eRan ? await d.git.attachScreenshots(cwd, s.issue!.number) : []; // only claim evidence a real browser run produced
+  const specDiff = await d.git.specDiff(cwd);
   await d.git.commitAll(cwd, `${s.title}\n\nCloses #${s.issue!.number}`);
   await d.git.push(cwd, s.branch!); // only ever the run's own ai/* branch
   s.preview = d.deployDev ? await d.deployDev(s) : null;
-  const pr = await d.github.createPullRequest({ title: s.title!, body: evidence(s), head: s.branch!, base: "main" });
+  const pr = await d.github.createPullRequest({ title: s.title!, body: evidence(s, { specDiff, screenshots, repo: d.repo }), head: s.branch!, base: "main" });
   s.pr = pr;
   return { next: "promote", note: `PR #${pr.number}` };
 }

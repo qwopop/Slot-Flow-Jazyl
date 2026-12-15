@@ -6,12 +6,13 @@
 import { spawnSync } from "node:child_process";
 
 const url = process.env.E2E_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/slotflow_e2e";
-const env = { ...process.env, E2E_DATABASE_URL: url, DATABASE_URL: url };
+// E2E_EVIDENCE keeps a screenshot per test (and a trace of failures) in test-results/ for the orchestrator's PR evidence.
+const env = { ...process.env, E2E_DATABASE_URL: url, DATABASE_URL: url, E2E_EVIDENCE: "1" };
 
 const steps: [string, string[]][] = [
   ["migrate the e2e database", ["npm", "run", "db:migrate", "--", "--url", url]],
   ["build the app", ["npx", "next", "build"]],
-  ["run the browser suite", ["npx", "playwright", "test", "--trace", "off"]],
+  ["run the browser suite", ["npx", "playwright", "test", "--trace", "retain-on-failure"]],
 ];
 
 for (const [label, [cmd, ...args]] of steps) {

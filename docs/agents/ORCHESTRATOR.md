@@ -1,6 +1,6 @@
 # Orchestrator: phone message to pull request
 
-Issue: #23 (graph) and #24 (phone pipeline). Code: `orchestrator/`. Tests: `tests/orchestrator.test.ts` (43 tests, all with scripted agents and fake git/GitHub/checks: no network, no model, no cost).
+Issue: #23 (graph) and #24 (phone pipeline). Code: `orchestrator/`. Tests: `tests/orchestrator.test.ts` (49 tests, all with scripted agents and fake git/GitHub/checks: no network, no model, no cost).
 
 The orchestrator is a small program that takes a request ("add a CSV export of bookings"), decides whether it is worth building, and drives one agent per role through an **explicit graph** until there is a pull request with proof attached. A human approves; the orchestrator never merges.
 
@@ -36,9 +36,9 @@ The graph is data (`GRAPH` in `orchestrator/nodes.ts`), not instructions inside 
 | eng_review | architect | Reviews the spec against ARCHITECTURE.md and CLAUDE.md. May send it back to pm, at most twice, then escalates. | ok -> dev (or repro for bugs) |
 | repro | QA engineer | Bugs only (#64). Writes a test that must **fail** before any fix. Sent back (max 2 tries) when the test passes, when it fails only because it cannot load (syntax error, missing import) or when the path is not a plain file under `tests/` (the path is used in a shell command). The test's SHA-256 is recorded. | test fails on its assertion -> dev |
 | dev | developer | Works in its own git worktree on an `ai/<issue>-<slug>` branch. Gets the exact QA failures on a retry. | always -> qa |
-| qa | QA engineer | Bugs only: first the **regression check** (#64): the reproducing test must be byte-identical to what was recorded (a weakened or deleted test fails QA) and must now pass. Then the CI gate (typecheck, lint, knip, api contract, i18n, unit tests, and last the **browser end-to-end suite** `npm run e2e:gate`, #163), cheapest first, stopping at the first failure. | green -> redteam; red -> dev, up to 3 retries, then escalates |
+| qa | QA engineer | Bugs only: first the **regression check** (#64): the reproducing test must be byte-identical to what was recorded (a weakened or deleted test fails QA) and must now pass. Then the CI gate (typecheck, lint, knip, api contract, i18n, the **security scan** (#171), unit tests, and last the **browser end-to-end suite** `npm run e2e:gate`, #163), cheapest first, stopping at the first failure. | green -> redteam; red -> dev, up to 3 retries, then escalates |
 | redteam | adversarial reviewer | A node of its own (#65). Runs `tests/redteam.test.ts` first (no tokens), then an agent reads the diff against six probes: IDOR and tenant isolation, broken auth, injection, races, rate-limit bypass, business invariants. Findings go into the PR body; a `high` finding or a failing suite blocks. | clean -> deploy_dev; blocked -> dev (shares the 3 retries), then escalates |
-| deploy_dev | release | Commits, pushes the `ai/*` branch, optionally deploys a dev preview, opens the PR with `Closes #N` and a table of results. | PR opened -> promote |
+| deploy_dev | release | Commits, pushes the `ai/*` branch, optionally deploys a dev preview, opens the PR with `Closes #N`, a table of results and the evidence below. | PR opened -> promote |
 | promote | approval gate | Sets `awaiting_approval` and stops. `approve <run id>` records the decision; an optional `promoteProd` hook can deploy. | a human |
 
 ## Guardrails (all covered by tests)
@@ -50,6 +50,10 @@ The graph is data (`GRAPH` in `orchestrator/nodes.ts`), not instructions inside 
 - **Escalation, not guessing**: repeated QA failure, a stubborn architect, or no reproducing test ends in `escalated` with the reason; no PR is opened.
 - **No secrets in prompts or logs**: the orchestrator passes the request text only; keys stay in the environment.
 - **Durable runs**: `orchestrator/runs/<run id>/state.json` (atomic write after every step) and `trace.jsonl` (one line per step: node, start, duration, next, note, tokens, cost). `resume <id>` continues from the saved node; the issue is not created twice.
+
+## PR evidence (#171)
+
+Every PR body carries: `Closes #N`; the **spec diff** (`docs/specs/` against `origin/main`, capped at 6000 characters); the checks table; the **security scan** summary (`npm run security:scan`: `npm audit` for high/critical production vulnerabilities, plus gitleaks when installed, otherwise the summary says it was skipped and CI runs it); **browser e2e evidence** (the gate keeps a screenshot per test and a Playwright trace for failures in `test-results/`; up to 6 screenshots under 400 KB are committed to the run's own branch under `docs/evidence/issue-N/` and embedded); the red-team findings; and run id, tokens and cost. A skipped e2e check claims no screenshots.
 
 ## Phone to dev (#24)
 

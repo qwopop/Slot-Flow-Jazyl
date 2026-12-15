@@ -40,6 +40,7 @@ function deps(): Deps {
   return {
     agent: new ClaudeCliAgent({ model: process.env.ORCH_MODEL }),
     github: new GhCli(repoName()),
+    repo: repoName(),
     git: new GitCli(root),
     checks: new ShellChecks(),
     budget: { ...DEFAULT_BUDGET, maxCostUsd: Number(process.env.ORCH_MAX_COST_USD ?? DEFAULT_BUDGET.maxCostUsd) },
