@@ -14,6 +14,7 @@ What stops low-quality or unsafe code before it can merge. Every gate runs in CI
 | Dependencies and misconfiguration | Trivy, `npm audit` | Security workflow | CRITICAL / high in production deps |
 | Contract drift | OpenAPI + generated types + schema doc | `npm run api:check`, tests | spec, code, types or DATA_MODEL.md out of sync |
 | Adversarial tests | `tests/redteam.test.ts` | `npm test` | IDOR, forged tokens/webhooks, injection, quota/limit races |
+| Infrastructure as code | helm lint, kubeconform, terraform fmt/validate | `./infra/check.sh` (Infra checks workflow, on `infra/**` changes) | a chart that does not lint or render to valid Kubernetes 1.31 objects with any values file, an invalid platform manifest, unformatted or invalid Terraform, a lock file without Linux checksums |
 
 ## The complexity ratchet
 
