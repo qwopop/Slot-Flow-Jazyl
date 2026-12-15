@@ -93,3 +93,5 @@ Customers are waiting for replies.
 ## Result
 
 The worksheet builds from the repo for every alert and the runbook is right on four of five points. Gap found: the kill-switch step has no command. It is left for the runbook's owner (deployment and on-call belong to the infra owner) and is listed in the #208 Engineer comment, not changed here.
+
+**Follow-up:** fixed in #212. `RUNBOOKS.md` now has *Pause all AI replies (kill switch)*, which sets it through Key Vault so the next deploy does not revert it, and the `SlotflowQueueBacklog` step links to it.

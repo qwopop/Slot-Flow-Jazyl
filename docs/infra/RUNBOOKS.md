@@ -36,7 +36,7 @@ Customers are waiting for replies.
 1. Worker alive? See *SlotflowWorkerStalled*.
 2. Worker alive but slow: `kubectl -n $NS logs deploy/slotflow-worker --since=10m | grep -i error`; usually the LLM
    provider is slow or rate-limited. The fallback chain switches providers; if every provider is down for long,
-   `AI_KILL_SWITCH=true` stops all AI replies until it is removed.
+   pause all AI replies with the kill switch (*Pause all AI replies (kill switch)* below).
 3. Scale out: `kubectl -n $NS scale deploy/slotflow-worker --replicas=3` (jobs are claimed with `SKIP LOCKED`, so
    several workers never take the same job).
 
@@ -91,9 +91,47 @@ them unreadable. If it leaks: put the product in maintenance, ask owners to reco
 credentials again under a new key), then switch the key. The ExternalSecret keeps the Kubernetes Secret even if it is
 deleted (`deletionPolicy: Retain`), and Key Vault has purge protection.
 
+### Pause all AI replies (kill switch)
+For when every LLM provider is down or misbehaving (wrong or unsafe answers, runaway cost). It stops every AI reply for
+every tenant in that environment, so on prod the on-call person decides with the product owner. While it is on,
+customers' messages are still stored and shown in the owners' Dialogs, but nobody gets a reply and the website chat
+answers 503. Nothing catches up later: a customer is answered (for everything they sent) only when they write again,
+so owners may want to answer waiting customers by hand.
+
+Set it in Key Vault, like any secret (*Rotate a secret* above). Do **not** use `helm upgrade --set` or
+`kubectl set env`: every deploy runs `helm upgrade` with the values files only, so the next deploy silently turns the
+switch off again. The Key Vault value survives deploys, and `env.killSwitch` accepts `true` or `1`.
+
+```bash
+KV=$(az keyvault list -g rg-slotflow --query "[0].name" -o tsv)    # the vault from infra/terraform/secrets.tf
+ENV=prod                                                          # or dev; NS=slotflow-$ENV
+az keyvault secret set --vault-name "$KV" --name "$ENV-AI-KILL-SWITCH" --value true
+kubectl -n $NS annotate externalsecret slotflow-secrets force-sync=$(date +%s) --overwrite
+kubectl -n $NS get secret slotflow-secrets -o jsonpath='{.data.AI_KILL_SWITCH}' | base64 -d; echo   # true
+kubectl -n $NS rollout restart deploy/slotflow-web deploy/slotflow-worker   # the value is read at process start
+kubectl -n $NS rollout status deploy/slotflow-worker
+kubectl -n $NS exec deploy/slotflow-worker -- printenv AI_KILL_SWITCH        # true
+kubectl -n $NS exec deploy/slotflow-web -- printenv AI_KILL_SWITCH           # true
+```
+
+Check from outside: any owner's `GET /api/admin/project` (with their admin token) returns `"kill_switch": true`.
+
+To turn it off, set the value to `false` and repeat the sync and restart. Do not delete the secret: Key Vault keeps
+deleted names in soft delete for 30 days with purge protection on, so `secret set` on that name fails until it is
+recovered (`az keyvault secret recover`).
+
 ### Stop and start the Azure cluster (save credit)
 `az aks stop -g rg-slotflow -n aks-slotflow` stops all nodes (no compute charges; disks and the public IP still
 cost a little). `az aks start ...` brings it back in about 5 minutes with the same state.
+
+### kubectl times out but the site is up
+The AKS API server only accepts the registered admin IPs (`infra/README.md`, `admin_ip_ranges`), so a changed public
+IP (new network, ISP, VPN) looks exactly like a dead cluster: `Unable to connect to the server: dial tcp ...:443: i/o timeout`.
+Check first: `curl https://app.slotflow.kz/api/ready` (site fine means the cluster is fine) and
+`az aks show -g rg-slotflow -n aks-slotflow --query apiServerAccessProfile.authorizedIpRanges`. Do not open the API to the
+world. Either add your new IP through Terraform (`admin_ip_ranges` in `terraform.tfvars`, then `terraform apply`) or run
+single commands without touching the allow-list: `az aks command invoke -g rg-slotflow -n aks-slotflow --command "kubectl get pods -n slotflow-prod"`
+(a pod inside the cluster, started over the Azure Resource Manager API; this is also how CI deploys).
 
 ### Rehearse locally
 `kind create cluster --config infra/k8s/kind/cluster.yaml`, `infra/k8s/platform/install.sh kind`, load the images and

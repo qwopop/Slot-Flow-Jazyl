@@ -44,3 +44,19 @@ curl -sI https://slotflow.kz           # 308 to https://app.slotflow.kz/
 ```
 
 Certificates come from cert-manager (Let's Encrypt, `kubectl get certificate -n slotflow-prod`) and renew automatically.
+
+## Rate limit check (#214)
+
+Run on 2026-12-15 from one laptop (one public IP) against production, 300 requests with 100 in parallel, within the limit of a few hundred set in the issue:
+
+```bash
+curl -s --parallel --parallel-max 100 -o /dev/null -w "%{http_code}\n" "https://api.slotflow.kz/api/ready?n=[1-300]" | sort | uniq -c
+```
+
+| Status | Requests |
+|---|---|
+| 200 | 68 |
+| **429** | **230** |
+| 503 | 2 |
+
+The `ratelimit-api` middleware (10 requests per second per source IP, burst 30, `infra/helm/slotflow/values.yaml`) works: once the burst was spent, most requests were refused with 429. The earlier run that saw no 429 came from a cloud session behind an egress proxy, which spreads requests over many source IPs; per-IP limiting cannot trip there, so it is not a defect. Two of the 300 requests returned 503 under 100 parallel connections; this was not investigated further and is not claimed to be explained.
