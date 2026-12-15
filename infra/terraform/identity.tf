@@ -50,7 +50,7 @@ resource "azurerm_federated_identity_credential" "github" {
   resource_group_name = azurerm_resource_group.main.name
   parent_id           = azurerm_user_assigned_identity.github.id
   issuer              = "https://token.actions.githubusercontent.com"
-  subject             = "repo:${var.github_repository}:${each.value}"
+  subject             = "${var.github_subject_prefix}:${each.value}"
   audience            = ["api://AzureADTokenExchange"]
 }
 
@@ -106,7 +106,7 @@ resource "azurerm_federated_identity_credential" "github_plan" {
   resource_group_name = azurerm_resource_group.main.name
   parent_id           = azurerm_user_assigned_identity.github_plan.id
   issuer              = "https://token.actions.githubusercontent.com"
-  subject             = "repo:${var.github_repository}:pull_request"
+  subject             = "${var.github_subject_prefix}:pull_request"
   audience            = ["api://AzureADTokenExchange"]
 }
 
