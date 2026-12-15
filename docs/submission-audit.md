@@ -17,8 +17,8 @@ Run on 15 December 2026, about 17:30 UTC, against every branch on GitHub. Re-run
 
 | Result | PRs |
 |---|---|
-| Linked to a labeled issue | 52 of 54 |
-| **Linked issue was deleted** | **#176** (refs #175), **#180** (refs #177): Terraform fixes for the Azure cluster. Both issues return "This issue was deleted", so by the course rule these two changes may not count. Fix: open a labeled `infra` issue for each change and edit the two PR descriptions to `Closes` it |
+| Linked to a labeled issue | 54 of 54 after the relink below |
+| Linked issue was deleted, **now relinked** | **#176** (deleted #175, now `Closes #210`) and **#180** (deleted #177, now `Closes #211`). #210 and #211 are labeled `infra`, record the original goal and evidence, and are closed as done |
 | `Refs` only, no `Closes` | #194 (load tiers; #55 stays open on purpose until the cluster tiers run) |
 
 ## Repository and README
@@ -45,9 +45,8 @@ Run on 15 December 2026, about 17:30 UTC, against every branch on GitHub. Re-run
 
 ## Still to do before submitting
 
-1. Replace the deleted issues behind PRs #176 and #180.
-2. Game day and `docs/infra/postmortem-01.md` (#56).
-3. Cluster load tiers 50K-100K (#55).
-4. A real orchestrator run and a phone-to-dev run with screenshots (#61, #62).
-5. Close the issues whose work is done but still open (#43, #44, #46, #48), after their owner ticks the criteria.
-6. Re-run this audit after the last merge, then upload `github-link.txt` to Moodle.
+1. Game day and `docs/infra/postmortem-01.md` (#56).
+2. Cluster load tiers 50K-100K (#55).
+3. A real orchestrator run and a phone-to-dev run with screenshots (#61, #62).
+4. Close the issues whose work is done but still open (#43, #44, #46, #48), after their owner ticks the criteria.
+5. Re-run this audit after the last merge, then upload `github-link.txt` to Moodle.
