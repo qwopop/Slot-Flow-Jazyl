@@ -15,3 +15,18 @@ Deliverables for Part 3 (`infra`, `observability` and `security` labels). Terraf
 | `backup-restore-drill.md` | how backups work, the restore drill with timings and results, restoring for real | done (#50) |
 | `finops.md` | idle vs. peak monthly cost (a model until deployed, #57) | done (#57) |
 | `dashboards/` | export of the SlotFlow RED + USE dashboard (live copy: `infra/k8s/platform/observability/`) | done (#51) |
+
+## TLS proof
+
+Scan of `app.slotflow.kz` on 2026-12-15 15:29 UTC by Qualys SSL Labs: **A+** (certificate 100, protocol support 100, TLS 1.3, post-quantum key exchange, HSTS with long duration). Screenshot: [tls-proof.png](tls-proof.png).
+
+Reproduce:
+
+```bash
+curl -s "https://api.ssllabs.com/api/v3/analyze?host=app.slotflow.kz&startNew=on&all=done"   # then poll without startNew until status READY
+curl -sI http://app.slotflow.kz        # 308 to https
+curl -sI https://app.slotflow.kz/en    # Strict-Transport-Security, CSP, X-Content-Type-Options, X-Frame-Options
+curl -sI https://slotflow.kz           # 308 to https://app.slotflow.kz/
+```
+
+Certificates come from cert-manager (Let's Encrypt, `kubectl get certificate -n slotflow-prod`) and renew automatically.
