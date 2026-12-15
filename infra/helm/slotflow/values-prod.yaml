@@ -1,6 +1,6 @@
 environment: prod
 config:
-  APP_URL: "https://jazyl.kz"
+  APP_URL: "https://app.slotflow.kz"
   DEPLOY_ENV: prod
   OTEL_TRACES_SAMPLER_ARG: "0.2"
 web:
@@ -13,5 +13,5 @@ worker:
 ingress:
   enabled: true
   clusterIssuer: letsencrypt-prod
-  hosts: { app: jazyl.kz, api: api.jazyl.kz }
+  hosts: { app: app.slotflow.kz, api: api.slotflow.kz }
   tlsSecretName: slotflow-prod-tls

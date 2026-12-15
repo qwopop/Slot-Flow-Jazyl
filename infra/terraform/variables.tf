@@ -62,7 +62,7 @@ variable "github_subject_prefix" {
 variable "domain" {
   type        = string
   default     = ""
-  description = "Public domain, e.g. jazyl.kz. Empty until it is bought."
+  description = "Public domain, e.g. slotflow.kz. DNS is managed at ps.kz for now (A records), so this stays empty unless the zone moves to Cloudflare."
 }
 
 variable "cloudflare_zone_id" {
