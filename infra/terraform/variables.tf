@@ -15,14 +15,15 @@ variable "prefix" {
 }
 
 variable "kubernetes_version" {
-  type    = string
-  default = "1.32"
+  type        = string
+  default     = "1.34"
+  description = "A version with standard (non-LTS) support: az aks get-versions -l <region> lists them. 1.32 and 1.33 are LTS-only."
 }
 
 variable "node_vm_size" {
   type        = string
-  default     = "Standard_B2als_v2"
-  description = "2 vCPU / 4 GiB burstable AMD, $0.0432/h in westeurope (Azure Retail Prices API, Dec 2026); students' quota is a few vCPUs per region."
+  default     = "Standard_B2s_v2"
+  description = "2 vCPU / 8 GiB burstable Intel. Standard_B2als_v2 had no capacity in swedencentral on 2026-12-15 (AllocationFailed); the Bsv2 family has a 10 vCPU quota on Azure for Students, a region total of 6 vCPU applies."
 }
 
 variable "node_min" {
