@@ -1,5 +1,6 @@
 locals {
-  tags = { project = "slotflow", managed_by = "terraform" }
+  tags     = { project = "slotflow", managed_by = "terraform" }
+  operator = coalesce(var.operator_object_id, data.azurerm_client_config.current.object_id)
 }
 
 data "azurerm_client_config" "current" {}
@@ -111,7 +112,7 @@ resource "azurerm_role_assignment" "aks_acr_pull" {
 
 # People who run kubectl (kubelogin): whoever applies Terraform plus aks_admin_object_ids.
 resource "azurerm_role_assignment" "aks_admins" {
-  for_each             = toset(concat([data.azurerm_client_config.current.object_id], var.aks_admin_object_ids))
+  for_each             = toset(concat([local.operator], var.aks_admin_object_ids))
   scope                = azurerm_kubernetes_cluster.main.id
   role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
   principal_id         = each.value

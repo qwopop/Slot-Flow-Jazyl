@@ -45,6 +45,8 @@ variable "budget_monthly_usd" {
 variable "alert_emails" {
   type        = list(string)
   description = "Who receives budget alerts."
+  # Sensitive so `terraform plan` on a public pull request prints "(sensitive value)" instead of the addresses.
+  sensitive = true
 }
 
 variable "github_repository" {
@@ -88,6 +90,8 @@ variable "ingress_ip" {
 # through service endpoints. CI/CD never needs to be listed: it deploys through `az aks command invoke` (ARM API).
 variable "admin_ip_ranges" {
   type = list(string)
+  # Sensitive so `terraform plan` on a public pull request does not print the team's home IPs.
+  sensitive = true
   validation {
     condition     = length(var.admin_ip_ranges) > 0 && alltrue([for r in var.admin_ip_ranges : can(cidrhost(r, 0)) && !endswith(r, "/0")])
     error_message = "List at least one admin CIDR; 0.0.0.0/0 is not allowed."
@@ -98,6 +102,14 @@ variable "admin_ip_ranges" {
 variable "aks_admin_object_ids" {
   type    = list(string)
   default = []
+}
+
+# Entra ID object id of the person who applies Terraform (az ad signed-in-user show --query id -o tsv). Null means
+# "whoever runs Terraform", as before. CI plans set it, so a plan run by the read-only identity does not show the
+# operator's Key Vault and cluster-admin role assignments being replaced.
+variable "operator_object_id" {
+  type    = string
+  default = null
 }
 
 # Resource id of the Terraform state account (bootstrap output `state_storage_account_id`); lets CI read state.
