@@ -1,6 +1,6 @@
 # Product requirements: SlotFlow
 
-Version: 1.1.1
+Version: 1.2.0
 
 Status: living document. Every acceptance criterion names the test that proves it, so this file cannot claim more than the code does. Market evidence (interviews, willingness to pay) is **not** in this file: see `docs/product/`, where each artifact is marked done or todo honestly.
 
@@ -21,10 +21,10 @@ The owner describes the business in one sentence; SlotFlow builds an AI assistan
 
 **In scope (built):** bot creation by chat or one line; price list, FAQ, working hours, knowledge base from files and links (RAG); channels: Telegram, WhatsApp (Cloud API and QR), Instagram, Messenger, email, website widget; appointment booking with free-slot calculation and an iCal feed; lead capture and editing; human handoff and takeover; follow-up messages; owner notifications; analytics and AI cost per reply; integrations: Google Sheets, amoCRM, Bitrix24, outbound webhooks, custom HTTP tools, an MCP server, a public REST API; Excel exports; three interface languages.
 
-**Planned, agency mode lite (#67, #68):** a per-bot switch that hides the "Made with SlotFlow" footer on the website widget (set by the team for pilot agencies); a read-only sign-off link where the business owner approves the price list and business facts, with the dashboard showing "approved", "changed since approval" or "never approved"; an agency plan at 15,000 ₸ per client account in the existing "Join the pilot" pricing section.
+**Planned, agency mode lite (#67, #68):** no SlotFlow branding for pilot agencies: an agency link with a team-issued pilot code opens bot creation without the SlotFlow logo, and that bot's dashboard and website widget hide the SlotFlow header, footer and "Made with SlotFlow"; a read-only sign-off link where the business owner approves the price list and business facts, with the dashboard showing "approved", "changed since approval" or "never approved"; an agency plan at 15,000 ₸ per client account in the existing "Join the pilot" pricing section.
 
 **Cut or changed by the CEO, design and engineering reviews** (`docs/product/ceo-review.md`, `design-review.md`, `eng-review.md`):
-- Hiding branding covers the widget footer only: Instagram and WhatsApp replies never carried SlotFlow branding.
+- Hiding branding covers the bot-creation page, the bot's dashboard and the website widget, which is what the agencies asked for. Instagram and WhatsApp replies never carried SlotFlow branding.
 - The owner approves prices and business facts, not tone or the prompt.
 - Approval does not gate replies: the bot keeps answering after a price change, and the dashboard warns the agency.
 - No agency login, workspace, billing or cross-device "My bots": these would break the no-accounts decision (ADR 0002).

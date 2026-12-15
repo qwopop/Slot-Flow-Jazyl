@@ -32,7 +32,7 @@ Both keep the same features, contracts and tests. Pending remedies not decided h
 ### Reality rows
 
 ```
-REALITY: premise-table     finding  branding exists only in the widget footer, unverified=1 (which logo the agencies meant)  src/components/widget/WidgetChat.tsx:172
+REALITY: premise-table     pass     branding sits in the site header/footer and the widget footer; D1 answered: creation page + site logo  src/app/[lang]/layout.tsx:32
 REALITY: already-done      pass     no sign-off, hide_branding or agency plan exists on main                                  src/server/engine/funnel.ts:8
 REALITY: surface-check     finding  price list is replaced wholesale, so row ids cannot identify an approved list              src/server/admin-api.ts:153
 REALITY: binding-decisions pass     no accounts (ADR 0002) kept; HOLD SCOPE (team)                                            docs/adr/0002-admin-link-no-accounts.md
@@ -77,6 +77,9 @@ Failure in production: an owner opens the link in an old tab after the agency ed
 NEW                                      TEST (type)                        REJECTS
 hide_branding=true hides footer          widget.test.ts (unit)              footer still shown
 hide_branding not settable publicly      admin route test (integration)     customer toggling it
+agency link with valid pilot code         layout test (unit)                 SlotFlow logo on /create
+wrong or missing pilot code              layout test (unit)                 free white-label by editing a URL
+hide_branding dashboard                  layout test (unit)                 SlotFlow header on /bot/[token]
 agency plan stored                       funnel.test.ts (integration)       CHECK violation
 digest stable across PUT prices replace  signoff.test.ts (integration)      false "changed" after same list re-saved
 digest changes on price edit             signoff.test.ts                    stale "approved"

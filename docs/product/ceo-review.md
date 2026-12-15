@@ -6,7 +6,7 @@ gstack ran in degraded mode: its helper scripts (`gstack-plan-reality`, telemetr
 
 ## Plan as accepted
 
-1. Per-bot option to hide SlotFlow branding.
+1. Per-bot option to hide SlotFlow branding. **Widened after D1 was answered:** the bot-creation page, the bot's dashboard and the website widget, all without the SlotFlow logo (see "D1 answered" below).
 2. A read-only link the business owner opens to approve the price list and wording.
 3. An agency pricing section at 15,000 ₸ per client account.
 4. The existing "My bots" list as the agency's client list.
@@ -15,7 +15,7 @@ gstack ran in degraded mode: its helper scripts (`gstack-plan-reality`, telemetr
 
 | # | Finding | Severity | Change to the plan |
 |---|---|---|---|
-| C1 | Instagram and WhatsApp replies carry **no** SlotFlow branding today; the only "Made with SlotFlow" is the website chat widget footer (`src/components/widget/WidgetChat.tsx:172`). | **CRITICAL GAP** (premise) | Scope item 1 becomes: a per-bot `hide_branding` switch for the widget footer only. Before building, ask the 4 agencies which logo they meant (widget, the bot's create page, or the dashboard they show clients). If it is not the widget, item 1 changes and comes back for approval. |
+| C1 | Instagram and WhatsApp replies carry **no** SlotFlow branding today; the only "Made with SlotFlow" is the website chat widget footer (`src/components/widget/WidgetChat.tsx:172`). | **CRITICAL GAP** (premise) | Scope item 1 becomes: a per-bot `hide_branding` switch for the widget footer only. Before building, ask the 4 agencies which logo they meant (widget, the bot's create page, or the dashboard they show clients). If it is not the widget, item 1 changes and comes back for approval. **Answered (D1):** the bot-creation page and the site logo; item 1 widened with the team's approval. |
 | C2 | A fake-door pricing section already exists: Pro 9,900 ₸ ("No Made with SlotFlow link"), Business 24,900 ₸ ("Several bots under one owner") (`src/i18n/dictionaries/en.ts:234-241`). A third, per-account 15,000 ₸ price beside them contradicts both. | **CRITICAL GAP** | Item 3 adds an `agency` plan to the same section rather than a new page, reusing its "Join the pilot" form. The database only accepts `pro` and `business` (`db/migrations/011_funnel.sql:9,22`), so a forward-only migration widens both CHECK constraints. |
 | C3 | Hiding branding is listed as a paid Pro feature, but the plan has no billing. | WARNING | `hide_branding` is set by the team for pilot agencies (admin route), not self-serve, until billing exists. |
 | C4 | The sign-off link has a precedent: the read-only calendar feed token (`projects.calendar_feed_token`, `src/app/api/ical/[token]/route.ts`), which 404s on a wrong token. | OK | Reuse that pattern: a second random token per project, regenerated from the dashboard. |
@@ -128,6 +128,18 @@ Rollback: revert the deploy; the new columns are additive and ignored by old cod
 
 **11 Design.** UI scope exists (approve page, dashboard badge, setting, pricing card). Handed to the design review: [`design-review.md`](design-review.md).
 
+## D1 answered: what "hide branding" now covers
+
+The team asked the 4 agencies on 15 December: they meant **the bot-creation page and the SlotFlow site logo**, not only the widget. Every page under `src/app/[lang]/` (including `/create` and the dashboard at `/bot/[token]`) is wrapped by the site header and footer with the SlotFlow logo (`src/app/[lang]/layout.tsx:32`). The team approved this scope:
+
+| Surface | Today | After |
+|---|---|---|
+| Bot creation (`/create`) | site header and footer with the SlotFlow logo | opened from an **agency link** that carries a pilot code the team issues: no SlotFlow header, footer or logo |
+| The bot's dashboard (`/bot/[token]`) | site header and footer | the bot's `hide_branding` hides them; the business name stands in their place |
+| Website widget | "Made with SlotFlow" footer | hidden by the same `hide_branding` |
+
+The pilot code keeps C3 true: logo-free bots are granted by the team, not by anyone who edits a URL. A bot created from an agency link gets `hide_branding = true`. Tests to add: the layout renders no SlotFlow logo for an agency-link creation and for a `hide_branding` dashboard; a wrong or missing pilot code shows the normal branded page.
+
 ## NOT in scope
 
 - An agency login or workspace (breaks ADR 0002).
@@ -140,6 +152,6 @@ Rollback: revert the deploy; the new columns are additive and ignored by old cod
 
 | ID | Decision | Recommendation | Status |
 |---|---|---|---|
-| D1 | Which logo did the 4 agencies mean? | Ask them before building item 1 | open, owner: team |
+| D1 | Which logo did the 4 agencies mean? | Ask them before building item 1 | **answered 15 Dec:** the bot-creation page and the SlotFlow site logo; scope approved: creation + dashboard + widget |
 | D2 | Does the bot keep answering when prices changed since approval? | Yes, with the dashboard badge | recommended |
 | D3 | Self-serve hide_branding? | No, team-set for pilots until billing | recommended |

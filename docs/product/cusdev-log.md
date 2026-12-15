@@ -4,6 +4,8 @@ Real interviews only (#70). Method and questions: [`cusdev-script.md`](cusdev-sc
 
 **What the price fields mean.** `Accepted price` is what the interviewee said when asked, which is a guess about the future, not evidence (the Mom Test's warning about "would you pay?"). `Price backed by` says whether money or a signed LOI stands behind it: 4 of 18 do, all signed LOIs; nobody has paid yet. Only those count for willingness to pay, as `npm run cusdev:report` already does. `Price condition` marks prices that depend on a feature or situation.
 
+**Confirmed by the team (15 December 2026):** every interview followed [`cusdev-script.md`](cusdev-script.md), past behaviour first and any pitch only at the end; the course accepts agencies and ad freelancers as interviewees, since they answer customers' messages for the businesses; and no client has paid for a pilot yet.
+
 **How the numbers were filled in.** The team's interview notes are copied as written; the `as said` fields keep the interviewee's own words and tenge amounts. The fields the report scores take the conservative reading: the lower end of a range ("~150-200" is logged as 150), "partly" and "mostly" count as answering by hand, a one-time cost is left out of the monthly spend, and USD is the tenge amount divided by 500 (a round planning rate, not a market rate).
 
 Rules (from the script): past behaviour and numbers, not opinions; exact words in quotes; no names or phone numbers (business type and city size only); friends, family and classmates are logged as such and do not count towards the 15.
@@ -439,8 +441,8 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Persona: targeting freelancer, solo, Shymkent
 - Clients: clothing shops, a children's goods store
 - Messengers: Instagram, WhatsApp
-- Messages per day: 30
-- Messages per day as said: "about 100"; later in the call: "maybe 30 on a normal day"
+- Messages per day: 100
+- Messages per day as said: "about 100"; later in the call: "maybe 30 on a normal day". The team clarified on 15 December: about 100 on a work day, about 30 at weekends
 - Answers by hand: yes
 - Answers by hand as said: yes
 - Tool used: WhatsApp Business quick replies
@@ -456,7 +458,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Commitment: time
 - Bot approval needed: no
 - Bot approval as said: no
-- Interview note: the message count ("about 100", then "maybe 30") and the satisfaction ("everything is fine", then a lost sale) changed during the call, after a follow-up question. That question may have led the answer, so the scored fields use the lower count and the first answer ("happy").
+- Interview note: the two message counts are work days (about 100) and weekends (about 30), as the team clarified. The satisfaction answer still changed during the call ("everything is fine", then a lost sale), so the scored field keeps the first answer ("happy").
 - Quotes: "Вообще нормально справляемся… ну, кроме распродаж."
 
 ### Interview 18

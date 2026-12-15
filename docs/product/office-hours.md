@@ -35,7 +35,7 @@ From the 18 interviews (all strangers, 10-15 December 2026):
 
 `npm run cusdev:report` on that log: Pain OK (18), Gap OK (1 happy tool user), Willingness to pay OK (4 signed LOIs at $10 or more, just above the gate of 3), **Trust flagged** (10 of 18 want approval). See "Premises" for how the trust flag is read.
 
-After the interviews the team offered a free trial. Team's answer: "we simply offered the chance to try the product for free and create one's own assistants, following an initial test interview", and "14+ interviewed and built a bot". That is **activation, founder-reported**: the bots exist, but how many answer real customers is not measured yet.
+After the interviews the team offered a free trial. Team's answer: "we simply offered the chance to try the product for free and create one's own assistants, following an initial test interview", and "14+ interviewed and built a bot". That is **activation, founder-reported**: the bots exist, but how many answer real customers is not measured yet. The team's answer on 15 December: "when they tested it they told me like yes everything is working", which is testers' feedback, not a count of live bots.
 
 ## Status quo
 

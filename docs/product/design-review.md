@@ -91,7 +91,7 @@ No `DESIGN.md`. Everything reuses existing components and Tailwind classes; noth
 | DR2 | Where the agency plan goes | Full-width row under the three cards | pending team |
 | DR3 | Does the approve page show any SlotFlow mark? | None; only the business name (supports the white-label ask) | pending team |
 | DR4 | "Something is wrong" action | Opens WhatsApp to the agency contact set in the sign-off panel; hidden if none | pending team |
-| D1 (CEO) | Which logo the agencies meant | Ask them first | open |
+| D1 (CEO) | Which logo the agencies meant | Ask them first | **answered:** creation page and site logo; see `ceo-review.md`, "D1 answered" |
 
 ## NOT in scope
 
@@ -109,4 +109,4 @@ Generated mockups (designer unavailable), agency logo upload, custom colours per
 | 6 Responsive and a11y | 2 | 8 |
 | 7 Decisions | unscored | 4 pending, 1 open |
 
-Overall: **3/10 → 8/10** once DR1-DR4 are approved. Not 10: no mockups were rendered, and D1 may change the branding item.
+Overall: **3/10 → 8/10** once DR1-DR4 are approved. Not 10: no mockups were rendered, and the logo-free creation page and dashboard (D1, answered after this review) still need their own wireframes: the business name replaces the SlotFlow logo in the header, and nothing links back to slotflow.kz.
