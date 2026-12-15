@@ -4,6 +4,16 @@ Session run on 15 December 2026 with the team, following garrytan/gstack `office
 
 Status: **APPROVED** (approach A, chosen by the team).
 
+## What changed in our framing
+
+| Before office hours | After |
+|---|---|
+| Buyer: the small-business owner (PRD section 1) | Buyer: the agency or ad freelancer, per client account; the owner approves prices |
+| Pitch: a free AI assistant for any business | An after-hours lead answerer for agencies' ad clients |
+| Pricing: fake-door Pro 9,900 ₸ and Business 24,900 ₸ | About 15,000 ₸ per client account, the median accepted price |
+| "Many people created bots" counted as demand | Only the 2 paid months and 4 LOIs count as demand; bot creation is activation |
+| Approval treated as a reason to pivot to draft-and-approve | A one-time price sign-off per client |
+
 ## Problem statement
 
 Marketing agencies and ad freelancers in Kazakhstan run Instagram and WhatsApp ads for small businesses and are paid for leads. The leads arrive as messages, most of them in the evening and at weekends, mixed Russian and Kazakh, asking about prices. Nobody answers them fast enough, the lead goes cold, and the business owner blames the agency for "junk leads". The tools they use today either show a button menu, only understand Russian, or invent prices.
