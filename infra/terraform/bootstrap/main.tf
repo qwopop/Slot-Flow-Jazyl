@@ -10,13 +10,15 @@ terraform {
 
 provider "azurerm" {
   features {}
+  # Shared keys are off on the state account, so the provider must use Entra ID for the storage data plane.
+  storage_use_azuread = true
   subscription_id = var.subscription_id
 }
 
 variable "subscription_id" { type = string }
 variable "location" {
   type    = string
-  default = "westeurope"
+  default = "swedencentral"
 }
 
 resource "random_string" "suffix" {

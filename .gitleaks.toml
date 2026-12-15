@@ -10,3 +10,9 @@ paths = [
   '''tests/meta-messaging\.test\.ts''',
   '''tests/whatsapp\.test\.ts''',
 ]
+
+# Placeholder that lets Terraform plan before the domain exists (infra/terraform/versions.tf). It is not a token;
+# only this exact string is allowed, so a real Cloudflare token is still caught.
+regexes = [
+  '''unused_until_the_domain_is_bought_000000''',
+]
