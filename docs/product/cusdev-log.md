@@ -2,7 +2,7 @@
 
 Real interviews only (#70). Method and questions: [`cusdev-script.md`](cusdev-script.md). 18 interviews with strangers, 10-15 December 2026 (#70). All 18 are marketing agencies or ad freelancers who run ads and answer messages for small businesses, not the business owners themselves. Do not add an example or a placeholder entry here: `npm run cusdev:report` counts every `### Interview` block below, and the synthesis is built from this file.
 
-**What the price fields mean.** `Accepted price` is what the interviewee said when asked, which is a guess about the future, not evidence (the Mom Test's warning about "would you pay?"). `Price backed by` says whether money or a signed LOI stands behind it: 4 of 18 do, all signed LOIs; nobody has paid yet. Only those count for willingness to pay, as `npm run cusdev:report` already does. `Price condition` marks prices that depend on a feature or situation.
+**What the price fields mean.** `Accepted price` is what the interviewee said when asked, which is a guess about the future, not evidence (the Mom Test's warning about "would you pay?"). `Price backed by` says whether money or a signed LOI stands behind it: 4 of 18 do, all signed LOIs; `LOI terms` records what each letter names, as the team reported it on 15 December 2026 (every LOI price is per client account per month; the letters together name 9-21 client accounts); nobody has paid yet. Only those count for willingness to pay, as `npm run cusdev:report` already does. `Price condition` marks prices that depend on a feature or situation.
 
 **Confirmed by the team (15 December 2026):** every interview followed [`cusdev-script.md`](cusdev-script.md), past behaviour first and any pitch only at the end; the course accepts agencies and ad freelancers as interviewees, since they answer customers' messages for the businesses; and no client has paid for a pilot yet.
 
@@ -130,6 +130,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Accepted price per month (USD): 16
 - Accepted price per month as said (KZT): 8,000
 - Price backed by: loi
+- LOI terms (team report, 15 December 2026): 8,000 ₸ per client account per month; 2-3 client accounts named
 - Commitment: loi
 - Bot approval needed: no
 - Bot approval as said: no
@@ -229,6 +230,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Accepted price per month (USD): 50
 - Accepted price per month as said (KZT): 25,000
 - Price backed by: loi
+- LOI terms (team report, 15 December 2026): 25,000 ₸ per client account per month; 2-5 client accounts named
 - Commitment: loi
 - Bot approval needed: yes
 - Bot approval as said: yes (factory owner)
@@ -352,6 +354,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Accepted price per month (USD): 60
 - Accepted price per month as said (KZT): 30,000
 - Price backed by: loi
+- LOI terms (team report, 15 December 2026): 30,000 ₸ per client account per month; 3-5 client accounts named
 - Commitment: loi
 - Bot approval needed: yes
 - Bot approval as said: yes (store owner, who wants to approve price ranges)
@@ -480,6 +483,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Accepted price per month (USD): 40
 - Accepted price per month as said (KZT): 20,000 per client, as long as the agency can resell it under its own service
 - Price backed by: loi
+- LOI terms (team report, 15 December 2026): 20,000 ₸ per client account per month, only if resold under the agency's own service brand; 2-3 client accounts named, up to 5-8
 - Price condition: only if the agency can resell it under its own service
 - Commitment: loi
 - Bot approval needed: yes
