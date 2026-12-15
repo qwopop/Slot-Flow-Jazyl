@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeSql, sql } from "@/server/db";
 import { POST as postEvent } from "@/app/api/events/route";
 import { POST as postPilot } from "@/app/api/pilot/route";
@@ -16,6 +16,7 @@ const json = (url: string, body: unknown, ip = "9.9.9.9") => new Request(`https:
 
 describe("acquisition funnel and pricing intent (#38, #39, #40)", () => {
   beforeEach(resetDb);
+  afterEach(() => vi.useRealTimers());
 
   it("stores landing views and pricing clicks and reports intent per plan and source", async () => {
     await recordBrowserEvent({ event: "landing_view", visitorId: V(1), utm: { source: "instagram", medium: "cpc" } });
@@ -113,6 +114,9 @@ describe("acquisition funnel and pricing intent (#38, #39, #40)", () => {
   });
 
   it("rate limits the event beacon per IP", async () => {
+    // The limiter's windows are aligned to the clock; pin the clock inside one so the loop never crosses hh:mm:00 (#204).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T12:00:30Z"));
     let last = 200;
     for (let i = 0; i < 62; i++) last = (await postEvent(json("/api/events", { event: "landing_view" }, "7.7.7.7"))).status;
     expect(last).toBe(429);
@@ -130,6 +134,9 @@ describe("acquisition funnel and pricing intent (#38, #39, #40)", () => {
   });
 
   it("limits pilot requests to five an hour per IP", async () => {
+    // Same as the beacon test, for the hourly window (#204).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T12:30:00Z"));
     let last = 200;
     for (let i = 0; i < 6; i++) last = (await postPilot(json("/api/pilot", { plan: "pro", contact: `user${i}@example.kz` }, "8.8.8.8"))).status;
     expect(last).toBe(429);
