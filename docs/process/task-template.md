@@ -1,6 +1,6 @@
 # Task template
 
-The PM writes every issue in this shape before implementation starts. It matches the [feature issue form](../../.github/ISSUE_TEMPLATE/feature.yml).
+The PM writes every issue in this shape before implementation starts. It has the same four sections as the [feature issue form](../../.github/ISSUE_TEMPLATE/feature.yml) (whose "Out of scope / notes" field is the Out of scope section).
 
 ```markdown
 ## Goal
