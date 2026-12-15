@@ -35,12 +35,14 @@ flowchart LR
 
 | Area | Where | Status |
 |---|---|---|
-| Specs: PRD, architecture, data model, OpenAPI, ADRs | `docs/specs/`, `docs/adr/` | done |
-| Product evidence: interview script, competitive teardown, anti-wrapper proof, unit economics | `docs/product/` | written; real interviews, validation proof and gstack outputs still to do by the team |
-| Agent harness: custom skills, orchestrator (graph, phone trigger, FinOps), evals | `.agents/skills/`, `orchestrator/`, `docs/agents/` | built and tested; no real run yet; GitHub skills inventory not started |
+| Specs: PRD, architecture, data model, OpenAPI, ADRs | `docs/specs/`, `docs/adr/` | done (versioned; CI fails on drift) |
+| Product evidence: interview script and log, competitive teardown, anti-wrapper proof, unit economics, fake-door pricing, funnel | `docs/product/` | tooling and documents written; **no real interviews, pilots or users yet**, gstack outputs not produced |
+| Agent harness: custom skills, orchestrator (graph, phone trigger, FinOps), AI On-Call responder, evals | `.agents/skills/`, `orchestrator/`, `docs/agents/` | built and tested; 3 custom and 10 GitHub skills used with evidence ([inventory](docs/agents/SKILLS_INVENTORY.md)); **no real orchestrator run or phone-triggered deploy yet** |
 | Quality gates: CI, lint ratchet, dead code, Semgrep, gitleaks, CodeQL, Trivy | `docs/infra/QUALITY_GATES.md`, `docs/infra/SECURITY_SCANNING.md` | done |
 | Tests: unit and integration (Vitest), red-team, evals, browser E2E (Playwright) | `tests/`, `e2e/`, `docs/infra/E2E.md` | done |
-| Load testing, IaC, Kubernetes, OpenTelemetry, backups, chaos, runbooks | `docs/load-testing/`, `infra/` | not started (deployment work) |
+| Containers, Helm chart, Terraform (Azure AKS), OpenTelemetry stack, backups, runbooks, SLOs | `Dockerfile`, `infra/`, `docs/infra/` | written and rehearsed on a local kind cluster; **not deployed to a public cluster or domain yet** |
+| Load simulator (k6 + browser, 4 personas, 7 tiers) | `load-test/`, `docs/load-testing/` | simulator and load-test mode done; **tiers not run, no `REPORT.md` yet** |
+| Chaos game day, postmortem | `docs/infra/` | not done |
 | Defense deck and infographics | `presentation/` | not started; see `presentation/README.md` |
 
 Every change goes through a labeled GitHub Issue and its commit says `Closes #<n>`. See `CLAUDE.md` for the rules and `docs/agents/ORCHESTRATOR.md` for the agent flow.
