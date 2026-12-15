@@ -12,8 +12,9 @@ Describe your business in one line → get a bot → test it → connect Telegra
 
 | Environment | URL |
 |---|---|
-| Production | not deployed yet |
-| Dev | https://dev.slotflow.kz (AKS, Sweden Central; `/api/ready`) |
+| Production | https://app.slotflow.kz (API: https://api.slotflow.kz; `slotflow.kz` redirects here). SSL Labs A+ |
+| Dev | https://dev.slotflow.kz (AKS, Sweden Central; `/api/ready`), deployed on every merge to `main` |
+| Observability | https://obs.slotflow.kz (Grafana, protected) |
 
 Run it locally in a few minutes: see [Run locally](#run-locally).
 
@@ -36,14 +37,14 @@ flowchart LR
 | Area | Where | Status |
 |---|---|---|
 | Specs: PRD, architecture, data model, OpenAPI, ADRs | `docs/specs/`, `docs/adr/` | done (versioned; CI fails on drift) |
-| Product evidence: interview script and log, competitive teardown, anti-wrapper proof, unit economics, fake-door pricing, funnel | `docs/product/` | tooling and documents written; **no real interviews, pilots or users yet**, gstack outputs not produced |
-| Agent harness: custom skills, orchestrator (graph, phone trigger, FinOps), AI On-Call responder, evals | `.agents/skills/`, `orchestrator/`, `docs/agents/` | built and tested; 3 custom and 10 GitHub skills used with evidence ([inventory](docs/agents/SKILLS_INVENTORY.md)); **no real orchestrator run or phone-triggered deploy yet** |
+| Product evidence: gstack reviews, interview script, log and synthesis, validation proof, competitive teardown, anti-wrapper proof, unit economics, fake-door pricing, funnel | `docs/product/` | 18 Mom Test interviews, gstack office hours and CEO / design / eng reviews, 4 signed LOIs, Track A reference; **nobody has paid yet**, 0 of 3 feedback-to-ship cycles, unit economics still a model |
+| Agent harness: custom skills, orchestrator (graph, phone trigger, FinOps), AI On-Call responder, evals | `.agents/skills/`, `orchestrator/`, `docs/agents/` | built and tested; 3 custom and 11 GitHub skills (gstack included) used with evidence ([inventory](docs/agents/SKILLS_INVENTORY.md)); **no real orchestrator run or phone-triggered deploy yet** |
 | Quality gates: CI, lint ratchet, dead code, Semgrep, gitleaks, CodeQL, Trivy | `docs/infra/QUALITY_GATES.md`, `docs/infra/SECURITY_SCANNING.md` | done |
 | Tests: unit and integration (Vitest), red-team, evals, browser E2E (Playwright) | `tests/`, `e2e/`, `docs/infra/E2E.md` | done |
-| Containers, Helm chart, Terraform (Azure AKS), OpenTelemetry stack, backups, runbooks, SLOs | `Dockerfile`, `infra/`, `docs/infra/` | cluster, registry, database, observability stack and the dev environment are live on Azure AKS behind `dev.slotflow.kz` with automatic TLS and a keyless GitHub Actions deploy; **production, phone alerts, chaos drill and SSL Labs proof still to do** |
-| Load simulator (k6 + browser, 4 personas, 7 tiers) | `load-test/`, `docs/load-testing/` | simulator and load-test mode done; **tiers not run, no `REPORT.md` yet** |
+| Containers, Helm chart, Terraform (Azure AKS), OpenTelemetry stack, backups, runbooks, SLOs | `Dockerfile`, `infra/`, `docs/infra/` | live on Azure AKS: production at `app.slotflow.kz` (manual promote with approval), dev at `dev.slotflow.kz` (every merge), automatic TLS (A+), keyless GitHub Actions deploy, Grafana at `obs.slotflow.kz`; **live phone alert and game day not done yet** |
+| Load simulator (k6 + browser, 4 personas, 7 tiers) | `load-test/`, `docs/load-testing/` | tiers 1K-25K measured on one machine ([REPORT.md](docs/load-testing/REPORT.md)); a workflow runs any tier on dev; **50K-100K and the cluster runs not done yet** |
 | Chaos game day, postmortem | `docs/infra/` | not done |
-| Defense deck and infographics | `presentation/` | not started; see `presentation/README.md` |
+| Defense deck and infographics | `presentation/` | deck (`final_presentation.pdf`, 10 slides) and the three summaries written; rehearsal and real-run evidence still to add ([status](presentation/README.md)) |
 
 Every change goes through a labeled GitHub Issue and its commit says `Closes #<n>`. See `CLAUDE.md` for the rules and `docs/agents/ORCHESTRATOR.md` for the agent flow.
 

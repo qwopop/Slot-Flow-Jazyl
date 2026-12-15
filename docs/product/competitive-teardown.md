@@ -1,13 +1,13 @@
 # Competitive teardown and kill gate
 
-Facts below come from a web search on 2026-12-10 (links at the bottom). Search snippets, not the vendors' live pages, so **re-check each price on the vendor's page before quoting it in the defense**. Where the sources disagreed or showed nothing, it says so. Nothing here is from a customer interview yet.
+Facts below first came from a web search on 2026-12-10. On **2026-12-15** the vendor pages were read again (#69): what was confirmed, changed or could not be read is marked in each cell. Where the sources disagreed or showed nothing, it says so.
 
 ## Three real competitors
 
 | | Wazzup | Chatfuel | Umnico |
 |---|---|---|---|
 | What it is | Connects WhatsApp, Telegram, Instagram, Viber to a CRM; a team inbox | Chatbot builder for Instagram, WhatsApp, Messenger with AI replies | Multi-channel inbox for messengers, charged per connected channel |
-| Pricing (as found) | Per channel per month: Start $15 (50 dialogues), Inbox $30, Pro $45, Max $90 (unlimited); Telegram bot: free tier, Max $45; Instagram: Inbox $30, Max $45. Older listings show per-user prices, so figures conflict | Business $20/month ($18 billed yearly) plus a prepaid wallet; AI billed per token ($2.75 / 1M in, $16.50 / 1M out); WhatsApp at Meta's rate +10%. One analysis estimates $46-76/month AI usage for 1,000 WhatsApp chats | À la carte per integration (Telegram bot about $6.50, Viber bot $13 per month in one guide), extra operator seats; discounts up to 50% for long terms. No separate price found for an AI bot |
+| Pricing | Per channel per month: Start $15 (50 dialogues), Inbox $30, Pro $45, Max $90 (unlimited); Telegram bot: free tier, Max $45; Instagram: Inbox $30, Max $45. **Not re-checked on 15 Dec: the vendor page refused the request (403)** | **Re-checked 15 Dec on chatfuel.com/pricing:** Business S US$18/month billed yearly (US$216/year) with US$20 AI credits a month; **Agency S US$90/month billed yearly (US$1,080/year) for 3 companies**, US$100 AI credits, an agency management dashboard and bulk pricing. Usage beyond credits comes from a prepaid wallet | À la carte per integration (Telegram bot about $6.50, Viber bot $13 per month in one guide), extra operator seats. **Re-checked 15 Dec:** the payment page confirms daily write-off per tariff and up to 50% off for periods longer than a month; the prices themselves load in the browser and were not readable |
 | Onboarding friction | Connect channels and a CRM; 3-day trial reported | 7-day trial reported; the owner builds flows and sets up the AI | Per-channel setup; reviews call the AI bot early-stage and slow to set up |
 | Retention hooks | CRM integrations, per-channel subscriptions | Wallet and flows built by the owner (switching cost) | Inbox the team lives in |
 | Unit economics visible to us | Revenue is per channel, so cost grows with channels, not with AI usage (AI is not their core) | AI cost passed to the customer at a markup, so they carry no margin risk but the customer sees usage bills | Per-integration revenue; AI is a rule-based flow builder per one review |
@@ -17,7 +17,19 @@ Facts below come from a web search on 2026-12-10 (links at the bottom). Search s
 
 - The pieces exist separately (inbox, flow builder, CRM connector). The gap we bet on is **an AI that is configured by describing the business, answers in Kazakh/Russian/English, and books and syncs to the CRM, all in one**. We have not verified that no competitor offers this; we only looked at three.
 - Price anchors: channel inboxes cost $6-$90 per channel per month; a builder is about $20 plus usage. Our modeled cost is about $2-3 per active business per month (`unit-economics.md`, assumptions unverified), so a price in the $10-30 range is plausible against these anchors. Pricing is **not decided**.
-- Not researched: Kazakhstan-local players and Meta's own built-in business AI. Those are the likeliest real threats and must be added before the defense.
+- **Chatfuel already sells to agencies** (Agency S, 3 client companies for US$90 a month, about US$30 per company). That is our wedge's closest priced competitor: our answer is Kazakh and Russian answers grounded in the business's own approved prices, booking, and white-label for the agency (`office-hours.md`).
+- Meta's own built-in business AI is still not researched.
+
+## Kazakhstan players (#69)
+
+| | YCLIENTS / Altegio | Dikidi | Local AI sales bot |
+|---|---|---|---|
+| What it is | Online booking and CRM for salons and clinics; YCLIENTS in Russia and Kazakhstan, Altegio its international brand. **Read 15 Dec on alteg.io/en/pricing:** WhatsApp, SMS, email and push reminders, an integrations hub with messengers, and "Connect Claude, ChatGPT or your own agent – it books, reschedules and reports" | Online booking for beauty and service businesses, listed in the issue as a Kazakhstan player; its home page was read on 15 Dec but its feature list was not checked | Named by an interviewee as the tool in use (interview #16 in `cusdev-log.md`); product name not recorded |
+| Pricing | Prices are localised by the visitor's country: the page served Hungarian forints (from 4,280 Ft a month on a 12-month term, 7,490 Ft for one month), so **no Kazakhstan price yet**. yclients.com redirects to a Russian domain this session cannot reach | Home page read on 15 Dec; the tariffs load in the browser, so **no price yet** | Unknown |
+| Threat to SlotFlow | High for booking: they own the calendar and now let an outside AI agent book in it. They do not answer customers by themselves | Booking only, no AI answers found | Direct: same promise in the same market |
+| Where SlotFlow is different | Answers and sells in the chat before the booking; could plug into their calendar rather than replace it | Same | Unknown until the team names it; ask interviewee #16 |
+
+**Still to do:** Kazakhstan prices for YCLIENTS and Dikidi from a browser in Kazakhstan, and the name of the local AI sales bot.
 
 ## Kill / pivot criteria (set before the interviews)
 
@@ -32,6 +44,10 @@ Facts below come from a web search on 2026-12-10 (links at the bottom). Search s
 If CusDev invalidates the idea, the pivot and the reason go into `cusdev-synthesis.md`, and the changed spec into `docs/specs/PRD.md`.
 
 ## Sources
+
+- TrustMRR, ConvertLabs (reference product, read 2026-12-15): https://trustmrr.com/startup/convertlabs
+- Chatfuel pricing (read 2026-12-15): https://chatfuel.com/pricing
+- Altegio pricing (read 2026-12-15): https://alteg.io/en/pricing ; Dikidi: https://dikidi.net/
 
 - Wazzup price plans: https://wazzup24.com/help/payment-en/price-plans-en/ , overview: https://wazzup24.com/
 - Chatfuel plans and pricing: https://chatfuel.com/docs/billing/chatfuel-plans-and-pricing , SDK pricing: https://sdk.chatfuel.com/pricing

@@ -10,8 +10,8 @@ Deliverables for Part 1 (Product). Nothing here is generated or invented: each f
 | `outreach-kit.md` | ICP, tracked links, ru/kk/en drafts, tracking table for the 100 messages | ready, nothing sent (#73) |
 | `ship-cycles.md` | the 3 feedback-to-ship cycles under 24 h | table ready, 0 cycles (#77) |
 | `cusdev-synthesis.md` | top 3 validated pains, invalidated assumptions, spec changes | done (#71): buyer pivot to agencies; nobody has paid yet |
-| `validation-proof.md` | >= 3 AI-era demand / willingness-to-pay proofs | todo |
-| `competitive-teardown.md` | 3 real competitors + kill/pivot criteria | written (#28) from web search, re-verify prices; local KZ players not yet covered |
+| `validation-proof.md` | >= 3 AI-era demand / willingness-to-pay proofs | written (#74): anti-wrapper and 4 LOIs done; fake-door numbers to be filled from production |
+| `competitive-teardown.md` | 3 real competitors + kill/pivot criteria | written (#28); Chatfuel and Umnico re-checked on vendor pages and Kazakhstan players added (#69); KZ prices for YCLIENTS and Dikidi still open |
 | `anti-wrapper.md` | Kill-the-Prompt proof: why a pasted prompt is not the product | written (#25); to be confirmed in interviews |
 | `unit-economics.md` | cost per active user at 1K / 10K / 100K vs. ARPU | model written; assumptions unverified, replace with pilot data (`scripts/unit-economics.mts`) |
 | `../../CHANGELOG.md` | public changelog (< 24h feedback-to-ship) | started |
