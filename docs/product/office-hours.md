@@ -25,10 +25,10 @@ From the 18 interviews (all strangers, 10-15 December 2026):
 | Signal | Count | Where |
 |---|---|---|
 | Answer messages by hand, at least in part | 18 of 18 | every interview |
-| Unhappy with the tool they use now | 17 of 18 | all but #17, who was happy until telling the story |
-| Lost-customer story about evenings or weekends | 9 of 18 | e.g. #1 Nauryz promo, about 40 unanswered DMs |
-| Bot that misunderstood or invented a price | 5 of 18 | #5: the bot quoted 25,000 ₸ for a 45,000 ₸ service |
-| Bot that cannot see the calendar or stock | 3 of 18 | #10 pharmacies, #16 double booking |
+| Unhappy with the tool they use now | 16 of 18 | #17 said "everything is fine" until telling the story; #18 uses no tool |
+| Lost a customer to a slow or missing answer | 10 of 18 | #1, #2, #4, #6, #8, #9, #13, #14, #17, #18; in the evening or at a weekend: 5 (#2, #4, #9, #14, #17) |
+| Existing automation answered wrongly or not at all | 7 of 18 | #1 menu, #5 invented price, #6 "скоро ответим", #7 wrong messenger, #11 Russian only, #15 robot call, #16 double booking |
+| Needs a live calendar or stock check | 2 of 18 | #10 pharmacies, #16 double booking |
 | **Paid** for a pilot month | **0** | #5 and #14 were first logged as paid; the team corrected this on 15 December: they agreed to a pilot but have not paid |
 | Signed a letter of intent | 4 | #4, #8, #13, #18 |
 | Time (pilot or weekly call) / intro / nothing | 9 / 3 / 2 | the 9 include #5 and #14 |
@@ -60,7 +60,7 @@ Team's answer to "what surprised you?": "an agency built 3 bots, one per client,
 ## Premises (team: "All five hold")
 
 1. The buyer is the agency or freelancer; the business owner approves prices and wording (10 of 18).
-2. They pay for fast after-hours answers to ad leads (9 of 18). Accounts under about 30 messages a day will not pay (#9, #12, #17).
+2. They pay for fast answers to ad leads, above all after hours (10 of 18 lost a customer to a slow answer; 5 of those in the evening or at a weekend). Accounts under about 30 messages a day will not pay (#9, #12, #17).
 3. The bot must never invent a price and must understand Kazakh and Russian; being correct beats being clever.
 4. The code already covers most of it (channels, KZ and RU, price list, bookings). Missing for agencies: one place for all client bots, hidden SlotFlow branding, business sign-off on prices and wording, per-client billing at about 15,000 ₸.
 5. The 4 signed LOIs are the only demand evidence; nobody has paid yet. Building a bot in a free trial is only activation.

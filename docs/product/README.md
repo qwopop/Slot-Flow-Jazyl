@@ -4,12 +4,12 @@ Deliverables for Part 1 (Product). Nothing here is generated or invented: each f
 
 | File | Purpose | Status |
 |---|---|---|
-| `office-hours.md`, `ceo-review.md`, `design-review.md`, `eng-review.md` | gstack validation outputs + what was cut or changed | todo |
+| `office-hours.md`, `ceo-review.md`, `design-review.md`, `eng-review.md` | gstack validation outputs + what was cut or changed | done (#67, #68), with the team's real answers; gstack ran without its helper scripts |
 | `cusdev-script.md` | non-leading Mom Test interview guide | done (#14) |
-| `cusdev-log.md` | anonymized notes from >= 15 real target-user interviews | format ready, **0 entries**; `npm run cusdev:report` scores it against the kill gate (#110) |
+| `cusdev-log.md` | anonymized notes from >= 15 real target-user interviews | **18 entries** (#70), all agencies and ad freelancers; `npm run cusdev:report` scores it against the kill gate (#110) |
 | `outreach-kit.md` | ICP, tracked links, ru/kk/en drafts, tracking table for the 100 messages | ready, nothing sent (#73) |
 | `ship-cycles.md` | the 3 feedback-to-ship cycles under 24 h | table ready, 0 cycles (#77) |
-| `cusdev-synthesis.md` | top 3 validated pains, invalidated assumptions, spec changes | todo |
+| `cusdev-synthesis.md` | top 3 validated pains, invalidated assumptions, spec changes | done (#71): buyer pivot to agencies; nobody has paid yet |
 | `validation-proof.md` | >= 3 AI-era demand / willingness-to-pay proofs | todo |
 | `competitive-teardown.md` | 3 real competitors + kill/pivot criteria | written (#28) from web search, re-verify prices; local KZ players not yet covered |
 | `anti-wrapper.md` | Kill-the-Prompt proof: why a pasted prompt is not the product | written (#25); to be confirmed in interviews |
