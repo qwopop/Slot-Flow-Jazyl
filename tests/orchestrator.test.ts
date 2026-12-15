@@ -1,17 +1,19 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Agent, AgentReply } from "../orchestrator/agents";
 import { parseJson } from "../orchestrator/agents";
 import type { Checks } from "../orchestrator/checks";
+import { commandDeployDev, devUrlFromOutput } from "../orchestrator/deploy";
 import { renderFinOps, summarize } from "../orchestrator/finops";
 import { assertAgentBranch, branchName, GitCli } from "../orchestrator/git";
 import type { Git } from "../orchestrator/git";
 import type { GitHub } from "../orchestrator/github";
 import { GRAPH, approveRun, graphMermaid } from "../orchestrator/nodes";
 import type { Deps } from "../orchestrator/nodes";
-import { geminiTranscriber, handlePhoneUpdate, summary } from "../orchestrator/phone";
+import { geminiTranscriber, handlePhoneUpdate, MAX_VOICE_BYTES, SECRET_PATTERN, summary, TelegramTransport } from "../orchestrator/phone";
+import { PhoneState } from "../orchestrator/phone-state";
 import type { PhoneDeps, TgUpdate } from "../orchestrator/phone";
 import { approve, resumeRun, startRun } from "../orchestrator/run";
 import { RunStore } from "../orchestrator/store";
@@ -535,12 +537,17 @@ describe("agent output parsing", () => {
 });
 
 describe("phone pipeline", () => {
-  const upd = (chat: number, m: Partial<NonNullable<TgUpdate["message"]>>): TgUpdate => ({ update_id: 1, message: { message_id: 1, chat: { id: chat }, ...m } });
+  let nextId = 1;
+  const upd = (chat: number, m: Partial<NonNullable<TgUpdate["message"]>>): TgUpdate => {
+    const id = nextId++;
+    return { update_id: id, message: { message_id: id, chat: { id: chat, type: "private" }, from: { id: chat }, ...m } };
+  };
   const mkPhone = (over: Partial<PhoneDeps> = {}) => {
     const sent: string[] = [];
     const started: string[] = [];
     const d: PhoneDeps = {
       allowedChats: new Set(["42"]),
+      state: new PhoneState(),
       send: async (_c, t) => void sent.push(t),
       downloadVoice: async () => ({ buf: Buffer.from("ogg"), mime: "audio/ogg" }),
       transcribe: async () => "add a csv export of bookings please",
@@ -628,6 +635,145 @@ describe("phone pipeline", () => {
     expect(summary(s)).toContain("$1.23");
   });
 
+  it("in a group chat obeys only the listed users, and refuses groups when no user is listed (#62)", async () => {
+    const group = (from: number) => ({ ...upd(-500, { text: request }), message: { ...upd(-500, { text: request }).message!, chat: { id: -500, type: "group" }, from: { id: from } } });
+    const noUsers = mkPhone({ allowedChats: new Set(["-500"]) });
+    await handlePhoneUpdate(group(42), noUsers.d);
+    expect(noUsers.sent).toEqual([]);
+    expect(noUsers.started).toEqual([]);
+
+    const listed = mkPhone({ allowedChats: new Set(["-500"]), allowedUsers: new Set(["42"]) });
+    await handlePhoneUpdate(group(7), listed.d); // a group member who is not on the list
+    expect(listed.started).toEqual([]);
+    expect(listed.sent).toEqual([]);
+    await handlePhoneUpdate(group(42), listed.d);
+    expect(listed.started).toEqual([request]);
+  });
+
+  it("refuses a request that contains a credential before any model, issue or run sees it (#62)", async () => {
+    const { d, sent, started } = mkPhone();
+    await handlePhoneUpdate(upd(42, { text: "add an export, the key is sk-abcdefghijklmnopqrstuvwxyz123456" }), d);
+    expect(started).toEqual([]);
+    expect(gh.issues).toHaveLength(0);
+    expect(sent.at(-1)).toContain("password or a key");
+
+    const voice = mkPhone({ transcribe: async () => "please use password: hunter2 for the admin" });
+    await handlePhoneUpdate(upd(42, { voice: { file_id: "f" } }), voice.d);
+    expect(voice.started).toEqual([]);
+    expect(voice.sent.at(-1)).toContain("password or a key");
+  });
+
+  it("the credential pattern catches common key shapes and leaves ordinary requests alone", () => {
+    for (const bad of ["ghp_" + "a".repeat(36), "AIza" + "b".repeat(35), "123456789:" + "c".repeat(35), "-----BEGIN OPENSSH PRIVATE KEY-----", "api_key=abc", "xoxb-" + "1".repeat(20)]) expect(SECRET_PATTERN.test(bad), bad).toBe(true);
+    for (const ok of [request, "add a CSV export of bookings please", "let customers reset their password by email"]) expect(SECRET_PATTERN.test(ok), ok).toBe(false);
+  });
+
+  it("refuses a request over 4000 characters, and a voice note over 20 MB without downloading it", async () => {
+    const { d, sent, started } = mkPhone();
+    await handlePhoneUpdate(upd(42, { text: "add ".repeat(1001) }), d);
+    expect(started).toEqual([]);
+    expect(sent.at(-1)).toContain("too long");
+    let downloaded = false;
+    const big = mkPhone({ downloadVoice: async () => { downloaded = true; return { buf: Buffer.from(""), mime: "audio/ogg" }; } });
+    await handlePhoneUpdate(upd(42, { voice: { file_id: "f", file_size: MAX_VOICE_BYTES + 1 } }), big.d);
+    expect(downloaded).toBe(false);
+    expect(big.sent.at(-1)).toContain("over 20 MB");
+  });
+
+  it("does not start a second run for a message Telegram delivers again after a restart", async () => {
+    const { d, sent, started } = mkPhone();
+    const u = upd(42, { text: request });
+    await handlePhoneUpdate(u, d);
+    await handlePhoneUpdate(u, d);
+    expect(started).toEqual([request]);
+    expect(gh.issues).toHaveLength(1);
+    expect(sent.at(-1)).toContain("already handled");
+  });
+
+  it("runs one request at a time and says so to a second one", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const { d, sent, started } = mkPhone({
+      start: async (input, onStep) => {
+        started.push(input.request);
+        await gate;
+        return startRun(input, mkDeps(new ScriptedAgent(goodScript())), { store, onStep });
+      },
+    });
+    const first = handlePhoneUpdate(upd(42, { text: request }), d);
+    await new Promise((r) => setImmediate(r));
+    await handlePhoneUpdate(upd(42, { text: "add a PDF export of bookings too" }), d);
+    expect(sent.at(-1)).toContain("already in progress");
+    release();
+    await first;
+    expect(started).toEqual([request]);
+    expect(d.state.busy).toBe(false);
+  });
+
+  it("continues a request with the answer to the intake's clarifying question, and /cancel drops it (#62)", async () => {
+    const clarifyThenApprove = goodScript({ intake: (_p, n) => (n === 1 ? JSON.stringify({ verdict: "clarify", questions: ["Which columns?"] }) : approved) });
+    const agent = new ScriptedAgent(clarifyThenApprove);
+    const { d, sent, started } = mkPhone({ start: async (input, onStep) => { started.push(input.request); return startRun(input, mkDeps(agent), { store, onStep }); } });
+    await handlePhoneUpdate(upd(42, { text: request }), d);
+    expect(sent.at(-1)).toContain("Which columns?");
+    expect(sent.at(-1)).toContain("Reply with the answer");
+    expect(d.state.pending("42")).toBe(request);
+
+    await handlePhoneUpdate(upd(42, { text: "date, client and service" }), d);
+    expect(started[1]).toContain(request);
+    expect(started[1]).toContain("Answer to the clarifying question: date, client and service");
+    expect(d.state.pending("42")).toBeUndefined();
+    expect(sent.at(-1)).toContain("Ready for your review");
+
+    d.state.setPending("42", request);
+    await handlePhoneUpdate(upd(42, { text: "/cancel" }), d);
+    expect(d.state.pending("42")).toBeUndefined();
+  });
+
+  it("names the dev URL that merged work reaches, and reports a failed dev deploy instead of claiming a URL", async () => {
+    const { d, sent } = mkPhone({ devUrl: "https://dev.slotflow.kz" });
+    await handlePhoneUpdate(upd(42, { text: request }), d);
+    expect(sent.at(-1)).toContain("Dev: https://dev.slotflow.kz after the pull request is merged");
+
+    const s = await startRun({ request, source: "cli" }, mkDeps(new ScriptedAgent(goodScript()), new FakeChecks(), { deployDev: async () => { throw new Error("the dev deploy command failed (exit 1)"); } }), { store });
+    expect(s.status).toBe("awaiting_approval");
+    expect(s.preview).toBeNull();
+    expect(gh.prs.at(-1)!.body).toContain("Preview: FAILED (the dev deploy command failed (exit 1))");
+    expect(summary(s, "https://dev.slotflow.kz")).toContain("Dev: deploy FAILED");
+
+    const ok = await startRun({ request, source: "cli" }, mkDeps(new ScriptedAgent(goodScript()), new FakeChecks(), { deployDev: async () => "https://preview.slotflow.kz" }), { store });
+    expect(summary(ok)).toContain("Dev: https://preview.slotflow.kz");
+  });
+
+  it("keeps the offset, handled messages and pending questions in a private file across a restart", () => {
+    const file = join(dir, "phone", "state.json");
+    const a = new PhoneState(file);
+    a.setOffset(41);
+    expect(a.claim("42:1")).toBe(true);
+    a.setPending("42", "add an export");
+    a.busy = true;
+    const b = new PhoneState(file);
+    expect(b.offset()).toBe(42);
+    expect(b.claim("42:1")).toBe(false);
+    expect(b.pending("42")).toBe("add an export");
+    expect(b.busy).toBe(false);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+  });
+
+  it("the Telegram transport refuses unsafe file paths and big files, and never puts the token in an error", async () => {
+    const token = "123456:secret-token";
+    const reply = (result: unknown) => new Response(JSON.stringify({ ok: true, result }));
+    const traversal = new TelegramTransport(token, (async () => reply({ file_path: "../etc/passwd" })) as unknown as typeof fetch);
+    await expect(traversal.downloadVoice("f")).rejects.toThrow("invalid file path");
+    const big = new TelegramTransport(token, (async () => reply({ file_path: "voice/a.oga", file_size: MAX_VOICE_BYTES + 1 })) as unknown as typeof fetch);
+    await expect(big.downloadVoice("f")).rejects.toThrow("over 20 MB");
+    const down = new TelegramTransport(token, (async (url: string) => { throw new TypeError(`fetch failed for ${url}`); }) as unknown as typeof fetch);
+    const err = await down.send("42", "hi").catch((e: Error) => e);
+    expect(String(err)).toContain("request failed");
+    expect(String(err)).not.toContain("secret-token");
+    expect(() => new TelegramTransport("")).toThrow();
+  });
+
   it("the Gemini transcriber sends the audio inline with the key in a header, never in the URL", async () => {
     let seen: { url: string; headers: Record<string, string>; body: string } | undefined;
     const f = (async (url: string, init: RequestInit) => {
@@ -660,5 +806,37 @@ describe("agent FinOps", () => {
     expect(f.retries).toBe(2);
     expect(f.failureRate).toBeCloseTo(1 / 3);
     expect(renderFinOps(f)).toContain("$3.00");
+  });
+});
+
+describe("dev deploy hook (#62)", () => {
+  it("accepts only a https dev or preview URL, never production or plain http", () => {
+    expect(devUrlFromOutput("rolled out\nhttps://dev.slotflow.kz/health ok")).toBe("https://dev.slotflow.kz");
+    expect(devUrlFromOutput("see https://preview.slotflow.kz/")).toBe("https://preview.slotflow.kz");
+    expect(devUrlFromOutput("https://api.dev.slotflow.kz/x")).toBe("https://api.dev.slotflow.kz");
+    expect(devUrlFromOutput("https://app.slotflow.kz")).toBeNull();
+    expect(devUrlFromOutput("http://dev.slotflow.kz")).toBeNull();
+    expect(devUrlFromOutput("")).toBeNull();
+  });
+
+  it("runs the operator's command in the run's worktree with the branch and issue, and reads its URL", async () => {
+    let seen: { command: string; cwd: string; env: NodeJS.ProcessEnv } | undefined;
+    const hook = commandDeployDev("./deploy-dev.sh", "", async (command, o) => {
+      seen = { command, ...o };
+      return "deployed to https://dev.slotflow.kz\n";
+    });
+    const s = { id: "run-1", worktree: "/wt", branch: "ai/7-x", issue: { number: 7, url: "u", labels: [] } } as unknown as RunState;
+    expect(await hook(s)).toBe("https://dev.slotflow.kz");
+    expect(seen?.cwd).toBe("/wt");
+    expect(seen?.env.ORCH_BRANCH).toBe("ai/7-x");
+    expect(seen?.env.ORCH_ISSUE).toBe("7");
+    expect(seen?.env.ORCH_RUN_ID).toBe("run-1");
+  });
+
+  it("falls back to ORCH_DEV_URL, and fails when there is no dev URL or the command fails", async () => {
+    const s = { id: "run-1" } as RunState;
+    expect(await commandDeployDev("x", "https://dev.slotflow.kz", async () => "done")(s)).toBe("https://dev.slotflow.kz");
+    await expect(commandDeployDev("x", "https://app.slotflow.kz", async () => "done")(s)).rejects.toThrow("without a https dev");
+    await expect(commandDeployDev("x", "", async () => { throw Object.assign(new Error("boom TOKEN=abc"), { code: 2 }); })(s)).rejects.toThrow("the dev deploy command failed (exit 2)");
   });
 });

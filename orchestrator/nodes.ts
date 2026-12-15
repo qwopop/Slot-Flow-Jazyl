@@ -227,7 +227,7 @@ function evidence(s: RunState, extra: { specDiff: string; screenshots: string[];
     "",
     "## Agent run",
     `Run \`${s.id}\`, ${s.steps.length} steps, ${s.usage.tokensIn + s.usage.tokensOut} tokens, **$${s.usage.costUsd.toFixed(2)}**.`,
-    s.preview ? `\nPreview: ${s.preview}` : "\nPreview: no dev environment is configured.",
+    s.preview ? `\nPreview: ${s.preview}` : s.previewError ? `\nPreview: FAILED (${s.previewError}).` : "\nPreview: no dev environment is configured.",
     "",
     "---",
     "_Opened by the orchestrator. A human approves and merges._",
@@ -241,7 +241,12 @@ async function deployDev(s: RunState, d: Deps): Promise<NodeResult> {
   const specDiff = await d.git.specDiff(cwd);
   await d.git.commitAll(cwd, `${s.title}\n\nCloses #${s.issue!.number}`);
   await d.git.push(cwd, s.branch!); // only ever the run's own ai/* branch
-  s.preview = d.deployDev ? await d.deployDev(s) : null;
+  try {
+    s.preview = d.deployDev ? await d.deployDev(s) : null;
+  } catch (e) {
+    s.preview = null; // a failed deploy is reported, never claimed; the PR still goes to a human
+    s.previewError = (e as Error).message.slice(0, 300);
+  }
   const pr = await d.github.createPullRequest({ title: s.title!, body: evidence(s, { specDiff, screenshots, repo: d.repo }), head: s.branch!, base: "main" });
   s.pr = pr;
   return { next: "promote", note: `PR #${pr.number}` };
