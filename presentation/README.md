@@ -1,10 +1,10 @@
 # Presentation deliverables
 
-| File | Status | Owner action |
+| File | Status | Still needed |
 |---|---|---|
-| `final_presentation.pdf` | not created | Team writes the 7-minute deck (Part A of the brief). |
-| `product-info.md` | not created | One-page-ish summary of Part 1; fill from `docs/product/` once the interviews exist. Max 3 pages. |
-| `dev-info.md` | not created | Part 2 summary. Must embed an orchestrator run log (`orchestrator/runs/<id>/trace.jsonl`), the linked `phone-triggered` issue, the PR link and phone chat screenshots. **These only exist after a real run** (see `docs/agents/ORCHESTRATOR.md`). |
-| `infra-info.md` | not created | Part 3 summary; depends on the deployment. |
+| `final_presentation.pdf` | not created (#79) | The 7-minute deck in the order of Part A; the demo feature chosen and rehearsed. |
+| `product-info.md` | written (#78) | Fake-door numbers from production; feedback-to-ship cycles once they happen. |
+| `dev-info.md` | written (#66) | A real orchestrator run (`orchestrator/runs/<id>/trace.jsonl`), the `phone-triggered` issue, the PR link and phone chat screenshots (#61, #62). |
+| `infra-info.md` | written (#58) | Cluster load tiers 50K-100K with Grafana screenshots (#55), the game-day postmortem (#56). |
 
-Nothing here is filled with placeholder evidence on purpose: an empty file is honest, an invented screenshot is not.
+Nothing here is filled with placeholder evidence on purpose: an empty section is honest, an invented screenshot is not. Each file says what is still missing.

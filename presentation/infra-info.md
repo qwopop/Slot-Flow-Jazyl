@@ -1,0 +1,106 @@
+# SlotFlow: infrastructure summary (Part 3)
+
+For grading, not for the 7-minute talk. State on 15 December 2026. Sources: `infra/`, `docs/infra/`, `docs/load-testing/REPORT.md`.
+
+## Platform at a glance
+
+```mermaid
+flowchart LR
+    U["Users and messengers<br/>(Telegram, WhatsApp, Instagram webhooks)"] --> CF["Cloudflare<br/>DNS + proxy"]
+    CF --> LB["Azure load balancer"]
+    subgraph AKS["Azure AKS (Sweden Central), Terraform-managed"]
+        T["Traefik ingress<br/>TLS (cert-manager, Let's Encrypt)<br/>rate limits, security headers"]
+        subgraph PROD["namespace slotflow-prod"]
+            W1["web (Next.js)<br/>HPA 2-10"] --> PB1["PgBouncer"] --> DB1[("CloudNativePG<br/>Postgres 16 + pgvector<br/>job queue")]
+            K1["worker<br/>HPA 1-3"] --> PB1
+        end
+        subgraph DEV["namespace slotflow-dev"]
+            W2["web"] --> DB2[("Postgres")]
+            K2["worker"] --> DB2
+        end
+        O["OTel Collector -> Prometheus, Loki, Tempo<br/>Grafana (obs.slotflow.kz)"]
+        AM["Alertmanager"] --> TG["Telegram: team phones<br/>+ AI On-Call packet"]
+    end
+    LB --> T
+    T --> W1
+    T --> W2
+    W1 -. traces, logs, metrics .-> O
+    K1 -. .-> O
+    O --> AM
+    ACR["Azure Container Registry"] --> AKS
+    KV["Azure Key Vault"] -->|External Secrets| PROD
+    GH["GitHub Actions (OIDC, no static keys)"] -->|build, Trivy, push| ACR
+    GH -->|helm via az aks command invoke| AKS
+    K1 --> LLM["LLM providers with fallback<br/>OpenAI, Gemini, OpenRouter, Groq"]
+```
+
+## Domain and TLS
+
+| Host | Role |
+|---|---|
+| `slotflow.kz` | permanent redirect to the app |
+| `app.slotflow.kz` / `api.slotflow.kz` | production (`slotflow-prod`) |
+| `dev.slotflow.kz` | dev, auto-deployed on every merge to `main` |
+| `obs.slotflow.kz` | Grafana |
+
+**SSL Labs A+** for `app.slotflow.kz` on 15 Dec 2026, 15:29 UTC: TLS 1.3, HSTS, HTTP to HTTPS 308 ([`tls-proof.png`](../docs/infra/tls-proof.png)). Certificates come from cert-manager and renew automatically.
+
+## What runs where
+
+| Requirement | How | Where |
+|---|---|---|
+| Cluster and registry | Azure AKS + ACR, an approved equivalent of EKS + ECR (ADR 0008) | `infra/terraform/` |
+| Infrastructure as code | Terraform for network, AKS, ACR, Key Vault, identities, backup storage, budget, Cloudflare DNS; remote state in Azure storage with blob-lease locking | `infra/terraform/` |
+| Kubernetes manifests | One Helm chart; `dev` and `prod` namespaces with quotas; probes on every container; HPA (web 2-10, worker 1-3); PDB `minAvailable: 1`; pre-deploy migration Job | `infra/helm/slotflow/` |
+| Ingress | Traefik: host routing for app, api, dev and obs; per-IP rate limits, body size caps, HSTS, CSP, `X-Content-Type-Options`, `X-Frame-Options`, compression | chart templates |
+| Database | CloudNativePG Postgres 16 + pgvector, PgBouncer pooler per environment, continuous backup with a tested point-in-time restore | `infra/k8s/platform/database/`, [`backup-restore-drill.md`](../docs/infra/backup-restore-drill.md) |
+| Queue | Postgres job queue (`SKIP LOCKED`) in a separate worker, so slow LLM and CRM calls never block HTTP | `src/server/queue.ts`, `src/worker/` |
+| Secrets | Key Vault synced by External Secrets; CI signs in with GitHub OIDC; no keys in git (gitleaks on the full history) | `infra/k8s/platform/secrets/` |
+| Images | Multi-stage Dockerfile, non-root, `.dockerignore`; Trivy blocks critical CVEs with a fix | `Dockerfile`, `.github/workflows/` |
+| CI/CD | Every merge to `main`: build, scan, push, deploy dev with `--atomic` (failed readiness rolls back), smoke check. Prod: manual start and an approval gate | `.github/workflows/deploy.yml` |
+
+## Observability and alerts
+
+- **OpenTelemetry:** traces follow a request from the edge through the API and the database into the job queue and out to external APIs. JSON logs carry `trace_id` with redaction ([`logging.md`](../docs/infra/logging.md)).
+- **Dashboard:** RED and USE dashboard in Grafana ([`dashboards/`](../docs/infra/dashboards/)).
+- **SLOs** ([`SLO.md`](../docs/infra/SLO.md)):
+
+  | SLO | Objective |
+  |---|---|
+  | Availability | 99.5 %, with fast-burn and slow-burn alerts |
+  | p95 latency at the edge | under 1 s |
+  | Reply freshness (oldest due job) | under 2 min |
+  | Worker heartbeat | under 2 min |
+  | Web pods available | at least 1 |
+
+- **Alerts:** Alertmanager sends them to the team's Telegram. The AI On-Call Responder, with read-only access, attaches a diagnosis packet: suspected cause, endpoint, recent deploy diff, suggested rollback ([`oncall-responder.md`](../docs/infra/oncall-responder.md)).
+
+## Load testing (1K -> 100K)
+
+The suite is k6 with weighted personas plus real headless-Chromium users, configurable by tier, ramp, hold and concurrency, with a mock-LLM switch so no provider is billed ([`docs/load-testing/`](../docs/load-testing/)).
+
+| Tier | Requests | API p95 | Errors | LCP p95 | Bot reply p95 | Where |
+|---|---|---|---|---|---|---|
+| 1K | 995 | 17.1 ms | 0 % | 277 ms | 6.9 s | one 4-vCPU machine |
+| 5K | 5,339 | 13.2 ms | 0 % | 242 ms | 7.6 s | one 4-vCPU machine |
+| 10K | 10,799 | 13.1 ms | 0 % | 253 ms | 7.9 s | one 4-vCPU machine |
+| 25K | 27,864 | 14.3 ms | 0 % | 272 ms | 11.4 s | one 4-vCPU machine |
+| 50K-100K | **not run yet** | | | | | cluster run pending |
+
+**Findings so far:** the web and API barely slow down up to 25K, and the database peaked at 22 % of one core. **First bottleneck:** bot reply time, which grows with load because one worker processes the queue. The worker HPA (1-3) and queue concurrency are the first tuning levers.
+
+**Pending (#55, #42):**
+- all 7 tiers on the cluster with the "Load test (dev)" workflow;
+- Grafana screenshots per tier and the HPA replica counts;
+- before and after numbers for each fix.
+
+## Cost
+
+Idle baseline about **$105 a month** (2 nodes, load balancer, registry, disks). The Terraform budget alert is set at $50 against Azure for Students credit ([`finops.md`](../docs/infra/finops.md), a model until the bill arrives).
+
+## Not done yet
+
+- **Chaos game day:** 2 failure scenarios and `docs/infra/postmortem-01.md` (#56).
+- **Edge protection:** WAF rules at Cloudflare (#53).
+- **Terraform:** a `plan` preview posted on PRs (#44).
+- **Phone alerts:** a live alert to the phones (#52).
