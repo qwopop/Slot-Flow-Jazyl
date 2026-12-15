@@ -12,7 +12,7 @@ provider "azurerm" {
   features {}
   # Shared keys are off on the state account, so the provider must use Entra ID for the storage data plane.
   storage_use_azuread = true
-  subscription_id = var.subscription_id
+  subscription_id     = var.subscription_id
 }
 
 variable "subscription_id" { type = string }

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -7,6 +7,8 @@ import { afterAll, describe, expect, it } from "vitest";
 const SKILLS = join(process.cwd(), ".agents/skills");
 const CHANNEL = join(SKILLS, "add-channel/scripts/check-channel.mjs");
 const INTEGRATION = join(SKILLS, "add-integration/scripts/check-integration.mjs");
+const ROUTES = join(SKILLS, "access-reviewer/scripts/review-routes.mjs");
+const TRIAGE = join(SKILLS, "incident-triage/scripts/triage-note.mjs");
 
 function run(script: string, args: string[]) {
   const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
@@ -136,5 +138,81 @@ describe("add-integration/check-integration.mjs", () => {
   it("rejects a missing or malformed name", () => {
     expect(run(INTEGRATION, []).code).toBe(2);
     expect(run(INTEGRATION, ["Bad Name"]).code).toBe(2);
+  });
+});
+
+describe("access-reviewer/review-routes.mjs", () => {
+  it("passes on the repo: every handler is guarded or on the reviewed public list", () => {
+    const r = run(ROUTES, []);
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/`GET \/api\/admin\/\[\.\.\.path\]` \| owner token/);
+    expect(r.out).toMatch(/`POST \/api\/viber\/\[channelId\]` \| webhook signature/);
+    expect(r.out).toMatch(/`GET \/api\/ical\/\[token\]` \| secret token in the URL/);
+    expect(r.out).toContain(" 0 unreviewed");
+  });
+
+  it("fails on a new handler without a guard and names it", () => {
+    const dir = repoCopy();
+    mkdirSync(join(dir, "src/app/api/leak"), { recursive: true });
+    writeFileSync(join(dir, "src/app/api/leak/route.ts"), "export async function GET() {\n  return Response.json(await allLeads());\n}\n");
+    const r = run(ROUTES, ["--root", dir, "--allowlist", join(SKILLS, "access-reviewer/public-routes.json")]);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/`GET \/api\/leak` \| UNREVIEWED/);
+    expect(r.out).toContain(" 1 unreviewed");
+  });
+
+  it("notices when a guard is removed from an existing handler", () => {
+    const dir = repoCopy();
+    edit(dir, "src/app/api/admin/[...path]/route.ts", /const p = await requireProject\(req\);/, "const p = await getProject(path[0]);");
+    const r = run(ROUTES, ["--root", dir, "--allowlist", join(SKILLS, "access-reviewer/public-routes.json")]);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/`DELETE \/api\/admin\/\[\.\.\.path\]` \| UNREVIEWED/);
+  });
+
+  it("fails on an allowlist entry whose handler is gone", () => {
+    const dir = repoCopy();
+    const list = join(dir, "public-routes.json");
+    writeFileSync(list, JSON.stringify({ ...JSON.parse(readFileSync(join(SKILLS, "access-reviewer/public-routes.json"), "utf8")), "GET /api/gone": "old" }));
+    const r = run(ROUTES, ["--root", dir, "--allowlist", list]);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("STALE allowlist entry: GET /api/gone");
+  });
+});
+
+describe("incident-triage/triage-note.mjs", () => {
+  it("every alert's runbook link points at an existing RUNBOOKS.md section", () => {
+    const r = run(TRIAGE, ["--check"]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("ok      SlotflowQueueBacklog -> docs/infra/RUNBOOKS.md#slotflowqueuebacklog");
+    expect(r.out).not.toContain("BROKEN");
+  });
+
+  it("prints a worksheet with the rule and the runbook steps, marked as a drill", () => {
+    const r = run(TRIAGE, ["SlotflowQueueBacklog", "--mode", "drill", "--env", "slotflow-dev", "--started", "2026-12-15T17:40:00Z"]);
+    expect(r.code).toBe(0);
+    expect(r.out.split("\n")[0]).toBe("# TABLETOP DRILL: no live telemetry was read; nothing below is a production observation");
+    expect(r.out).toContain("cnpg_slotflow_queue_oldest_due_seconds");
+    expect(r.out).toContain("- [ ] 3. Scale out");
+    expect(r.out).toContain("`NS=slotflow-dev`");
+    expect(r.out).toContain("humanizeDuration }}"); // the summary's pipe is escaped, so the table keeps its columns
+    expect(r.out).toContain("\\| humanizeDuration");
+  });
+
+  it("names the known alerts for an unknown one, and finds a runbook section that was renamed", () => {
+    const unknown = run(TRIAGE, ["SlotflowNope"]);
+    expect(unknown.code).toBe(1);
+    expect(unknown.out).toContain("SlotflowWorkerStalled");
+    const dir = repoCopy();
+    cpSync(join(process.cwd(), "infra"), join(dir, "infra"), { recursive: true });
+    cpSync(join(process.cwd(), "docs/infra"), join(dir, "docs/infra"), { recursive: true });
+    edit(dir, "docs/infra/RUNBOOKS.md", "### SlotflowWorkerStalled", "### Worker stalled");
+    const r = run(TRIAGE, ["--check", "--root", dir]);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("BROKEN  SlotflowWorkerStalled");
+  });
+
+  it("rejects bad usage", () => {
+    expect(run(TRIAGE, []).code).toBe(2);
+    expect(run(TRIAGE, ["SlotflowDown", "--mode", "rehearsal"]).code).toBe(2);
   });
 });

@@ -26,3 +26,9 @@ body:
     id: notes
     attributes:
       label: Out of scope / notes
+      description: What does not belong in this task, with a link to the follow-up issue it moved to.
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Files or modules to stay inside, libraries to use or avoid, rules that apply (three languages, OpenAPI in the same PR, forward-only migrations). See docs/process/task-template.md.

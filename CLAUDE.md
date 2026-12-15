@@ -27,7 +27,7 @@ npm run dev:all        # web :3000 + worker
 - `src/i18n/dictionaries/` en, kk, ru (all three are required for every user-facing string)
 - `orchestrator/` agent graph (intake → PM → architect → dev → QA → PR) and the phone/Telegram trigger; independent of `src/`, see `docs/agents/ORCHESTRATOR.md`
 - `e2e/` Playwright browser tests (`npm run e2e`, see `docs/infra/E2E.md`)
-- `docs/` specs, product evidence, agent harness, infra, load tests · `.agents/skills/` custom skills
+- `docs/` specs, product evidence, agent harness, infra, load tests; team roles and the commit-to-issue map in `docs/process/` · `.agents/skills/` custom skills
 
 ## Rules
 1. **Issue first.** Every change starts from a labeled GitHub Issue (labels: `product`, `spec`, `feature`, `bug`, `ai-agent`, `skills`, `e2e-test`, `integration-test`, `load-test`, `infra`, `security`, `phone-triggered`, ...). Work on a branch, never push to `main` directly; the PR says `Closes #<n>`.
@@ -38,7 +38,7 @@ npm run dev:all        # web :3000 + worker
 
 ## Conventions
 - Integrations follow one pattern: table(s) + module in `src/server/integrations/` + job type + admin routes in `admin-api.ts` + panel in `IntegrationsTab.tsx` + i18n + tests; lead changes call `leadChanged(projectId, leadId)`.
-- Project skills in `.agents/skills/`: new messenger channel -> `add-channel`; new CRM/spreadsheet integration -> `add-integration`; the pre-PR gate -> `ship-check`. Open the skill before starting; agents rarely find them on their own (`docs/agents/skill-evidence/skill-creator-triggering.md`).
+- Project skills in `.agents/skills/`: new messenger channel -> `add-channel`; new CRM/spreadsheet integration -> `add-integration`; the pre-PR gate -> `ship-check`; a new or changed API route or webhook -> `access-reviewer`; an alert, an outage or a drill -> `incident-triage`. Open the skill before starting; agents rarely find them on their own (`docs/agents/skill-evidence/skill-creator-triggering.md`).
 - Env precedence: `.env.local` overrides `.env`. Do not name functions `use*` unless they are React hooks (lint).
 - Commits: imperative subject, explain why in the body, reference the issue (`Refs #12`).
 
