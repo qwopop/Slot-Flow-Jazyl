@@ -3,7 +3,8 @@
 Deliverables for the 1K -> 100K user simulation (`load-test` label). `GET /health` must not be used as a benchmark.
 
 - Configurable simulator (user tier, ramp-up, arrival rate, weighted personas) combining real browser flows with protocol traffic — done (#54), see [User-interaction simulator](#user-interaction-simulator)
-- `REPORT.md`: all 7 tiers (1K, 5K, 10K, 25K, 50K, 75K, 100K) with VUs, RPS, p50/p95/p99, Web Vitals, error rate, DB load, replicas, cost, plus the bottleneck and tuning log — todo
+- [`REPORT.md`](REPORT.md): all 7 tiers (1K, 5K, 10K, 25K, 50K, 75K, 100K) with VUs, RPS, p50/p95/p99, Web Vitals, error rate, DB load, replicas, cost, plus the bottleneck and tuning log — in progress: the low tiers on one local machine are measured; the cluster runs on dev are not done yet
+- [Running a tier on dev](#running-a-tier-on-dev) from GitHub Actions — ready, not yet run
 
 ## Load-test mode (#37)
 
@@ -104,3 +105,35 @@ value each tier used. Thresholds (failed requests < 1%, per-persona p95, LCP p75
 
 The planning math (`load-test/lib/plan.js`) has no dependencies and is unit-tested in `tests/load-plan.test.ts`.
 Running the tiers and the results are #55; the k6 skill from the skills inventory is #59.
+
+## Running a tier on dev
+
+`.github/workflows/load-test.yml` runs one tier from inside the AKS cluster against `https://dev.slotflow.kz` and
+puts dev back afterwards. Start it from **Actions -> Load test (dev) -> Run workflow** and pick the tier, ramp,
+hold, concurrency and number of real-Chromium visitors. It:
+
+1. reads the release dev is running (`helm status`) and builds the generator image (`Dockerfile` target
+   `loadtest`: the repo with dev dependencies, k6 and Chromium) **from that commit**, so the seeder matches the
+   deployed schema;
+2. runs `helm upgrade --reuse-values -f infra/k8s/kind/values-loadtest.yaml --set loadTest.enabled=true ...`:
+   load-test mode on (mock LLM and fakes for every messenger and CRM), the edge rate limits raised, and the
+   generator Job (`infra/helm/slotflow/templates/loadtest-job.yaml`) started. The Job refuses to run if
+   `LOAD_TEST_MODE` is not `true`, and the chart refuses `loadTest.enabled` on the prod release;
+3. the Job seeds 200 labelled test bots (`niche = 'load-test'`, names `LT n ...`) and runs the tier; the workflow
+   waits, saves the generator log and k6 summary as an artifact, and writes the headline numbers to the run summary;
+4. always rolls dev back to the release that was live before (`helm rollback`), which turns load-test mode off,
+   restores the edge limits and removes the Job.
+
+It shares the `deploy-dev` concurrency group with `deploy.yml`, so a deploy waits for a run and the reverse.
+Grafana panels for the run window are exported by hand from `obs.slotflow.kz`.
+
+Before the first run: dev must be running a commit that contains the `loadtest` Dockerfile target (any deploy of
+`main` after this change), and the node pool needs room for the generator (2 CPU requested, 4 limit). From about
+the 50K tier one generator pod may become the bottleneck: if the summary shows `dropped_iterations`, the run is
+invalid, as the plan in `docs/superpowers/plans/2026-12-12-load-tier-runs.md` says.
+
+Seeded bots stay in the dev database after a run. To remove them:
+
+```sql
+DELETE FROM projects WHERE niche = 'load-test';
+```

@@ -22,3 +22,6 @@ load-testing
 *.log
 Dockerfile
 docker-compose*.yml
+# Seeded test-bot files hold admin tokens; k6 summaries are run output (#55)
+load-test/.tenants*.json
+load-test/results*

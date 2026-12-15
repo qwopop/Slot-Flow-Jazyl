@@ -43,6 +43,22 @@ COPY . .
 RUN npm run build && npm run build:worker \
  && rm -f .next/standalone/.env .next/standalone/.env.production
 
+# ---- loadtest: k6 generator and the test-bot seeder (#55), used only by .github/workflows/load-test.yml ----
+#   docker build --target loadtest -t slotflow-loadtest .
+# Full dev dependencies and sources (the seeder runs the app's own bot-creation code through tsx), k6 and Chromium for
+# k6/browser. Never deployed as a service; the Helm chart starts it as a one-off Job when loadTest.enabled is set.
+FROM ${NODE_IMAGE} AS loadtest
+ARG K6_VERSION=2.4.0
+WORKDIR /app
+RUN apk add --no-cache chromium \
+ && wget -qO- "https://github.com/grafana/k6/releases/download/v${K6_VERSION}/k6-v${K6_VERSION}-linux-amd64.tar.gz" \
+    | tar -xz -C /usr/local/bin --strip-components=1 "k6-v${K6_VERSION}-linux-amd64/k6" \
+ && k6 version
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN chown -R node:node /app
+USER node
+
 # ---- web: Next.js standalone server ----
 FROM ${NODE_IMAGE} AS web
 WORKDIR /app

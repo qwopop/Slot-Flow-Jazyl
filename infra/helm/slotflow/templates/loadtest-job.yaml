@@ -1,0 +1,66 @@
+{{- if .Values.loadTest.enabled }}
+{{- if eq .Values.environment "prod" }}
+{{- fail "loadTest.enabled is refused on the prod release (#55)" }}
+{{- end }}
+# Load-test generator (#55), off by default. The load-test workflow switches it on for one run in dev only:
+# it seeds labelled test bots through the app's own code (ENCRYPTION_KEY and the database come from the same
+# secrets as the worker), runs one k6 tier against the dev site, and prints the k6 summary between markers so
+# the workflow can save it. The app must run with LOAD_TEST_MODE=true (values-loadtest.yaml), which fakes the
+# LLM and every messenger and CRM, so a run never bills an API key or messages a real person.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "slotflow.fullname" . }}-loadtest-{{ .Release.Revision }}
+  labels: {{- include "slotflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: loadtest
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ .Values.loadTest.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {{- include "slotflow.labels" . | nindent 8 }}
+        app.kubernetes.io/component: loadtest
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: k6
+          image: {{ include "slotflow.image" (list . .Values.image.loadtest) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              export K6_BROWSER_EXECUTABLE_PATH="$(command -v chromium-browser || command -v chromium)"
+              test "${LOAD_TEST_MODE:-}" = "true" || { echo "LOAD_TEST_MODE is not true in the app config; refusing to run"; exit 2; }
+              npm run --silent loadtest:seed -- --bots {{ .Values.loadTest.bots }} --history {{ .Values.loadTest.history }} --out /tmp/tenants.json
+              node load-test/run.mjs --tier {{ .Values.loadTest.tier }} --base {{ .Values.loadTest.baseUrl | quote }} \
+                --ramp {{ .Values.loadTest.ramp }} --hold {{ .Values.loadTest.hold }} --concurrency {{ .Values.loadTest.concurrency }} \
+                --max-browser-vus {{ .Values.loadTest.maxBrowserVus }} --tenants /tmp/tenants.json > /tmp/k6.log 2>&1 || status=$?
+              # k6 prints a progress line every second; keep the log short enough to read back through the API.
+              grep -v -E 'running \(|\[ *[0-9]+% *\]' /tmp/k6.log || true
+              echo "=====K6_SUMMARY_BEGIN====="
+              cat load-test/results-{{ .Values.loadTest.tier }}.json || true
+              echo "=====K6_SUMMARY_END====="
+              exit "${status:-0}"
+          env:
+            {{- include "slotflow.commonEnv" . | nindent 12 }}
+            - name: HOME
+              value: /tmp
+            - name: K6_NO_USAGE_REPORT
+              value: "true"
+            - name: K6_BROWSER_HEADLESS
+              value: "true"
+            - name: K6_BROWSER_ARGS
+              value: "no-sandbox"
+          envFrom: {{- include "slotflow.envFrom" . | nindent 12 }}
+          # The generator writes its summary into the working tree; it serves nothing, so its root filesystem
+          # is writable. Everything else keeps the chart's container security context.
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities: { drop: ["ALL"] }
+          resources: {{- toYaml .Values.loadTest.resources | nindent 12 }}
+{{- end }}

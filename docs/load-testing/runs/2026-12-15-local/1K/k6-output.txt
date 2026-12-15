@@ -1,0 +1,688 @@
+
+> slotflow@0.1.0 loadtest
+> node load-test/run.mjs --tier 1K --base http://127.0.0.1:3000 --ramp 120 --hold 300 --max-browser-vus 4
+
+{
+  "tier": "1K",
+  "users": 1000,
+  "concurrent": 50,
+  "rampUpSec": 120,
+  "holdSec": 300,
+  "targetRps": 3.4,
+  "protocolVus": 72,
+  "browserVus": 3,
+  "personas": {
+    "visitor": {
+      "weight": 0.6,
+      "concurrent": 30,
+      "sessionsPerSec": 0.5,
+      "rps": 2,
+      "protocol": {
+        "ratePerSec": 0.45,
+        "preAllocatedVus": 27,
+        "maxVus": 41
+      },
+      "browser": {
+        "ratePerSec": 0.05,
+        "vus": 3
+      }
+    },
+    "customer": {
+      "weight": 0.25,
+      "concurrent": 13,
+      "sessionsPerSec": 0.069,
+      "rps": 0.8,
+      "protocol": {
+        "ratePerSec": 0.069,
+        "preAllocatedVus": 13,
+        "maxVus": 19
+      },
+      "browser": {
+        "ratePerSec": 0,
+        "vus": 0
+      }
+    },
+    "owner": {
+      "weight": 0.1,
+      "concurrent": 5,
+      "sessionsPerSec": 0.021,
+      "rps": 0.3,
+      "protocol": {
+        "ratePerSec": 0.021,
+        "preAllocatedVus": 5,
+        "maxVus": 8
+      },
+      "browser": {
+        "ratePerSec": 0,
+        "vus": 0
+      }
+    },
+    "webhook": {
+      "weight": 0.05,
+      "concurrent": 3,
+      "sessionsPerSec": 0.083,
+      "rps": 0.3,
+      "protocol": {
+        "ratePerSec": 0.083,
+        "preAllocatedVus": 3,
+        "maxVus": 4
+      },
+      "browser": {
+        "ratePerSec": 0,
+        "vus": 0
+      }
+    }
+  }
+}
+
+1K: 1000 users, 50 online at once -> ~3.4 RPS, 72 protocol VUs (max) + 3 browser VUs
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: load-test/k6/main.js
+        output: -
+
+     scenarios: (100.00%) 5 scenarios, 75 max VUs, 8m0s max duration (incl. graceful stop):
+              * browser_visitor: Up to 3 looping VUs for 7m30s over 3 stages (gracefulRampDown: 30s, exec: browserVisitor, gracefulStop: 30s)
+              * customer: Up to 0.07 iterations/s for 7m30s over 3 stages (maxVUs: 13-19, exec: customer, gracefulStop: 30s)
+              * owner: Up to 0.02 iterations/s for 7m30s over 3 stages (maxVUs: 5-8, exec: owner, gracefulStop: 30s)
+              * visitor: Up to 0.45 iterations/s for 7m30s over 3 stages (maxVUs: 27-41, exec: visitor, gracefulStop: 30s)
+              * webhook: Up to 0.08 iterations/s for 7m30s over 3 stages (maxVUs: 3-4, exec: webhook, gracefulStop: 30s)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:13:51Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:14:22Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:14:51Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:14:52Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:15:21Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+time="2026-12-15T14:15:23Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:15:51Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:15:52Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:15:53Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:16:22Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+time="2026-12-15T14:16:22Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+time="2026-12-15T14:16:24Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:16:52Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:16:53Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:16:54Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:17:22Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:17:23Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+time="2026-12-15T14:17:25Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:17:53Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:17:54Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:17:55Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:18:23Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:18:24Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+time="2026-12-15T14:18:26Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:18:54Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:18:55Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:18:56Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:19:24Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:19:25Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+time="2026-12-15T14:19:27Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:19:55Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:19:56Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:19:57Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:20:25Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:20:26Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+time="2026-12-15T14:20:28Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/kk\": navigating to \"http://127.0.0.1:3000/kk\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+time="2026-12-15T14:20:56Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:20:57Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/ru\": navigating to \"http://127.0.0.1:3000/ru\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+time="2026-12-15T14:20:58Z" level=error msg="Uncaught (in promise) navigating page: navigating frame to \"http://127.0.0.1:3000/en\": navigating to \"http://127.0.0.1:3000/en\": timed out after 30s" executor=ramping-vus hint="unhandled script exception" module=browser scenario=browser_visitor source=stacktrace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  █ THRESHOLDS 
+
+    browser_web_vital_fcp
+    ✓ 'p(75)<1800' p(75)=234ms
+
+    browser_web_vital_inp
+    ✓ 'p(75)<200' p(75)=0s
+
+    browser_web_vital_lcp
+    ✓ 'p(75)<2500' p(75)=234ms
+
+    http_req_duration{persona:customer}
+    ✓ 'p(95)<2000' p(95)=24.41ms
+
+    http_req_duration{persona:owner}
+    ✓ 'p(95)<1500' p(95)=21.58ms
+
+    http_req_duration{persona:visitor}
+    ✓ 'p(95)<1500' p(95)=10.38ms
+
+    http_req_duration{persona:webhook}
+    ✓ 'p(95)<1000' p(95)=32.87ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 773     1.646077/s
+    checks_succeeded...: 100.00% 773 out of 773
+    checks_failed......: 0.00%   0 out of 773
+
+    ✓ landing 200
+    ✓ niche 200
+    ✓ widget config 200
+    ✓ webhook 200
+    ✓ message accepted
+    ✓ poll 200
+    ✓ project 200
+    ✓ conversations 200
+    ✓ search 200
+
+    HTTP
+    http_req_duration..............: avg=8.31ms   min=2.49ms med=6.29ms  p(90)=14.48ms  p(95)=17.08ms  p(99)=28.78ms  max=81.61ms 
+      { expected_response:true }...: avg=8.31ms   min=2.49ms med=6.29ms  p(90)=14.48ms  p(95)=17.08ms  p(99)=28.78ms  max=81.61ms 
+      { persona:customer }.........: avg=12.31ms  min=4.36ms med=10.81ms p(90)=16.82ms  p(95)=24.41ms  p(99)=35.79ms  max=81.61ms 
+      { persona:owner }............: avg=11.64ms  min=4.32ms med=10.12ms p(90)=19.5ms   p(95)=21.58ms  p(99)=33.4ms   max=40.24ms 
+      { persona:visitor }..........: avg=5.95ms   min=2.49ms med=5.33ms  p(90)=8.45ms   p(95)=10.38ms  p(99)=15.07ms  max=28.75ms 
+      { persona:webhook }..........: avg=16.18ms  min=9.2ms  med=13.71ms p(90)=24.93ms  p(95)=32.87ms  p(99)=42.15ms  max=50.12ms 
+    http_req_failed................: 0.00%  0 out of 995
+    http_reqs......................: 995    2.118818/s
+
+    EXECUTION
+    dropped_iterations.............: 1      0.002129/s
+    iteration_duration.............: avg=21.6s    min=7.86s  med=19.38s  p(90)=30.96s   p(95)=35.87s   p(99)=41.11s   max=42.27s  
+    iterations.....................: 271    0.577085/s
+    vus............................: 1      min=1         max=19
+    vus_max........................: 52     min=51        max=52
+
+    NETWORK
+    data_received..................: 72 MB  153 kB/s
+    data_sent......................: 201 kB 427 B/s
+
+    BROWSER
+    browser_data_received..........: 19 MB  41 kB/s
+    browser_data_sent..............: 558 kB 1.2 kB/s
+    browser_http_req_duration......: avg=64.64ms  min=3.42ms med=35.73ms p(90)=158.05ms p(95)=172.61ms p(99)=198.09ms max=256.92ms
+    browser_http_req_failed........: 0.00%  0 out of 1170
+
+    WEB_VITALS
+    browser_web_vital_cls..........: avg=0        min=0      med=0       p(90)=0        p(95)=0        p(99)=0        max=0       
+    browser_web_vital_fcp..........: avg=223.17ms min=172ms  med=220ms   p(90)=251.2ms  p(95)=277.2ms  p(99)=330.15ms max=356ms   
+    browser_web_vital_inp..........: avg=0s       min=0s     med=0s      p(90)=0s       p(95)=0s       p(99)=0s       max=0s      
+    browser_web_vital_lcp..........: avg=223.17ms min=172ms  med=220ms   p(90)=251.2ms  p(95)=277.2ms  p(99)=330.15ms max=356ms   
+    browser_web_vital_ttfb.........: avg=14.14ms  min=9.5ms  med=13.8ms  p(90)=17.1ms   p(95)=18.38ms  p(99)=21.15ms  max=21.8ms  
+
+
+
+
+EXIT=0

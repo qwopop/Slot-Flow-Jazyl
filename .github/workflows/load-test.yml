@@ -1,0 +1,182 @@
+name: Load test (dev)
+
+# Runs one load tier (#55) against dev.slotflow.kz from inside the cluster, then puts dev back as it was.
+# Started by hand only: Actions -> Load test (dev) -> Run workflow.
+#
+# 1. Builds the k6 generator image (Dockerfile target "loadtest") from the commit that dev is running.
+# 2. helm upgrade --reuse-values with infra/k8s/kind/values-loadtest.yaml: LOAD_TEST_MODE=true (fake LLM, messengers
+#    and CRMs, so no API key is billed and no person is messaged), raised edge limits, and the generator Job.
+# 3. The Job seeds labelled test bots and runs the tier; its k6 summary is saved as a workflow artifact.
+# 4. Always: helm rollback to the release that was live before, which turns load-test mode off and removes the Job.
+# It shares the "deploy-dev" concurrency group with deploy.yml, so a deploy never lands in the middle of a run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: "User tier"
+        type: choice
+        options: ["1K", "5K", "10K", "25K", "50K", "75K", "100K"]
+        default: "1K"
+      ramp:
+        description: "Ramp-up seconds"
+        default: "300"
+      hold:
+        description: "Hold seconds"
+        default: "600"
+      concurrency:
+        description: "Share of the tier online at once (0.05 = quiet hour)"
+        default: "0.05"
+      max_browser_vus:
+        description: "Real Chromium visitors (Web Vitals)"
+        default: "10"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  ACR: acrslotflow71a5d2
+  RESOURCE_GROUP: rg-slotflow
+  AKS_NAME: aks-slotflow
+  AZURE_CLIENT_ID: fb01569e-f3a3-479e-a8d5-ea3eae63b518
+  AZURE_TENANT_ID: 347fd89f-696a-49ca-9f8b-9724f5750471
+  AZURE_SUBSCRIPTION_ID: 58678312-5f20-42da-bdd5-ea5c6f2b7da4
+  DEV_HOST: dev.slotflow.kz
+  NS: slotflow-dev
+
+jobs:
+  load-test:
+    name: Load tier ${{ inputs.tier }} on dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Validate inputs
+        env:
+          RAMP: ${{ inputs.ramp }}
+          HOLD: ${{ inputs.hold }}
+          CONC: ${{ inputs.concurrency }}
+          BVUS: ${{ inputs.max_browser_vus }}
+        run: |
+          set -euo pipefail
+          [[ "$RAMP" =~ ^[0-9]{1,4}$ && "$HOLD" =~ ^[0-9]{1,4}$ && "$BVUS" =~ ^[0-9]{1,3}$ ]] || { echo "ramp, hold and max_browser_vus must be whole numbers"; exit 1; }
+          [[ "$CONC" =~ ^0?\.[0-9]{1,3}$|^1$ ]] || { echo "concurrency must be between 0 and 1, e.g. 0.05"; exit 1; }
+
+      - name: Find the release dev is running
+        id: live
+        run: |
+          set -euo pipefail
+          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" -o json --command \
+            "helm status slotflow -n $NS -o json")
+          test "$(echo "$out" | jq -r '.exitCode')" = "0"
+          status=$(echo "$out" | jq -r '.logs')
+          revision=$(echo "$status" | jq -r '.version')
+          tag=$(echo "$status" | jq -r '.config.image.tag')
+          [[ "$revision" =~ ^[0-9]+$ && "$tag" =~ ^[0-9a-f]{7,40}$ ]] || { echo "unexpected release state: revision=$revision tag=$tag"; exit 1; }
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "dev runs release $revision, image tag $tag"
+
+      - name: Build the generator image from the commit dev runs
+        env:
+          TAG: ${{ steps.live.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # The seeder runs the app's own bot-creation code, so it must match the deployed schema: build from that commit.
+          git worktree add --detach /tmp/live "$TAG"
+          grep -q " AS loadtest" /tmp/live/Dockerfile || { echo "commit $TAG has no loadtest Dockerfile target; deploy a newer main to dev first"; exit 1; }
+          az acr login --name "$ACR"
+          image="$ACR.azurecr.io/slotflow-loadtest:$TAG"
+          docker build --target loadtest -t "$image" /tmp/live
+          docker push "$image"
+
+      - name: Switch dev to load-test mode and start the generator
+        working-directory: infra
+        env:
+          TIER: ${{ inputs.tier }}
+          RAMP: ${{ inputs.ramp }}
+          HOLD: ${{ inputs.hold }}
+          CONC: ${{ inputs.concurrency }}
+          BVUS: ${{ inputs.max_browser_vus }}
+        run: |
+          set -euo pipefail
+          deadline=$(( RAMP + HOLD + 1800 ))
+          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" --file . -o json --command \
+            "helm upgrade slotflow ./helm/slotflow -n $NS --reuse-values -f ./k8s/kind/values-loadtest.yaml \
+              --set loadTest.enabled=true --set loadTest.tier=$TIER --set loadTest.baseUrl=https://$DEV_HOST \
+              --set loadTest.ramp=$RAMP --set loadTest.hold=$HOLD --set loadTest.concurrency=$CONC \
+              --set loadTest.maxBrowserVus=$BVUS --set loadTest.activeDeadlineSeconds=$deadline \
+              --atomic --wait --timeout 10m")
+          echo "$out" | jq -r '.logs'
+          test "$(echo "$out" | jq -r '.exitCode')" = "0"
+
+      - name: Wait for the run to finish
+        id: run
+        env:
+          LIVE_REVISION: ${{ steps.live.outputs.revision }}
+        run: |
+          set -euo pipefail
+          job="slotflow-loadtest-$(( LIVE_REVISION + 1 ))"
+          echo "job=$job" >> "$GITHUB_OUTPUT"
+          for _ in $(seq 1 140); do
+            sleep 60
+            out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" -o json --command \
+              "kubectl -n $NS get job $job -o jsonpath='{.status.succeeded}/{.status.failed}'")
+            state=$(echo "$out" | jq -r '.logs')
+            echo "$(date -u +%T) $job succeeded/failed: $state"
+            case "$state" in 1/*) echo "result=passed" >> "$GITHUB_OUTPUT"; exit 0;; */1) echo "result=failed" >> "$GITHUB_OUTPUT"; exit 0;; esac
+          done
+          echo "the run did not finish in time"; exit 1
+
+      - name: Save the k6 summary and the generator log
+        if: always() && steps.run.outputs.job != ''
+        env:
+          JOB: ${{ steps.run.outputs.job }}
+          TIER: ${{ inputs.tier }}
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" -o json --command "kubectl -n $NS logs job/$JOB --tail=-1")
+          echo "$out" | jq -r '.logs' > "results/k6-$TIER.log"
+          sed -n '/=====K6_SUMMARY_BEGIN=====/,/=====K6_SUMMARY_END=====/p' "results/k6-$TIER.log" | sed '1d;$d' > "results/summary-$TIER.json"
+          grep -E "http_req_duration|http_req_failed|http_reqs|dropped_iterations|browser_web_vital_(lcp|fcp|inp)|vus_max" "results/k6-$TIER.log" | tee "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-test-${{ inputs.tier }}-${{ github.run_id }}
+          path: results/
+          if-no-files-found: ignore
+
+      - name: Put dev back as it was (load-test mode off)
+        if: always() && steps.live.outputs.revision != ''
+        env:
+          LIVE_REVISION: ${{ steps.live.outputs.revision }}
+        run: |
+          set -euo pipefail
+          current=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" -o json --command \
+            "helm status slotflow -n $NS -o json" | jq -r '.logs' | jq -r '.version')
+          if [ "$current" = "$LIVE_REVISION" ]; then echo "dev is still on release $LIVE_REVISION; nothing to undo"; exit 0; fi
+          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" -o json --command \
+            "helm rollback slotflow $LIVE_REVISION -n $NS --wait --timeout 10m")
+          echo "$out" | jq -r '.logs'
+          test "$(echo "$out" | jq -r '.exitCode')" = "0"
+
+      - name: Fail the workflow if the run failed
+        if: steps.run.outputs.result == 'failed'
+        run: |
+          echo "k6 thresholds failed or the generator errored; see the artifact and the step summary"
+          exit 1
