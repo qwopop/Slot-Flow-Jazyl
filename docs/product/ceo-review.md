@@ -26,7 +26,7 @@ gstack ran in degraded mode: its helper scripts (`gstack-plan-reality`, telemetr
 
 ## Step 0
 
-**0A Premise.** The real problem is ad leads unanswered after hours, which costs the agency its client. The plan addresses that pain only indirectly: the after-hours bot already exists; approach A removes the reasons an agency would not resell it (branding, owner trust, price). Do-nothing cost: the 2 paid pilots and 4 LOIs run on a product that shows another brand and has no sign-off, which is the objection 10 of 18 raised.
+**0A Premise.** The real problem is ad leads unanswered after hours, which costs the agency its client. The plan addresses that pain only indirectly: the after-hours bot already exists; approach A removes the reasons an agency would not resell it (branding, owner trust, price). Do-nothing cost: the 2 agreed pilots and 4 LOIs run on a product that shows another brand and has no sign-off, which is the objection 10 of 18 raised.
 
 **0B Existing code leverage.**
 

@@ -10,8 +10,8 @@ Status: **APPROVED** (approach A, chosen by the team).
 |---|---|
 | Buyer: the small-business owner (PRD section 1) | Buyer: the agency or ad freelancer, per client account; the owner approves prices |
 | Pitch: a free AI assistant for any business | An after-hours lead answerer for agencies' ad clients |
-| Pricing: fake-door Pro 9,900 ₸ and Business 24,900 ₸ | About 15,000 ₸ per client account: the median *stated* price. The 6 prices backed by money or an LOI range from 8,000 to 50,000 ₸ (median 22,500 ₸) |
-| "Many people created bots" counted as demand | Only the 2 paid months and 4 LOIs count as demand; bot creation is activation |
+| Pricing: fake-door Pro 9,900 ₸ and Business 24,900 ₸ | About 15,000 ₸ per client account: the median *stated* price. The 4 prices backed by a signed LOI range from 8,000 to 30,000 ₸ (median 22,500 ₸) |
+| "Many people created bots" counted as demand | Only the 4 signed LOIs count as demand; nobody has paid yet; bot creation is activation |
 | Approval treated as a reason to pivot to draft-and-approve | A one-time price sign-off per client |
 
 ## Problem statement
@@ -29,11 +29,11 @@ From the 18 interviews (all strangers, 10-15 December 2026):
 | Lost-customer story about evenings or weekends | 9 of 18 | e.g. #1 Nauryz promo, about 40 unanswered DMs |
 | Bot that misunderstood or invented a price | 5 of 18 | #5: the bot quoted 25,000 ₸ for a 45,000 ₸ service |
 | Bot that cannot see the calendar or stock | 3 of 18 | #10 pharmacies, #16 double booking |
-| **Paid** for a pilot month | 2 | #5 (clinics, Atyrau), #14 (dental, Semey) |
+| **Paid** for a pilot month | **0** | #5 and #14 were first logged as paid; the team corrected this on 15 December: they agreed to a pilot but have not paid |
 | Signed a letter of intent | 4 | #4, #8, #13, #18 |
-| Time (pilot or weekly call) / intro / nothing | 7 / 3 / 2 | |
+| Time (pilot or weekly call) / intro / nothing | 9 / 3 / 2 | the 9 include #5 and #14 |
 
-`npm run cusdev:report` on that log: Pain OK (18), Gap OK (1 happy tool user), Willingness to pay OK (6 at $10 or more with money or LOI), **Trust flagged** (10 of 18 want approval). See "Premises" for how the trust flag is read.
+`npm run cusdev:report` on that log: Pain OK (18), Gap OK (1 happy tool user), Willingness to pay OK (4 signed LOIs at $10 or more, just above the gate of 3), **Trust flagged** (10 of 18 want approval). See "Premises" for how the trust flag is read.
 
 After the interviews the team offered a free trial. Team's answer: "we simply offered the chance to try the product for free and create one's own assistants, following an initial test interview", and "14+ interviewed and built a bot". That is **activation, founder-reported**: the bots exist, but how many answer real customers is not measured yet.
 
@@ -63,7 +63,7 @@ Team's answer to "what surprised you?": "an agency built 3 bots, one per client,
 2. They pay for fast after-hours answers to ad leads (9 of 18). Accounts under about 30 messages a day will not pay (#9, #12, #17).
 3. The bot must never invent a price and must understand Kazakh and Russian; being correct beats being clever.
 4. The code already covers most of it (channels, KZ and RU, price list, bookings). Missing for agencies: one place for all client bots, hidden SlotFlow branding, business sign-off on prices and wording, per-client billing at about 15,000 ₸.
-5. The 2 paid pilots and 4 LOIs are demand; building a bot in a free trial is only activation.
+5. The 4 signed LOIs are the only demand evidence; nobody has paid yet. Building a bot in a free trial is only activation.
 
 **On the trust flag.** The report's gate assumes "approval" means approving every reply, and it says pivot to draft-and-approve. In the interviews approval means signing off on the price list and wording once per client (#1: "each salon signs off on prices and wording"; #13: the store owner "wants to approve price ranges"). So the answer is a one-time sign-off link, not a human approving every message. This is the main judgement call in this document; revisit it if pilots show owners asking to see replies before they are sent.
 
@@ -73,7 +73,7 @@ Team's answer to "what surprised you?": "an agency built 3 bots, one per client,
 |---|---|---|---|---|
 | **A** | **Agency mode lite:** per-bot option to hide SlotFlow branding; read-only link for the business owner to approve prices and wording; agency pricing section at 15,000 ₸ per account; "My bots" as the client list | S | Low | **Chosen** |
 | B | Agency workspace: an agency account holding all client bots, own domain, client approval portal, per-client billing (Kaspi) | XL | High | Rejected: breaks ADR 0002 and cannot ship by 17 December |
-| C | Done-for-you pilots: the team sets up bots by hand for the 2 paid pilots and 4 LOIs | S | Low | Kept as the assignment below, but ships no product change |
+| C | Done-for-you pilots: the team sets up bots by hand for the 2 agreed pilots and 4 LOIs | S | Low | Kept as the assignment below, but ships no product change |
 
 ## Recommended approach
 
@@ -87,9 +87,9 @@ A. It answers the request 4 agencies made unprompted (hide the logo), it closes 
 
 ## Success criteria
 
-- The 2 paying agencies each have one client account answering after-hours leads.
+- The 2 pilot agencies (#5, #14) each have one client account answering after-hours leads.
 - After-hours leads answered, counted from conversations, with **0 invented prices**.
-- At least one LOI agency converts to a paid month at 15,000 ₸ or more.
+- The first paid month: at least one pilot or LOI agency pays 15,000 ₸ or more.
 
 ## Dependencies
 
@@ -97,11 +97,11 @@ Live dev environment (Azure, #182), the price-list feature, Instagram and WhatsA
 
 ## The assignment
 
-**By Friday 18 December 2026, put one client account live for each of the 2 paying agencies (Atyrau clinics, Semey dental), and by 25 December count after-hours leads answered. Target: 20 or more, with 0 invented prices.** Then ask the 4 LOI agencies for the first paid month.
+**By Friday 18 December 2026, put one client account live for each of the 2 agencies that agreed to a pilot (Atyrau clinics, Semey dental), and by 25 December count after-hours leads answered. Target: 20 or more, with 0 invented prices. Then ask all 6 (the 2 pilots and the 4 LOI agencies) for the first paid month.** Until someone pays, the demand evidence is 4 signatures.
 
 ## Kill or success line
 
-**Success** if by 31 December 2026 at least 3 agencies pay for at least 1 client account each. **Kill this wedge** (back to owner-direct or booking accuracy) if by then fewer than 2 agencies have paid a second month.
+**Success** if by 31 December 2026 at least 3 agencies pay for at least 1 client account each. **Kill this wedge** (back to owner-direct or booking accuracy) if by then fewer than 2 agencies have paid at all.
 
 ## What I noticed about how you think
 

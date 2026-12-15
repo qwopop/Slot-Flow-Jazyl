@@ -2,7 +2,7 @@
 
 Real interviews only (#70). Method and questions: [`cusdev-script.md`](cusdev-script.md). 18 interviews with strangers, 10-15 December 2026 (#70). All 18 are marketing agencies or ad freelancers who run ads and answer messages for small businesses, not the business owners themselves. Do not add an example or a placeholder entry here: `npm run cusdev:report` counts every `### Interview` block below, and the synthesis is built from this file.
 
-**What the price fields mean.** `Accepted price` is what the interviewee said when asked, which is a guess about the future, not evidence (the Mom Test's warning about "would you pay?"). `Price backed by` says whether money or a signed LOI stands behind it: 6 of 18 do (2 money, 4 LOI). Only those count for willingness to pay, as `npm run cusdev:report` already does. `Price condition` marks prices that depend on a feature or situation.
+**What the price fields mean.** `Accepted price` is what the interviewee said when asked, which is a guess about the future, not evidence (the Mom Test's warning about "would you pay?"). `Price backed by` says whether money or a signed LOI stands behind it: 4 of 18 do, all signed LOIs; nobody has paid yet. Only those count for willingness to pay, as `npm run cusdev:report` already does. `Price condition` marks prices that depend on a feature or situation.
 
 **How the numbers were filled in.** The team's interview notes are copied as written; the `as said` fields keep the interviewee's own words and tenge amounts. The fields the report scores take the conservative reading: the lower end of a range ("~150-200" is logged as 150), "partly" and "mostly" count as answering by hand, a one-time cost is left out of the monthly spend, and USD is the tenge amount divided by 500 (a round planning rate, not a market rate).
 
@@ -151,9 +151,9 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~35,000 (API plus automation subscription) plus hours of fixes
 - Accepted price per month (USD): 40
 - Accepted price per month as said (KZT): 20,000
-- Price backed by: money
-- Commitment: money
-- Commitment detail: paid the first month of a pilot
+- Price backed by: stated only
+- Commitment: time
+- Commitment detail: agreed to a pilot month, nothing paid yet. The interview notes said "paid the first month of a pilot"; the team corrected this on 15 December 2026: no client has paid for a pilot
 - Bot approval needed: yes
 - Bot approval as said: yes
 - Quotes: "Пишет красиво, но цены придумывает и не записывает на приём."
@@ -373,10 +373,10 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~2 × 150,000 for the operators
 - Accepted price per month (USD): 100
 - Accepted price per month as said (KZT): 50,000 if it replaces one operator
-- Price backed by: money
+- Price backed by: stated only
 - Price condition: only if it replaces one operator
-- Commitment: money
-- Commitment detail: paid for one month of a pilot
+- Commitment: time
+- Commitment detail: agreed to a pilot month, nothing paid yet. The interview notes said "paid for one month of a pilot"; the team corrected this on 15 December 2026: no client has paid for a pilot
 - Bot approval needed: yes
 - Bot approval as said: yes (chief doctor)
 - Quotes: "Оператор заболел — и всё, клиника без заявок."

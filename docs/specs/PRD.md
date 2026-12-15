@@ -1,6 +1,6 @@
 # Product requirements: SlotFlow
 
-Version: 1.1.0
+Version: 1.1.1
 
 Status: living document. Every acceptance criterion names the test that proves it, so this file cannot claim more than the code does. Market evidence (interviews, willingness to pay) is **not** in this file: see `docs/product/`, where each artifact is marked done or todo honestly.
 
@@ -11,7 +11,7 @@ Small businesses in Kazakhstan and the CIS (salons, clinics, repair, courses, lo
 **Primary user (owner):** runs a business with 1 to 10 people, answers customers personally, is not technical, works in Russian, Kazakh or English, and will not install software or create another account.
 **Secondary user (customer):** writes in a messenger or on the business website and expects a quick, correct, polite answer in their own language.
 
-**Buyer (found by the interviews, 15 December 2026):** the marketing agency or ad freelancer who runs ads for these businesses and answers their messages. They pay per client account; the business owner approves the prices the bot quotes. Evidence: 18 stranger interviews, 2 paid pilot months and 4 letters of intent (`docs/product/cusdev-log.md`, `docs/product/office-hours.md`). Selling to the owner directly is not supported by any interview yet.
+**Buyer (found by the interviews, 15 December 2026):** the marketing agency or ad freelancer who runs ads for these businesses and answers their messages. They pay per client account; the business owner approves the prices the bot quotes. Evidence: 18 stranger interviews and 4 signed letters of intent; 2 agencies agreed to a pilot, and nobody has paid yet (`docs/product/cusdev-log.md`, `docs/product/office-hours.md`). Selling to the owner directly is not supported by any interview yet.
 
 ## 2. Product in one paragraph
 
