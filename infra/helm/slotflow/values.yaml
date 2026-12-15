@@ -123,6 +123,8 @@ loadTest:
   bots: 200
   history: 40
   activeDeadlineSeconds: 3600
+  # A B2s_v2 node has 1900m allocatable and the platform, prod and dev already request most of it, so the generator asks for
+  # what it needs on average and bursts into idle CPU (#223). Requesting 2 CPUs left the Job Pending forever.
   resources:
-    requests: { cpu: "2", memory: 2Gi }
-    limits: { cpu: "4", memory: 6Gi }
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { cpu: 1500m, memory: 2Gi }
