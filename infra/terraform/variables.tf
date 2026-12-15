@@ -5,8 +5,8 @@ variable "subscription_id" {
 
 variable "location" {
   type        = string
-  default     = "westeurope"
-  description = "Region; Azure for Students allows a fixed list of regions, check the subscription's policy."
+  default     = "swedencentral"
+  description = "Region. Azure for Students allows only polandcentral, indiasouthcentral, norwayeast, swedencentral and germanywestcentral; of those only swedencentral offers Standard_B2als_v2."
 }
 
 variable "prefix" {

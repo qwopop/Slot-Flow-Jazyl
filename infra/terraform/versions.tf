@@ -14,6 +14,8 @@ provider "azurerm" {
     key_vault { purge_soft_delete_on_destroy = false }
   }
   subscription_id = var.subscription_id
+  # Shared keys are off on the storage accounts, so the provider must use Entra ID for the storage data plane.
+  storage_use_azuread = true
 }
 
 # Only used when a Cloudflare zone is configured (domain bought and delegated to Cloudflare).
