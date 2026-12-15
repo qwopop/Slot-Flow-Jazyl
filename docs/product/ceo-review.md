@@ -45,7 +45,7 @@ REALITY: premise-table   finding  1 of 5 premises contradicted by code (branding
 REALITY: already-done    finding  "never invent prices" and the 90-day activity rule are already implemented     src/server/engine/context.ts:10
 REALITY: surface-check   pass     widget, dashboard, pricing section and api/admin are the only surfaces touched  src/app/api/admin
 REALITY: binding-decisions finding no accounts (ADR 0002) rules out an agency login                               docs/adr
-REALITY: numbers         pass     15,000 KZT per account = median accepted price in the log                      docs/product/cusdev-log.md
+REALITY: numbers         pass     15,000 KZT = median stated price; backed prices median 22,500 KZT              docs/product/cusdev-log.md
 REALITY: deferred-asks   pass     no linked issue asks for more than approach A                                   docs/product/office-hours.md
 REALITY: pr-count        pass     fits one PR                                                                     -
 ```

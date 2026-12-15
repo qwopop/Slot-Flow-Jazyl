@@ -36,7 +36,7 @@ REALITY: premise-table     finding  branding exists only in the widget footer, u
 REALITY: already-done      pass     no sign-off, hide_branding or agency plan exists on main                                  src/server/engine/funnel.ts:8
 REALITY: surface-check     finding  price list is replaced wholesale, so row ids cannot identify an approved list              src/server/admin-api.ts:153
 REALITY: binding-decisions pass     no accounts (ADR 0002) kept; HOLD SCOPE (team)                                            docs/adr/0002-admin-link-no-accounts.md
-REALITY: numbers           pass     15,000 KZT = median accepted price; 300-item cap on price list                           src/server/engine/context.ts:64
+REALITY: numbers           pass     15,000 KZT = median stated price (backed: 22,500); 300-item cap on price list                           src/server/engine/context.ts:64
 REALITY: deferred-asks     pass     #68 asks for the reviews only                                                             docs/product/office-hours.md
 REALITY: pr-count          finding  1 PR as planned, 2 recommended                                                            -
 REALITY: transaction-semantics pass approve is one UPDATE with a hash compare                                                -

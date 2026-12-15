@@ -10,7 +10,7 @@ Status: **APPROVED** (approach A, chosen by the team).
 |---|---|
 | Buyer: the small-business owner (PRD section 1) | Buyer: the agency or ad freelancer, per client account; the owner approves prices |
 | Pitch: a free AI assistant for any business | An after-hours lead answerer for agencies' ad clients |
-| Pricing: fake-door Pro 9,900 ₸ and Business 24,900 ₸ | About 15,000 ₸ per client account, the median accepted price |
+| Pricing: fake-door Pro 9,900 ₸ and Business 24,900 ₸ | About 15,000 ₸ per client account: the median *stated* price. The 6 prices backed by money or an LOI range from 8,000 to 50,000 ₸ (median 22,500 ₸) |
 | "Many people created bots" counted as demand | Only the 2 paid months and 4 LOIs count as demand; bot creation is activation |
 | Approval treated as a reason to pivot to draft-and-approve | A one-time price sign-off per client |
 
@@ -44,7 +44,7 @@ Every interviewee already pays for something, mostly people: 150,000-450,000 ₸
 ## Target user and narrowest wedge
 
 - **Buyer:** the agency or ad freelancer, paying per client account. The business owner approves prices and wording once.
-- **Wedge (team's choice: "Agency: after-hours bot"):** one bot per client account that answers Instagram and WhatsApp leads in Russian and Kazakh in the evenings and at weekends, quotes only prices the business approved, and captures the lead or booking. About **15,000 ₸ per client account per month**, the median accepted price.
+- **Wedge (team's choice: "Agency: after-hours bot"):** one bot per client account that answers Instagram and WhatsApp leads in Russian and Kazakh in the evenings and at weekends, quotes only prices the business approved, and captures the lead or booking. About **15,000 ₸ per client account per month**. That is the median price interviewees *stated*, which the Mom Test treats as a guess. The 6 prices backed by money or a signed LOI run from 8,000 to 50,000 ₸ (median 22,500 ₸), so 15,000 ₸ is a cautious starting price for the pilots to confirm, not a measured one.
 - **Not the wedge:** selling to business owners directly (the current PRD; no interview supports it yet) and calendar or stock integrations (3 interviews, per-client integration work).
 
 ## Observation

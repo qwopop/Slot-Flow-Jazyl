@@ -2,6 +2,8 @@
 
 Real interviews only (#70). Method and questions: [`cusdev-script.md`](cusdev-script.md). 18 interviews with strangers, 10-15 December 2026 (#70). All 18 are marketing agencies or ad freelancers who run ads and answer messages for small businesses, not the business owners themselves. Do not add an example or a placeholder entry here: `npm run cusdev:report` counts every `### Interview` block below, and the synthesis is built from this file.
 
+**What the price fields mean.** `Accepted price` is what the interviewee said when asked, which is a guess about the future, not evidence (the Mom Test's warning about "would you pay?"). `Price backed by` says whether money or a signed LOI stands behind it: 6 of 18 do (2 money, 4 LOI). Only those count for willingness to pay, as `npm run cusdev:report` already does. `Price condition` marks prices that depend on a feature or situation.
+
 **How the numbers were filled in.** The team's interview notes are copied as written; the `as said` fields keep the interviewee's own words and tenge amounts. The fields the report scores take the conservative reading: the lower end of a range ("~150-200" is logged as 150), "partly" and "mostly" count as answering by hand, a one-time cost is left out of the monthly spend, and USD is the tenge amount divided by 500 (a round planning rate, not a market rate).
 
 Rules (from the script): past behaviour and numbers, not opinions; exact words in quotes; no names or phone numbers (business type and city size only); friends, family and classmates are logged as such and do not count towards the 15.
@@ -50,6 +52,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~25,000 for the builder plus ~250,000 for a junior who fixes flows and answers DMs
 - Accepted price per month (USD): 30
 - Accepted price per month as said (KZT): 15,000 per client account
+- Price backed by: stated only
 - Commitment: time
 - Commitment detail: two-week pilot on one salon
 - Bot approval needed: yes
@@ -74,6 +77,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~180,000 (CRM licences plus WhatsApp integration, client's cost)
 - Accepted price per month (USD): 80
 - Accepted price per month as said (KZT): 40,000 per client
+- Price backed by: stated only
 - Commitment: intro
 - Commitment detail: to a developer's head of sales
 - Bot approval needed: yes
@@ -98,6 +102,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~12,000 for the inbox plus one manager at ~180,000
 - Accepted price per month (USD): 20
 - Accepted price per month as said (KZT): 10,000
+- Price backed by: stated only
 - Commitment: time
 - Commitment detail: weekly call during a pilot
 - Bot approval needed: no
@@ -122,6 +127,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~10,000 for the widget plus about half of the assistant's ~120,000
 - Accepted price per month (USD): 16
 - Accepted price per month as said (KZT): 8,000
+- Price backed by: loi
 - Commitment: loi
 - Bot approval needed: no
 - Bot approval as said: no
@@ -145,6 +151,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~35,000 (API plus automation subscription) plus hours of fixes
 - Accepted price per month (USD): 40
 - Accepted price per month as said (KZT): 20,000
+- Price backed by: money
 - Commitment: money
 - Commitment detail: paid the first month of a pilot
 - Bot approval needed: yes
@@ -169,6 +176,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): 0 for the tool, ~150,000 of the manager's time
 - Accepted price per month (USD): 24
 - Accepted price per month as said (KZT): 12,000 per client
+- Price backed by: stated only
 - Commitment: time
 - Commitment detail: pilot on the English centre
 - Bot approval needed: yes
@@ -193,6 +201,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): one-time ~300,000 for the bot, ~20,000 a month for hosting and fixes
 - Accepted price per month (USD): 30
 - Accepted price per month as said (KZT): 15,000
+- Price backed by: stated only
 - Commitment: intro
 - Commitment detail: to the owner of a car-service chain
 - Bot approval needed: no
@@ -217,6 +226,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~60,000 (client's Bitrix24 plan) plus manager time
 - Accepted price per month (USD): 50
 - Accepted price per month as said (KZT): 25,000
+- Price backed by: loi
 - Commitment: loi
 - Bot approval needed: yes
 - Bot approval as said: yes (factory owner)
@@ -240,6 +250,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~50,000 of my own time on copying leads
 - Accepted price per month (USD): 14
 - Accepted price per month as said (KZT): 7,000
+- Price backed by: stated only
 - Commitment: none
 - Bot approval needed: unknown
 - Bot approval as said: unknown
@@ -263,6 +274,8 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~450,000 (platform plus part of 3 operator salaries)
 - Accepted price per month (USD): 160
 - Accepted price per month as said (KZT): 80,000 if it can check stock in their system
+- Price backed by: stated only
+- Price condition: only if it can check stock in the pharmacy system
 - Commitment: time
 - Commitment detail: a call with the pharmacy chain's IT person
 - Bot approval needed: yes
@@ -287,6 +300,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~12,000
 - Accepted price per month (USD): 20
 - Accepted price per month as said (KZT): 10,000
+- Price backed by: stated only
 - Commitment: intro
 - Commitment detail: to two photographers she works with
 - Bot approval needed: no
@@ -311,6 +325,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): 0
 - Accepted price per month (USD): none
 - Accepted price per month as said (KZT): none
+- Price backed by: no price
 - Commitment: none
 - Bot approval needed: unknown
 - Bot approval as said: unknown
@@ -334,6 +349,7 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~30,000 for call tracking
 - Accepted price per month (USD): 60
 - Accepted price per month as said (KZT): 30,000
+- Price backed by: loi
 - Commitment: loi
 - Bot approval needed: yes
 - Bot approval as said: yes (store owner, who wants to approve price ranges)
@@ -357,6 +373,8 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~2 × 150,000 for the operators
 - Accepted price per month (USD): 100
 - Accepted price per month as said (KZT): 50,000 if it replaces one operator
+- Price backed by: money
+- Price condition: only if it replaces one operator
 - Commitment: money
 - Commitment detail: paid for one month of a pilot
 - Bot approval needed: yes
@@ -381,6 +399,8 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~35,000 per minute package
 - Accepted price per month (USD): 30
 - Accepted price per month as said (KZT): 15,000 for WhatsApp/Instagram only
+- Price backed by: stated only
+- Price condition: WhatsApp and Instagram only
 - Commitment: time
 - Commitment detail: pilot on one driving school
 - Bot approval needed: no
@@ -405,6 +425,8 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): 0 now (free pilot), they would be charged ~30,000 after
 - Accepted price per month (USD): 50
 - Accepted price per month as said (KZT): 25,000 if it connects to the booking calendar
+- Price backed by: stated only
+- Price condition: only if it connects to the booking calendar
 - Commitment: time
 - Commitment detail: wants a side-by-side comparison on one salon
 - Bot approval needed: yes
@@ -429,9 +451,12 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): 0 for tools
 - Accepted price per month (USD): 20
 - Accepted price per month as said (KZT): 10,000, but only for sales periods
+- Price backed by: stated only
+- Price condition: only for sales periods
 - Commitment: time
 - Bot approval needed: no
 - Bot approval as said: no
+- Interview note: the message count ("about 100", then "maybe 30") and the satisfaction ("everything is fine", then a lost sale) changed during the call, after a follow-up question. That question may have led the answer, so the scored fields use the lower count and the first answer ("happy").
 - Quotes: "Вообще нормально справляемся… ну, кроме распродаж."
 
 ### Interview 18
@@ -452,6 +477,8 @@ Copy the block, one per interview, under "Interviews". Every field is required; 
 - Spend per month as said (KZT): ~2 × 200,000 for community managers (built into client fees)
 - Accepted price per month (USD): 40
 - Accepted price per month as said (KZT): 20,000 per client, as long as the agency can resell it under its own service
+- Price backed by: loi
+- Price condition: only if the agency can resell it under its own service
 - Commitment: loi
 - Bot approval needed: yes
 - Bot approval as said: yes (each client)
