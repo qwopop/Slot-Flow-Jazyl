@@ -1,31 +1,37 @@
-# Chaos game day: run sheet (#56)
+# Chaos game day: the runs still to do (#56)
 
-The script for the live drill on the Azure AKS cluster. It is a plan, not a result: nothing below has been run yet,
-and every number marked *expected* is worked out from the rules and the chart, to be compared with what really
-happens. The results go into `postmortem-01.md` (template at the end) and the issue.
+The first game day already ran on prod on 2026-12-15; its results are in [`postmortem-01.md`](postmortem-01.md):
+deleting a web pod cost 0 of 116 probes, and a database failover took the site down for 33 s until the readiness
+probe was fixed (#199, 0 of 83 after the fix). This sheet covers what that run could not prove yet:
 
-**Who:** the deployment owner drives `kubectl` (incident commander); one person runs the stopwatch and the
-screenshots; one person watches the team's Telegram chat. **When:** a quiet hour, announced in the team chat
-before and after. **Where:** scenario 1 on prod (no customer impact expected); scenarios 2 and 3 on dev, because
-they take the service or the AI down on purpose.
+- **Scenario 3: the phone alert and the AI On-Call packet**, which need the Telegram bot configured first (#52).
+- **Scenario 4: every AI provider returns 503**, not tried yet.
+
+It is a plan, not a result: every number marked *expected* is worked out from the rules and the code, to be compared
+with what really happens. The results go into `postmortem-02.md` (template at the end) and the issue.
+
+**Who:** the deployment owner drives `kubectl`; one person runs the stopwatch and the screenshots; one person watches
+the team's Telegram chat. **When:** a quiet hour, announced in the team chat before and after. **Where:** dev, because
+both scenarios take the service or the AI down on purpose.
 
 ## 0. Before you start (15 minutes)
 
 ```bash
-az aks get-credentials -g rg-slotflow -n aks-slotflow
-for NS in slotflow-dev slotflow-prod; do kubectl -n $NS get deploy,hpa,pdb,pods -o wide; done
-kubectl -n observability get alertmanagerconfig slotflow-oncall          # phone alerts are wired
+az aks get-credentials -g rg-slotflow -n aks-slotflow   # if kubectl then times out, see RUNBOOKS.md "kubectl times out but the site is up"
+kubectl -n slotflow-dev get deploy,hpa,pods -o wide
+kubectl -n observability get alertmanagerconfig slotflow-oncall          # phone alerts are wired (#52)
+kubectl -n observability get secret alertmanager-telegram               # the bot token exists (#52)
 kubectl -n observability get pods | grep -i oncall                     # AI On-Call Responder is running
-helm -n slotflow-prod history slotflow | tail -3                       # note the revision, for rollback
 ```
 
-- [ ] Prod has 2 web pods Ready and the PDB shows `minAvailable: 1`; dev web and worker are Ready.
-- [ ] Grafana "SlotFlow / Overview" is open for both namespaces, time range "last 30 minutes", auto-refresh 10s.
+- [ ] #52 is done: the bot token Secret and `TELEGRAM_ALERT_CHAT_ID` are set. Without them scenario 3 can only time
+      the alert in Prometheus/Alertmanager, not on a phone; say so in the results.
+- [ ] Dev web and worker are Ready.
+- [ ] Grafana "SlotFlow / Overview" is open for `slotflow-dev`, time range "last 30 minutes", auto-refresh 10s.
 - [ ] Telegram: send a test alert or confirm the last resolved one arrived (`sendResolved: true` in
       `infra/k8s/platform/alerting/telegram.yaml`).
 - [ ] Clocks: write every time in UTC from one source (`date -u +%T`), and keep the terminal history.
-- [ ] Abort rule: if prod customers see errors for more than 60 s in any scenario, stop and run that scenario's
-      restore step at once.
+- [ ] Abort rule: if anything outside `slotflow-dev` shows errors, stop and run the scenario's restore step at once.
 
 ## Read this first: the 2-minute alert target cannot be met by the current rules
 
@@ -45,35 +51,12 @@ the scenarios as written to measure the real numbers. Lowering `for:` to make th
 deployment owner (it trades speed for false alarms), and it gets its own issue; do not change rules during the
 drill.
 
-## Scenario 1 (prod): a web pod dies. Expect self-healing, no alert.
-
-Prod needs no load for this: a synthetic probe shows whether any request fails, and it touches no tenant data.
-
-```bash
-HOST=app.slotflow.kz
-# terminal A: one probe per second, logs status and time
-while true; do printf '%s %s\n' "$(date -u +%T)" "$(curl -s -o /dev/null -w '%{http_code} %{time_total}' https://$HOST/api/serving)"; sleep 1; done | tee s1-probe.log
-# terminal B
-kubectl -n slotflow-prod get pods -l app.kubernetes.io/component=web -w | tee s1-pods.log
-# terminal C, at T0:
-date -u +%T; kubectl -n slotflow-prod delete pod "$(kubectl -n slotflow-prod get pods -l app.kubernetes.io/component=web -o name | head -1 | cut -d/ -f2)"
-```
-
-| Measure | Expected | Actual |
-|---|---|---|
-| Probe errors (non-200) during the restart | 0: the second pod serves, the PDB keeps one available | |
-| Time until the replacement pod is Ready (`s1-pods.log`) | well under a minute | |
-| Alert in Telegram | none (`SlotflowDown` needs 0 pods for 2 minutes) | |
-
-Restore: nothing to do; the Deployment recreates the pod. If it does not become Ready, run
-*SlotflowDown* in `RUNBOOKS.md`.
-
-## Scenario 2 (dev): the web app is down. Expect the phone alert and the AI diagnosis.
+## Scenario 3 (dev): the web app is down. Expect the phone alert and the AI diagnosis.
 
 ```bash
 kubectl -n slotflow-dev get hpa slotflow-web                                    # min 1, max 3 (values-dev.yaml)
 date -u +%T; kubectl -n slotflow-dev scale deploy/slotflow-web --replicas=0     # T0
-kubectl -n slotflow-dev get deploy slotflow-web -w | tee s2-deploy.log
+kubectl -n slotflow-dev get deploy slotflow-web -w | tee s3-deploy.log
 ```
 
 The HPA leaves a Deployment that is scaled to 0 alone (Kubernetes disables autoscaling while the target has zero
@@ -96,7 +79,7 @@ kubectl -n slotflow-dev rollout status deploy/slotflow-web
 curl -s https://dev.slotflow.kz/api/ready
 ```
 
-## Scenario 3 (dev): every AI provider returns 503. Expect no crash; measure what customers get and whether anyone is told.
+## Scenario 4 (dev): every AI provider returns 503. Expect no crash; measure what customers get and whether anyone is told.
 
 What the code does (read before the drill): `chatWithFallback` tries every configured model and throws when all
 fail; the reply job then retries 5, 10, 20, 40 s (5 attempts, `src/server/queue.ts`) and is marked `failed`. The
@@ -138,24 +121,18 @@ kubectl -n slotflow-dev delete pod,svc llm-503
 Messages that failed are not answered again by themselves (`RUNBOOKS.md`, *Pause all AI replies*, explains the same
 for the kill switch); answer the test chats by hand or ignore them.
 
-## Optional scenario 4 (prod, owner's decision): database primary fails over
-
-Prod runs CloudNativePG with 2 instances, and #199 (PR #202) keeps web replicas in rotation during a failover. Only with the
-owner's go-ahead: `kubectl cnpg promote` or deleting the primary pod, the probe loop from scenario 1 running,
-measuring the error window and whether `SlotflowDatabaseDown` fires (it should not, if the failover is quick).
-
 ## After the drill
 
 1. Announce the end in the team chat; check every namespace is back to the state in step 0.
 2. Fill the *Actual* columns, export the Grafana panels and the Telegram messages as screenshots into
    `docs/infra/img/` (no customer data, no tokens in the shots).
-3. Write `docs/infra/postmortem-01.md` from the template below, one action item per finding, each with an issue.
+3. Write `docs/infra/postmortem-02.md` from the template below, one action item per finding, each with an issue.
 4. Fix in `RUNBOOKS.md` any step that was wrong or missing during the drill.
 
-## Postmortem template (`postmortem-01.md`)
+## Postmortem template (`postmortem-02.md`, same shape as `postmortem-01.md`)
 
 ```markdown
-# Postmortem 01: <the most important finding, in plain words>
+# Postmortem 02: <the most important finding, in plain words>
 
 Blameless. Game day on <date>, #56. Author: <name>.
 
