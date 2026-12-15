@@ -1,6 +1,6 @@
 # Product requirements: SlotFlow
 
-Version: 1.2.0
+Version: 1.3.0
 
 Status: living document. Every acceptance criterion names the test that proves it, so this file cannot claim more than the code does. Market evidence (interviews, willingness to pay) is **not** in this file: see `docs/product/`, where each artifact is marked done or todo honestly.
 
@@ -12,6 +12,8 @@ Small businesses in Kazakhstan and the CIS (salons, clinics, repair, courses, lo
 **Secondary user (customer):** writes in a messenger or on the business website and expects a quick, correct, polite answer in their own language.
 
 **Buyer (found by the interviews, 15 December 2026):** the marketing agency or ad freelancer who runs ads for these businesses and answers their messages. They pay per client account; the business owner approves the prices the bot quotes. Evidence: 18 stranger interviews and 4 signed letters of intent; 2 agencies agreed to a pilot, and nobody has paid yet (`docs/product/cusdev-log.md`, `docs/product/office-hours.md`). Selling to the owner directly is not supported by any interview yet.
+
+**Track and reference product (#69):** Track A. Reference: **ConvertLabs** on TrustMRR (read 15 December 2026; listing last updated that day): booking, payments, websites and team management for home-service businesses in the US; MRR **$27,525**, $30,167 revenue in the last 30 days, $2,291,622 all-time, 465 active subscriptions, verified with Stripe; plans $67, $197 and $397 a month. SlotFlow is its **AI-native Kazakhstan edition**: instead of a booking back office the owner runs, an assistant that answers and books inside the messengers Kazakhstan businesses use, in Kazakh and Russian. **Starting niche (wedge):** agencies and ad freelancers who answer messages for their clients' businesses, with an after-hours bot per client account (`docs/product/office-hours.md`). Competitors, including Kazakhstan players: `docs/product/competitive-teardown.md`.
 
 ## 2. Product in one paragraph
 
