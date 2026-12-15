@@ -18,5 +18,6 @@ Rules: **patch** for a clarification that changes no promise, **minor** for a ne
 | Spec | Version | Date | Ref | Change | Hash |
 |---|---|---|---|---|---|
 | PRD | 1.0.0 | 2026-12-12 | #165 | Baseline when versioning started | `c2bf1dfabfe1de63` |
+| PRD | 1.1.0 | 2026-12-15 | #68 | Agency is the buyer; agency mode lite planned; what the gstack reviews cut | `c94b573b3fe9cc99` |
 | ARCHITECTURE | 1.0.0 | 2026-12-12 | #165 | Baseline when versioning started | `51f9d1d16861cf07` |
 | OpenAPI | 1.0.0 | 2026-12-12 | #165 | Baseline when versioning started (the file said 0.1.0 before) | `d9d6a6e13d2ecc0b` |
