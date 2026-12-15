@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SlotFlow: final defense</title>
+<!-- Source of presentation/final_presentation.pdf. Edit here, then print to PDF (see presentation/README.md). -->
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root { --ink: #14181f; --muted: #5b6472; --line: #d9dee5; --soft: #f3f5f8; --accent: #0f766e; --accent-soft: #e6f4f2; --warn: #9a3412; --warn-soft: #fdf0e8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Inter", "DejaVu Sans", sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1280px; height: 720px; padding: 56px 72px 48px; position: relative; overflow: hidden; page-break-after: always; break-after: page; display: flex; flex-direction: column; }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .kicker { font-size: 15px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  h1 { font-size: 40px; line-height: 1.15; margin: 0 0 28px; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 19px; margin: 0 0 10px; font-weight: 700; }
+  p, li { font-size: 19px; line-height: 1.45; margin: 0; }
+  ul { margin: 0; padding-left: 22px; } li + li { margin-top: 8px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 15px; } .small li { font-size: 15px; }
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 22px; display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; flex: 1; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .card { background: var(--soft); border-radius: 12px; padding: 22px 24px; }
+  .card.accent { background: var(--accent-soft); }
+  .card.warn { background: var(--warn-soft); }
+  .big { font-size: 54px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  .big + p { margin-top: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 17px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.pending td { color: var(--muted); font-style: italic; }
+  q { quotes: "«" "»"; font-style: italic; }
+  /* flow diagrams */
+  .flow { display: flex; align-items: stretch; gap: 0; }
+  .node { background: #fff; border: 2px solid var(--ink); border-radius: 10px; padding: 12px 14px; font-size: 15px; line-height: 1.3; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+  .node b { display: block; font-size: 16px; margin-bottom: 3px; }
+  .node.hl { border-color: var(--accent); background: var(--accent-soft); }
+  .node.gate { border-style: dashed; }
+  .arrow { align-self: center; font-size: 26px; color: var(--muted); padding: 0 8px; }
+  .col { display: flex; flex-direction: column; gap: 12px; }
+  .box { border: 1.5px dashed var(--muted); border-radius: 12px; padding: 14px; position: relative; }
+  .box > .label { position: absolute; top: -11px; left: 14px; background: #fff; padding: 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .title-slide { justify-content: center; }
+  .title-slide h1 { font-size: 64px; margin-bottom: 18px; }
+  .title-slide .sub { font-size: 26px; color: var(--muted); max-width: 900px; line-height: 1.35; }
+  .tag { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 14px; border-radius: 99px; padding: 4px 12px; margin-right: 8px; }
+  .step { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
+  .step .n { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+  .step + .step { margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<!-- 1. Title -->
+<section class="slide title-slide">
+  <div class="kicker">Final defense · AI-Native Production Engineering</div>
+  <h1>SlotFlow</h1>
+  <p class="sub">An AI sales assistant that answers and books inside Instagram, WhatsApp and Telegram, in Kazakh and Russian. Sold to the agencies that run small businesses' ads.</p>
+  <p style="margin-top:36px"><span class="tag">app.slotflow.kz</span><span class="tag">dev.slotflow.kz</span><span class="tag">github.com/qwopop/Slot-Flow-Jazyl</span></p>
+  <div class="foot"><span>Product · AI &amp; Agents · Full-Stack &amp; API · Platform &amp; SRE</span><span>17 December 2026</span></div>
+</section>
+
+<!-- 2. Origin -->
+<section class="slide">
+  <div class="kicker">1 · Product: origin</div>
+  <h1>A proven US business, rebuilt AI-native for Kazakhstan</h1>
+  <div class="grid2">
+    <div class="card">
+      <h2>Reference (Track A, TrustMRR)</h2>
+      <p><b>ConvertLabs</b>: booking and marketing for home-service businesses</p>
+      <div class="grid3" style="grid-template-columns:1fr 1fr; margin-top:22px; gap:18px">
+        <div><div class="big">$27.5K</div><p class="muted small">MRR, Stripe-verified</p></div>
+        <div><div class="big">465</div><p class="muted small">active subscriptions</p></div>
+      </div>
+      <p class="muted small" style="margin-top:18px">Plans $67-397 / month. Read on TrustMRR, 15 Dec 2026.</p>
+    </div>
+    <div class="card accent">
+      <h2>Our edition</h2>
+      <ul>
+        <li>Kazakhstan sells in <b>messengers</b>, not on booking websites</li>
+        <li>Customers write in <b>Kazakh and Russian</b>, often mixed</li>
+        <li>Replies are by hand, so leads die <b>in the evening and at weekends</b></li>
+        <li>So: not a back office to run, but an assistant that <b>answers and books in the chat</b>, from the business's own prices</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>docs/specs/PRD.md · docs/product/competitive-teardown.md</span><span>2</span></div>
+</section>
+
+<!-- 3. Validation approach -->
+<section class="slide">
+  <div class="kicker">1 · Product: validation approach</div>
+  <h1>We tried to kill the idea before building more</h1>
+  <div class="grid3" style="flex:1">
+    <div class="card">
+      <h2>gstack</h2>
+      <p class="small">/office-hours, CEO, design and eng reviews on the team's real answers. Output: wedge, scope cuts, failure modes.</p>
+    </div>
+    <div class="card">
+      <h2>Mom Test interviews</h2>
+      <div class="big" style="margin:8px 0 6px">18</div>
+      <p class="small">strangers in 15 Kazakhstan cities. Past behaviour first, pitch only at the end. Kill / pivot criteria written before the first call.</p>
+    </div>
+    <div class="card">
+      <h2>AI-era proofs</h2>
+      <ul class="small">
+        <li><b>Anti-wrapper:</b> why a pasted ChatGPT prompt is not the product</li>
+        <li><b>4 signed LOIs</b> with prices</li>
+        <li><b>Fake-door pricing</b> page that records paid-plan clicks</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>docs/product/office-hours.md · cusdev-log.md · validation-proof.md</span><span>3</span></div>
+</section>
+
+<!-- 4. Results -->
+<section class="slide">
+  <div class="kicker">1 · Product: results</div>
+  <h1>The pain is real. The buyer is the agency, not the owner</h1>
+  <div class="grid2" style="grid-template-columns: 1.15fr 1fr">
+    <div>
+      <table>
+        <tr><th>Validated pain</th><th class="num">Interviews</th></tr>
+        <tr><td>A lead lost because nobody answered in time</td><td class="num"><b>10 / 18</b></td></tr>
+        <tr><td>Current bot answers wrongly or not at all</td><td class="num"><b>7 / 18</b></td></tr>
+        <tr><td>Unhappy with today's tool</td><td class="num"><b>16 / 18</b></td></tr>
+        <tr><td>Agency blamed and loses the client</td><td class="num">4 / 18</td></tr>
+      </table>
+      <p class="small" style="margin-top:16px"><q>Пишет красиво, но цены придумывает и не записывает на приём.</q> <span class="muted">(agency, #5)</span></p>
+    </div>
+    <div class="col">
+      <div class="card accent">
+        <h2>Pivot: buyer and price</h2>
+        <p class="small">Agencies pay <b>15,000 ₸ per client account / month</b>. The owner approves prices once. White-label for agencies.</p>
+      </div>
+      <div class="card">
+        <h2>Traction (honest)</h2>
+        <p class="small"><b>4 signed LOIs</b>, 9-21 client accounts · 2 agreed pilots · 14+ agencies built a trial bot · <b>0 paying yet</b></p>
+      </div>
+      <div class="card warn">
+        <p class="small"><b>Kill line:</b> fewer than 2 agencies paying by 31 Dec 2026.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>docs/product/cusdev-synthesis.md · validation-proof.md</span><span>4</span></div>
+</section>
+
+<!-- 5. Architecture -->
+<section class="slide">
+  <div class="kicker">2 · Application architecture</div>
+  <h1>Channels in, one Postgres core, a worker that answers</h1>
+  <div class="flow" style="margin-top:8px">
+    <div class="node" style="width:200px"><b>Customers</b>Telegram, WhatsApp, Instagram, Messenger, Viber, email, website chat</div>
+    <div class="arrow">→</div>
+    <div class="node" style="width:180px"><b>Channel adapters</b>signed webhooks, polling, IMAP</div>
+    <div class="arrow">→</div>
+    <div class="node hl" style="width:220px"><b>PostgreSQL 16</b>data · pgvector RAG · job queue (SKIP LOCKED) · rate limits</div>
+    <div class="arrow">⇄</div>
+    <div class="col" style="width:300px">
+      <div class="node hl"><b>Worker</b>reply pipeline, booking, follow-ups, syncs</div>
+      <div class="flow" style="gap:10px">
+        <div class="node" style="flex:1"><b>LLMs</b>OpenAI, Gemini, OpenRouter, Groq · fallback</div>
+        <div class="node" style="flex:1"><b>CRMs</b>Sheets, Airtable, amoCRM, Bitrix24</div>
+      </div>
+    </div>
+  </div>
+  <div class="grid3" style="margin-top:34px">
+    <div><h2>Owner dashboard</h2><p class="small">Next.js 16, private admin link (no accounts), en / kk / ru.</p></div>
+    <div><h2>Contract</h2><p class="small">openapi.yaml is the source of truth; typed client generated; CI fails on drift.</p></div>
+    <div><h2>Resilience</h2><p class="small">Timeouts, retries with backoff and jitter, circuit breakers, idempotent webhooks; booking under an advisory lock.</p></div>
+  </div>
+  <div class="foot"><span>docs/specs/ARCHITECTURE.md · docs/adr/0001-0009</span><span>5</span></div>
+</section>
+
+<!-- 6. AI-native pipeline -->
+<section class="slide">
+  <div class="kicker">2 · AI-native development process</div>
+  <h1>From a phone message to a tested pull request</h1>
+  <div class="flow">
+    <div class="node" style="flex:1"><b>Specs</b>PRD, architecture, data model, OpenAPI, ADRs, versioned</div>
+    <div class="arrow">→</div>
+    <div class="node" style="flex:1"><b>Context</b>CLAUDE.md: commands, rules, issue-first</div>
+    <div class="arrow">→</div>
+    <div class="node" style="flex:1"><b>Skills</b>3 custom + 11 GitHub (gstack, superpowers…)</div>
+    <div class="arrow">→</div>
+    <div class="node hl" style="flex:1.3"><b>Orchestrator graph</b>intake → PM → eng review → dev → QA → red-team → deploy dev → approval</div>
+    <div class="arrow">→</div>
+    <div class="node" style="flex:1"><b>Proof</b>394 tests, E2E, evals, gitleaks, Semgrep, CodeQL, Trivy</div>
+    <div class="arrow">→</div>
+    <div class="node gate" style="flex:1"><b>Phone + CI/CD</b>Telegram voice/text in; merge → dev; prod needs approval</div>
+  </div>
+  <div class="grid3" style="margin-top:34px">
+    <div class="card"><h2>Guardrails</h2><p class="small">Own git worktree, <code>ai/*</code> branches only. Budgets: 40 steps, 400k tokens, $5, 3 QA retries.</p></div>
+    <div class="card"><h2>Traceability</h2><p class="small">Every run starts from a labeled GitHub issue; state and trace per step with tokens and cost.</p></div>
+    <div class="card"><h2>Bugs test-first</h2><p class="small">A reproducing test must fail, then pass unchanged. Example: the rate-limit test bug #204.</p></div>
+  </div>
+  <div class="foot"><span>docs/agents/ORCHESTRATOR.md · SKILLS_INVENTORY.md · QUALITY_GATES.md</span><span>6</span></div>
+</section>
+
+<!-- 7. Demo -->
+<section class="slide">
+  <div class="kicker">3 · The one feature</div>
+  <h1>Demo: a 23:00 lead, the real price, a booking</h1>
+  <div class="grid2">
+    <div>
+      <div class="step"><div class="n">1</div><p>An agency creates a bot for a dental clinic from one line and its price list.</p></div>
+      <div class="step"><div class="n">2</div><p>A customer writes in Kazakh and Russian at night: <q>Сколько стоит чистка? Ертең бос уақыт бар ма?</q></p></div>
+      <div class="step"><div class="n">3</div><p>The bot answers with the <b>approved price</b> only, offers free slots and books one.</p></div>
+      <div class="step"><div class="n">4</div><p>The lead appears in the dashboard and the CRM; "Why this answer?" shows the source.</p></div>
+    </div>
+    <div class="col">
+      <div class="card accent"><h2>Why this one</h2><p class="small">It is pain #1 (lost after-hours leads) and pain #2 (bots that invent prices) in one flow, and what the 4 LOIs pay for.</p></div>
+      <div class="card"><h2>What proves it</h2><p class="small">20 golden evals in en / ru / kk: a reply may not contain a number that is not in the business data.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Live on dev.slotflow.kz</span><span>7</span></div>
+</section>
+
+<!-- 8. Infrastructure -->
+<section class="slide">
+  <div class="kicker">4 · Infrastructure</div>
+  <h1>Azure AKS, all in Terraform, deployed on every merge</h1>
+  <div class="flow">
+    <div class="node" style="width:150px"><b>Cloudflare</b>DNS, proxy, slotflow.kz</div>
+    <div class="arrow">→</div>
+    <div class="box" style="flex:1">
+      <span class="label">Azure AKS · Sweden Central</span>
+      <div class="flow">
+        <div class="node" style="width:170px"><b>Traefik</b>TLS A+, rate limits, security headers</div>
+        <div class="arrow">→</div>
+        <div class="col" style="flex:1">
+          <div class="node hl"><b>prod</b>web HPA 2-10 · worker HPA 1-3 · PDB · probes</div>
+          <div class="node"><b>dev</b>auto-deployed, rollback on failed readiness</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="node" style="width:180px"><b>PgBouncer</b>→ CloudNativePG Postgres, PITR backups</div>
+        <div class="arrow">·</div>
+        <div class="node" style="width:180px"><b>OTel</b>Prometheus, Loki, Tempo, Grafana → Telegram alerts</div>
+      </div>
+    </div>
+  </div>
+  <div class="grid3" style="margin-top:30px">
+    <div><h2>Supply chain</h2><p class="small">GitHub OIDC (no static keys), ACR, Trivy blocks critical CVEs, Key Vault via External Secrets.</p></div>
+    <div><h2>SLOs</h2><p class="small">99.5 % availability, p95 &lt; 1 s, reply queue &lt; 2 min; alerts carry an AI on-call diagnosis.</p></div>
+    <div><h2>Cost</h2><p class="small">Idle baseline ≈ $105 / month; budget alert in Terraform.</p></div>
+  </div>
+  <div class="foot"><span>infra/ · docs/infra/ · tls-proof.png</span><span>8</span></div>
+</section>
+
+<!-- 9. Load test -->
+<section class="slide">
+  <div class="kicker">4 · Load-test results</div>
+  <h1>Real browsers plus protocol users, 1K → 100K</h1>
+  <table>
+    <tr><th>Tier</th><th class="num">Requests</th><th class="num">API p95</th><th class="num">Errors</th><th class="num">LCP p95</th><th class="num">Bot reply p95</th><th class="num">DB CPU peak</th></tr>
+    <tr><td>1K</td><td class="num">995</td><td class="num">17.1 ms</td><td class="num">0 %</td><td class="num">277 ms</td><td class="num">6.9 s</td><td class="num">6.8 %</td></tr>
+    <tr><td>5K</td><td class="num">5,339</td><td class="num">13.2 ms</td><td class="num">0 %</td><td class="num">242 ms</td><td class="num">7.6 s</td><td class="num">7.5 %</td></tr>
+    <tr><td>10K</td><td class="num">10,799</td><td class="num">13.1 ms</td><td class="num">0 %</td><td class="num">253 ms</td><td class="num">7.9 s</td><td class="num">12.8 %</td></tr>
+    <tr><td>25K</td><td class="num">27,864</td><td class="num">14.3 ms</td><td class="num">0 %</td><td class="num">272 ms</td><td class="num"><b>11.4 s</b></td><td class="num">22.5 %</td></tr>
+    <tr class="pending"><td>50K · 75K · 100K</td><td colspan="6">cluster runs pending (Load test (dev) workflow)</td></tr>
+  </table>
+  <div class="grid2" style="margin-top:22px; flex:0">
+    <div class="card"><h2>What it shows</h2><p class="small">Web and API stay flat to 25K; the database is far from saturated. <b>Bot reply time grows first</b>: one worker drains the queue.</p></div>
+    <div class="card"><h2>Method</h2><p class="small">k6 personas + headless Chromium users, mock LLM so no provider is billed. Tiers 1K-25K measured on one 4-vCPU machine.</p></div>
+  </div>
+  <div class="foot"><span>docs/load-testing/REPORT.md</span><span>9</span></div>
+</section>
+
+<!-- 10. Close -->
+<section class="slide">
+  <div class="kicker">Next</div>
+  <h1>What happens by 31 December</h1>
+  <div class="grid3">
+    <div class="card accent"><h2>Product</h2><p class="small">2 pilot agencies live by 18 Dec; count after-hours leads; ask all 6 committed agencies to pay.</p></div>
+    <div class="card"><h2>Engineering</h2><p class="small">Ship agency mode lite: white-label and the owner's one-time price sign-off.</p></div>
+    <div class="card"><h2>Platform</h2><p class="small">Cluster load tiers to 100K, worker scaling as the first fix, game-day postmortem.</p></div>
+  </div>
+  <p style="margin-top:40px; font-size:24px"><b>Success:</b> 3 agencies paying. <b>Kill the wedge:</b> fewer than 2.</p>
+  <div class="foot"><span>Thank you · questions to each of us</span><span>10</span></div>
+</section>
+
+</body>
+</html>
