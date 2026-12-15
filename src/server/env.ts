@@ -80,6 +80,10 @@ export const env = {
   get demoPerIpPerHour() {
     return num("DEMO_MESSAGES_PER_IP_PER_HOUR", 40);
   },
+  /** Jobs the worker runs at once (#42). Most of a reply job is waiting on the LLM or on pacing, not CPU. */
+  get workerConcurrency() {
+    return Math.max(1, num("WORKER_CONCURRENCY", 8));
+  },
   get killSwitch() {
     return process.env.AI_KILL_SWITCH === "1" || process.env.AI_KILL_SWITCH === "true";
   },
