@@ -8,7 +8,7 @@ import { NavLinks } from "./NavLinks";
 export function Header({ locale, t }: { locale: Locale; t: Dict }) {
   const home = `/${locale}`;
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-page">
+    <header data-site-chrome className="sticky top-0 z-40 border-b border-line bg-page">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:shadow">
         {t.common.skipToContent}
       </a>

@@ -80,6 +80,10 @@ export const env = {
   get demoPerIpPerHour() {
     return num("DEMO_MESSAGES_PER_IP_PER_HOUR", 40);
   },
+  /** Team-issued pilot codes for agency white-label links (#216), comma-separated; codes shorter than 8 are ignored. */
+  get agencyPilotCodes(): string[] {
+    return (process.env.AGENCY_PILOT_CODES || "").split(",").map((c) => c.trim()).filter((c) => c.length >= 8);
+  },
   get killSwitch() {
     return process.env.AI_KILL_SWITCH === "1" || process.env.AI_KILL_SWITCH === "true";
   },

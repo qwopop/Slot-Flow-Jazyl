@@ -4,7 +4,7 @@
 
 PostgreSQL 16 with the `pgvector` and `pgcrypto` extensions. 34 tables.
 
-Schema version: 013 (latest migration `013_airtable.sql`).
+Schema version: 014 (latest migration `014_hide_branding.sql`).
 
 ## Relationships
 
@@ -689,6 +689,7 @@ One business = one bot. Settings, instruction, working hours, booking / follow-u
 | `created_ip_hash` | text | yes |  |  |
 | `created_at` | timestamptz | no | `now()` |  |
 | `updated_at` | timestamptz | no | `now()` |  |
+| `hide_branding` | boolean | no | `false` |  |
 
 Checks:
 
