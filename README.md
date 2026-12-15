@@ -45,7 +45,7 @@ flowchart LR
 | Chaos game day, postmortem | `docs/infra/` | not done |
 | Defense deck and infographics | `presentation/` | not started; see `presentation/README.md` |
 
-Every change goes through a labeled GitHub Issue and its commit says `Closes #<n>`. See `CLAUDE.md` for the rules and `docs/agents/ORCHESTRATOR.md` for the agent flow.
+Every change goes through a labeled GitHub Issue and its commit says `Closes #<n>`. See `CLAUDE.md` for the rules, [`docs/process/`](docs/process/README.md) for the PM, Engineer and QA roles and the commit-to-issue map, and `docs/agents/ORCHESTRATOR.md` for the agent flow.
 
 ## Stack
 

@@ -27,7 +27,7 @@ npm run dev:all        # web :3000 + worker
 - `src/i18n/dictionaries/` en, kk, ru (all three are required for every user-facing string)
 - `orchestrator/` agent graph (intake → PM → architect → dev → QA → PR) and the phone/Telegram trigger; independent of `src/`, see `docs/agents/ORCHESTRATOR.md`
 - `e2e/` Playwright browser tests (`npm run e2e`, see `docs/infra/E2E.md`)
-- `docs/` specs, product evidence, agent harness, infra, load tests · `.agents/skills/` custom skills
+- `docs/` specs, product evidence, agent harness, infra, load tests; team roles and the commit-to-issue map in `docs/process/` · `.agents/skills/` custom skills
 
 ## Rules
 1. **Issue first.** Every change starts from a labeled GitHub Issue (labels: `product`, `spec`, `feature`, `bug`, `ai-agent`, `skills`, `e2e-test`, `integration-test`, `load-test`, `infra`, `security`, `phone-triggered`, ...). Work on a branch, never push to `main` directly; the PR says `Closes #<n>`.
