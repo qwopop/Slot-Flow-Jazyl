@@ -20,6 +20,25 @@ export interface Budget {
 }
 export const DEFAULT_BUDGET: Budget = { maxQaRetries: 3, maxSteps: 40, maxTokens: 400_000, maxCostUsd: 5, maxWallMs: 60 * 60_000 };
 
+const positive = (raw: string | undefined, fallback: number) => {
+  const n = Number(raw);
+  return raw !== undefined && Number.isFinite(n) && n > 0 ? n : fallback;
+};
+
+/**
+ * The default budget with the two caps that people tune overridable from the environment (ORCH_MAX_COST_USD, ORCH_MAX_TOKENS).
+ * The token cap counts cached context reads too (every `claude -p` call re-reads CLAUDE.md, skills and plugins), so on a machine with
+ * a large context it is reached long before the dollar cap; raise it and let the dollar cap be the guard. A value that is not a
+ * positive number is ignored, so a typo cannot switch a guard off.
+ */
+export function budgetFromEnv(env: Record<string, string | undefined> = process.env): Budget {
+  return {
+    ...DEFAULT_BUDGET,
+    maxCostUsd: positive(env.ORCH_MAX_COST_USD, DEFAULT_BUDGET.maxCostUsd),
+    maxTokens: positive(env.ORCH_MAX_TOKENS, DEFAULT_BUDGET.maxTokens),
+  };
+}
+
 export interface RunInput {
   request: string;
   source: "cli" | "phone";

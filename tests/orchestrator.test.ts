@@ -15,7 +15,7 @@ import { geminiTranscriber, handlePhoneUpdate, summary } from "../orchestrator/p
 import type { PhoneDeps, TgUpdate } from "../orchestrator/phone";
 import { approve, resumeRun, startRun } from "../orchestrator/run";
 import { RunStore } from "../orchestrator/store";
-import { DEFAULT_BUDGET } from "../orchestrator/types";
+import { DEFAULT_BUDGET, budgetFromEnv } from "../orchestrator/types";
 import type { QaCheck, Role, RunState } from "../orchestrator/types";
 
 // ---------- fakes: no network, no git, no model ----------
@@ -660,5 +660,26 @@ describe("agent FinOps", () => {
     expect(f.retries).toBe(2);
     expect(f.failureRate).toBeCloseTo(1 / 3);
     expect(renderFinOps(f)).toContain("$3.00");
+  });
+});
+
+describe("budget from the environment", () => {
+  it("keeps the defaults when nothing is set", () => {
+    expect(budgetFromEnv({})).toEqual(DEFAULT_BUDGET);
+  });
+
+  it("lets ORCH_MAX_COST_USD and ORCH_MAX_TOKENS override the two caps and nothing else", () => {
+    const b = budgetFromEnv({ ORCH_MAX_COST_USD: "2", ORCH_MAX_TOKENS: "5000000" });
+    expect(b.maxCostUsd).toBe(2);
+    expect(b.maxTokens).toBe(5_000_000);
+    expect(b.maxSteps).toBe(DEFAULT_BUDGET.maxSteps);
+    expect(b.maxQaRetries).toBe(DEFAULT_BUDGET.maxQaRetries);
+  });
+
+  it("ignores values that are not a positive number, so a typo cannot remove a guard", () => {
+    const b = budgetFromEnv({ ORCH_MAX_COST_USD: "abc", ORCH_MAX_TOKENS: "-1" });
+    expect(b.maxCostUsd).toBe(DEFAULT_BUDGET.maxCostUsd);
+    expect(b.maxTokens).toBe(DEFAULT_BUDGET.maxTokens);
+    expect(budgetFromEnv({ ORCH_MAX_COST_USD: "0" }).maxCostUsd).toBe(DEFAULT_BUDGET.maxCostUsd);
   });
 });
