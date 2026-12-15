@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SlotFlow API
-  version: 1.0.0
+  version: 1.1.0
   summary: HTTP API of the SlotFlow AI sales assistant
   description: |
     Single source of truth for the HTTP API (course requirement "OpenAPI contract").
@@ -51,6 +51,14 @@ paths:
       responses:
         "200": { description: Ready for traffic, content: { application/json: { schema: { $ref: "#/components/schemas/Ready" } } } }
         "503": { description: Database unreachable or shutting down, content: { application/json: { schema: { $ref: "#/components/schemas/Ready" } } } }
+  /api/serving:
+    get:
+      tags: [Public]
+      summary: Kubernetes Service readiness probe (process not shutting down; ignores the database so a failover keeps the replicas in rotation)
+      operationId: getServing
+      responses:
+        "200": { description: Serving, content: { application/json: { schema: { $ref: "#/components/schemas/Serving" } } } }
+        "503": { description: Shutting down, content: { application/json: { schema: { $ref: "#/components/schemas/Serving" } } } }
   /api/stats:
     get:
       tags: [Public]
@@ -1528,6 +1536,12 @@ components:
       properties:
         status: { type: string, enum: [ok, unavailable] }
         database: { type: string, enum: [ok, down] }
+        draining: { type: boolean, description: "true once SIGTERM was received" }
+    Serving:
+      type: object
+      required: [status, draining]
+      properties:
+        status: { type: string, enum: [ok, draining] }
         draining: { type: boolean, description: "true once SIGTERM was received" }
     Stats:
       type: object

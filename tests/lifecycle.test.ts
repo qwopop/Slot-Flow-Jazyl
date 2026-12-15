@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AddressInfo } from "node:net";
 import { GET as liveGet } from "@/app/api/live/route";
 import { GET as readyGet } from "@/app/api/ready/route";
-import { checkReady, resetLifecycle, startDraining } from "@/server/lifecycle";
+import { GET as servingGet } from "@/app/api/serving/route";
+import { checkReady, isServing, resetLifecycle, startDraining } from "@/server/lifecycle";
 import { markLoop, startHealthServer } from "@/worker/health";
 
 afterEach(resetLifecycle);
@@ -35,6 +36,23 @@ describe("web probes", () => {
   });
 });
 
+describe("serving probe (the Service readiness check)", () => {
+  it("stays 200 while the database is down, so a failover does not remove every replica", async () => {
+    const r = await checkReady(50, () => new Promise(() => {}));
+    expect(r.database).toBe("down");
+    expect(isServing()).toBe(true);
+    const res = await servingGet();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "ok", draining: false });
+  });
+
+  it("turns 503 as soon as shutdown starts", async () => {
+    startDraining();
+    const res = await servingGet();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ status: "draining", draining: true });
+  });
+});
 describe("worker probe server", () => {
   async function serve(staleMs: number) {
     const server = startHealthServer(0, staleMs);
