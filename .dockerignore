@@ -16,7 +16,6 @@ tests
 e2e
 docs
 presentation
-orchestrator
 evals
 infra
 load-testing
