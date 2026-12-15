@@ -31,7 +31,7 @@ Installed under `.agents/skills/<name>/` with the upstream licence and used on t
 
 | Candidate | Source | Intended use here |
 |---|---|---|
-| gstack suite (office hours, CEO / design / eng review) | https://github.com/garrytan/gstack | Part 1 validation outputs in `docs/product/` (#67, #68); needs the team's real answers |
+| gstack suite (office hours, CEO / design / eng review) | https://github.com/garrytan/gstack | Used on 15 Dec 2026 at gstack commit f0b7675 with the team's real answers: `docs/product/office-hours.md`, `ceo-review.md`, `design-review.md`, `eng-review.md` (#67, #68). Run from a clone in degraded mode: its helper scripts, telemetry and designer were not installed, so it is still not counted here |
 | Security review skill | https://github.com/trailofbits/skills | Review of the webhook and credential code paths, complementing `tests/redteam.test.ts` |
 | xk6-subcommand-agent | https://github.com/grafana/xk6-subcommand-agent | k6 browser flows for the load simulation |
 

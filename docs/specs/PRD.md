@@ -1,6 +1,6 @@
 # Product requirements: SlotFlow
 
-Version: 1.0.0
+Version: 1.2.0
 
 Status: living document. Every acceptance criterion names the test that proves it, so this file cannot claim more than the code does. Market evidence (interviews, willingness to pay) is **not** in this file: see `docs/product/`, where each artifact is marked done or todo honestly.
 
@@ -11,7 +11,7 @@ Small businesses in Kazakhstan and the CIS (salons, clinics, repair, courses, lo
 **Primary user (owner):** runs a business with 1 to 10 people, answers customers personally, is not technical, works in Russian, Kazakh or English, and will not install software or create another account.
 **Secondary user (customer):** writes in a messenger or on the business website and expects a quick, correct, polite answer in their own language.
 
-*Assumptions behind this section are to be validated or invalidated by the customer interviews (`docs/product/cusdev-*.md`). Until then they are assumptions, not findings.*
+**Buyer (found by the interviews, 15 December 2026):** the marketing agency or ad freelancer who runs ads for these businesses and answers their messages. They pay per client account; the business owner approves the prices the bot quotes. Evidence: 18 stranger interviews and 4 signed letters of intent; 2 agencies agreed to a pilot, and nobody has paid yet (`docs/product/cusdev-log.md`, `docs/product/office-hours.md`). Selling to the owner directly is not supported by any interview yet.
 
 ## 2. Product in one paragraph
 
@@ -20,6 +20,14 @@ The owner describes the business in one sentence; SlotFlow builds an AI assistan
 ## 3. Scope
 
 **In scope (built):** bot creation by chat or one line; price list, FAQ, working hours, knowledge base from files and links (RAG); channels: Telegram, WhatsApp (Cloud API and QR), Instagram, Messenger, email, website widget; appointment booking with free-slot calculation and an iCal feed; lead capture and editing; human handoff and takeover; follow-up messages; owner notifications; analytics and AI cost per reply; integrations: Google Sheets, amoCRM, Bitrix24, outbound webhooks, custom HTTP tools, an MCP server, a public REST API; Excel exports; three interface languages.
+
+**Planned, agency mode lite (#67, #68):** no SlotFlow branding for pilot agencies: an agency link with a team-issued pilot code opens bot creation without the SlotFlow logo, and that bot's dashboard and website widget hide the SlotFlow header, footer and "Made with SlotFlow"; a read-only sign-off link where the business owner approves the price list and business facts, with the dashboard showing "approved", "changed since approval" or "never approved"; an agency plan at 15,000 ₸ per client account in the existing "Join the pilot" pricing section.
+
+**Cut or changed by the CEO, design and engineering reviews** (`docs/product/ceo-review.md`, `design-review.md`, `eng-review.md`):
+- Hiding branding covers the bot-creation page, the bot's dashboard and the website widget, which is what the agencies asked for. Instagram and WhatsApp replies never carried SlotFlow branding.
+- The owner approves prices and business facts, not tone or the prompt.
+- Approval does not gate replies: the bot keeps answering after a price change, and the dashboard warns the agency.
+- No agency login, workspace, billing or cross-device "My bots": these would break the no-accounts decision (ADR 0002).
 
 **Out of scope:** payments inside the product, user accounts and passwords, a native mobile app, voice calls.
 
@@ -68,4 +76,4 @@ Only targets that can be measured with what exists. Latency and capacity targets
 
 ## 8. Release plan and open decisions
 
-Deployment, domain, public pilots and the validation work are outside this document and tracked in their own issues. Open: the pricing model (the product is free today; `docs/product/unit-economics.md` is todo).
+Deployment, domain, public pilots and the validation work are outside this document and tracked in their own issues. Open: the pricing model. The product is free today; the agency plan (15,000 ₸ per client account) is a pilot request, not a charge.
