@@ -13,7 +13,7 @@ Describe your business in one line → get a bot → test it → connect Telegra
 | Environment | URL |
 |---|---|
 | Production | not deployed yet |
-| Dev | not deployed yet |
+| Dev | https://dev.slotflow.kz (AKS, Sweden Central; `/api/ready`) |
 
 Run it locally in a few minutes: see [Run locally](#run-locally).
 
@@ -40,7 +40,7 @@ flowchart LR
 | Agent harness: custom skills, orchestrator (graph, phone trigger, FinOps), AI On-Call responder, evals | `.agents/skills/`, `orchestrator/`, `docs/agents/` | built and tested; 3 custom and 10 GitHub skills used with evidence ([inventory](docs/agents/SKILLS_INVENTORY.md)); **no real orchestrator run or phone-triggered deploy yet** |
 | Quality gates: CI, lint ratchet, dead code, Semgrep, gitleaks, CodeQL, Trivy | `docs/infra/QUALITY_GATES.md`, `docs/infra/SECURITY_SCANNING.md` | done |
 | Tests: unit and integration (Vitest), red-team, evals, browser E2E (Playwright) | `tests/`, `e2e/`, `docs/infra/E2E.md` | done |
-| Containers, Helm chart, Terraform (Azure AKS), OpenTelemetry stack, backups, runbooks, SLOs | `Dockerfile`, `infra/`, `docs/infra/` | written and rehearsed on a local kind cluster; **not deployed to a public cluster or domain yet** |
+| Containers, Helm chart, Terraform (Azure AKS), OpenTelemetry stack, backups, runbooks, SLOs | `Dockerfile`, `infra/`, `docs/infra/` | cluster, registry, database, observability stack and the dev environment are live on Azure AKS behind `dev.slotflow.kz` with automatic TLS and a keyless GitHub Actions deploy; **production, phone alerts, chaos drill and SSL Labs proof still to do** |
 | Load simulator (k6 + browser, 4 personas, 7 tiers) | `load-test/`, `docs/load-testing/` | simulator and load-test mode done; **tiers not run, no `REPORT.md` yet** |
 | Chaos game day, postmortem | `docs/infra/` | not done |
 | Defense deck and infographics | `presentation/` | not started; see `presentation/README.md` |
