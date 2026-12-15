@@ -1,0 +1,142 @@
+name: Deploy
+
+# Build -> scan -> push -> deploy to dev on every merge to main; production only by hand through the `production`
+# environment (the approval gate). Cloud sign-in is keyless: GitHub's OIDC token is exchanged for an Entra ID token
+# (infra/terraform/identity.tf). That identity only trusts `ref:refs/heads/main` and `environment:production`, so the
+# dev job must NOT declare an environment (it would change the token subject and the sign-in would be refused).
+# The ids below are identifiers, not secrets.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "db/**"
+      - "public/**"
+      - "Dockerfile"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - "infra/helm/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Where to deploy"
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.inputs.target || 'dev' }}
+  cancel-in-progress: false
+
+env:
+  ACR: acrslotflow71a5d2
+  RESOURCE_GROUP: rg-slotflow
+  AKS_NAME: aks-slotflow
+  AZURE_CLIENT_ID: fb01569e-f3a3-479e-a8d5-ea3eae63b518
+  AZURE_TENANT_ID: 347fd89f-696a-49ca-9f8b-9724f5750471
+  AZURE_SUBSCRIPTION_ID: 58678312-5f20-42da-bdd5-ea5c6f2b7da4
+  # Public names of the environments. While the .kz domain is not bought they are sslip.io names that resolve to the
+  # Traefik load balancer; switch these two lines to dev.<domain>.kz and app.<domain>.kz afterwards.
+  DEV_HOST: dev.4-225-245-102.sslip.io
+  PROD_HOST: app.4-225-245-102.sslip.io
+  TRIVY_VERSION: "0.77.0"
+
+jobs:
+  build:
+    name: Build, scan and push images
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign in to the registry
+        run: az acr login --name "$ACR"
+      - name: Install Trivy (pinned release)
+        run: |
+          curl -sSfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" | tar -xz trivy
+          ./trivy --version
+      - name: Build, block on CRITICAL vulnerabilities, push
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for target in web worker; do
+            image="$ACR.azurecr.io/slotflow-$target:$TAG"
+            docker build --target "$target" -t "$image" .
+            ./trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 "$image"
+            ./trivy image --severity HIGH --ignore-unfixed --exit-code 0 "$image"
+            docker push "$image"
+          done
+
+  deploy-dev:
+    name: Deploy to dev
+    needs: build
+    if: github.event_name == 'push' || github.event.inputs.target == 'dev'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+      - name: Helm upgrade inside the cluster, atomic so it rolls back by itself on failure
+        working-directory: infra/helm
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" --file . -o json --command \
+            "helm upgrade --install slotflow ./slotflow -n slotflow-dev -f slotflow/values-dev.yaml \
+              --set image.registry=$ACR.azurecr.io --set image.tag=$TAG \
+              --set config.APP_URL=https://$DEV_HOST --set ingress.hosts.app=$DEV_HOST \
+              --atomic --wait --timeout 8m")
+          echo "$out" | jq -r '.logs'
+          test "$(echo "$out" | jq -r '.exitCode')" = "0"
+      - name: Smoke test the public readiness endpoint
+        run: |
+          curl -sS --retry 18 --retry-delay 10 --retry-all-errors --max-time 15 -k "https://$DEV_HOST/api/ready"
+
+  deploy-prod:
+    name: Deploy to production (approval gate)
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'prod'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+      - name: Helm upgrade inside the cluster (atomic)
+        working-directory: infra/helm
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" --file . -o json --command \
+            "helm upgrade --install slotflow ./slotflow -n slotflow-prod -f slotflow/values-prod.yaml \
+              --set image.registry=$ACR.azurecr.io --set image.tag=$TAG \
+              --set config.APP_URL=https://$PROD_HOST --set ingress.hosts.app=$PROD_HOST \
+              --atomic --wait --timeout 8m")
+          echo "$out" | jq -r '.logs'
+          test "$(echo "$out" | jq -r '.exitCode')" = "0"
+      - name: Smoke test
+        run: |
+          curl -sS --retry 18 --retry-delay 10 --retry-all-errors --max-time 15 -k "https://$PROD_HOST/api/ready"
