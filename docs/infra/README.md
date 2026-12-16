@@ -19,7 +19,7 @@ Deliverables for Part 3 (`infra`, `observability` and `security` labels). Terraf
 
 ## Domain and DNS
 
-The DNS for `slotflow.kz` is hosted at PS.kz, an accredited `.kz` registrar, with A records pointing at the AKS ingress (Traefik); the domain owner should confirm PS.kz is also the registrar of record. The zone is not on Cloudflare, so the Cloudflare resources in `infra/terraform/dns.tf` stay switched off (`cloudflare_zone_id` empty); see #53 for edge protection.
+`slotflow.kz` is registered at PS.kz, an accredited `.kz` registrar (confirmed by the domain owner on 16 Dec 2026, #43). Its DNS is hosted there too, with A records pointing at the AKS ingress (Traefik). The zone is not on Cloudflare, so the Cloudflare resources in `infra/terraform/dns.tf` stay switched off (`cloudflare_zone_id` empty); see #53 for edge protection.
 
 | Host | Serves | Checked 15 Dec, ~18:10 UTC |
 |---|---|---|
