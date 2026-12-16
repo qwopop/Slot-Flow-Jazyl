@@ -7,8 +7,9 @@ Deliverables for Part 1 (Product). Nothing here is generated or invented: each f
 | `office-hours.md`, `ceo-review.md`, `design-review.md`, `eng-review.md` | gstack validation outputs + what was cut or changed | done (#67, #68), with the team's real answers; gstack ran without its helper scripts |
 | `cusdev-script.md` | non-leading Mom Test interview guide | done (#14) |
 | `cusdev-log.md` | anonymized notes from >= 15 real target-user interviews | **18 entries** (#70), all agencies and ad freelancers; `npm run cusdev:report` scores it against the kill gate (#110) |
-| `outreach-kit.md` | ICP, tracked links, ru/kk/en drafts, tracking table for the 100 messages | ready, nothing sent (#73) |
-| `ship-cycles.md` | the 3 feedback-to-ship cycles under 24 h | table ready, 0 cycles (#77) |
+| `outreach-kit.md` | ICP, tracked links, ru/kk/en drafts, tracking table for the 100 messages | ready, links live, nothing sent (#73) |
+| `pilot-kit.md` | Who to ask, a per-pilot checklist, the evidence table and the funnel command for 5 live pilots | ready, no pilot yet (#72, #75) |
+| `ship-cycles.md` | the 3 feedback-to-ship cycles under 24 h | cycle 1 merged 16 Dec, "user told" time pending; cycles 2-3 not started (#77) |
 | `cusdev-synthesis.md` | top 3 validated pains, invalidated assumptions, spec changes | done (#71): buyer pivot to agencies; nobody has paid yet |
 | `validation-proof.md` | >= 3 AI-era demand / willingness-to-pay proofs | written (#74): anti-wrapper and 4 LOIs done; fake-door numbers to be filled from production |
 | `competitive-teardown.md` | 3 real competitors + kill/pivot criteria | written (#28); Chatfuel and Umnico re-checked on vendor pages and Kazakhstan players added (#69); KZ prices for YCLIENTS and Dikidi still open |

@@ -55,3 +55,14 @@ No customer has been acquired yet, so CAC is unknown (the outreach experiment, #
 - **The model choice matters more than the infrastructure.** Switching the default to Flash-Lite or nano cuts the LLM cost by a factor of 4–7.
 - **CAC is the missing number.** At 15,000 ₸, a 6-month payback allows up to about 76,000 ₸ (about $150) to acquire one client account. Selling through agencies should keep CAC well below that, because one agency brings several accounts (the 4 LOIs name 2–8 each), but that is a hypothesis until the outreach experiment (#73) and the pilots (#72) give a real CAC.
 - **Next measurement:** after the first pilot week, compare each account's `cost_usd` per day in `usage_counters` and its message count with the median row above, and replace the stated and assumed inputs with measured ones.
+
+  The query to run on production after the pilot week (prints no tenant names; paste the result into #76):
+
+  ```sql
+  SELECT count(DISTINCT project_id) AS accounts,
+         round(avg(ai_replies), 1) AS replies_per_account_day,
+         round(avg(cost_usd)::numeric, 4) AS ai_usd_per_account_day,
+         round((sum(cost_usd) / nullif(sum(ai_replies), 0))::numeric, 5) AS ai_usd_per_reply
+  FROM usage_counters
+  WHERE day >= current_date - 7 AND ai_replies > 0;
+  ```
