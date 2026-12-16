@@ -56,7 +56,7 @@ The PRD records each change: 1.1.0 agency buyer, 1.1.1 nobody has paid, 1.2.0 wh
 
 ## Unit economics (model)
 
-Model cost is about $0.5-1.9 of AI per active business a month (depending on the model) plus $0.30-0.90 of infrastructure from 1K to 100K users. The model keeps gross margin above 70 % even at a $10 price, which is below the planned 15,000 ₸. These are assumptions, not measurements, until the pilots report real usage ([`unit-economics.md`](../docs/product/unit-economics.md), #76).
+Per client account at the median volume the agencies stated (75 messages a day), the AI costs about $3.60 a month on the default model ($0.50–0.90 on cheaper models), plus $0.30–0.90 of infrastructure from 1K to 100K accounts. At the decided 15,000 ₸ that leaves about 85 % gross margin (over 70 % even at the lowest LOI price, 8,000 ₸), and a 6-month payback allows up to about 76,000 ₸ of acquisition cost per account. CAC itself is unknown until outreach runs. The volumes are stated, not measured, until the pilots report real usage ([`unit-economics.md`](../docs/product/unit-economics.md), #76).
 
 ## Not done yet
 

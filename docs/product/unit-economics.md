@@ -1,42 +1,57 @@
 # Unit economics
 
-Issue label: `product`. **This is a model, not a measurement.** Model prices are the ones in `src/server/llm/models.ts`; every other number is an assumption listed below and is not backed by real usage yet (the product has no paying users). Reproduce or change it: `npx tsx scripts/unit-economics.mts`.
+Issue label: `product` (#76). **This is still a model, not a measurement**: nobody pays yet, so there is no real cost or usage per account. Since 16 Dec it uses the **decided price** and the **volumes the 18 interviewed agencies stated**, instead of guesses, and it is per **client account**, the unit an agency resells (office hours, 15 Dec 2026). Model prices are the ones in `src/server/llm/models.ts`. Reproduce or change it: `npx tsx scripts/unit-economics.mts`.
 
-## Assumptions (all unverified)
+## Inputs
 
-| Assumption | Value | Where a real number will come from |
+| Input | Value | Kind | Where a measured number will come from |
+|---|---|---|---|
+| Price per client account a month | **15,000 ₸**; the 4 signed LOIs range 8,000–30,000 ₸ | decided (office hours, #74, #200) | first invoices |
+| Customer messages a day per account | median **75**, range 25–400 (all 18 interviews) | stated, not measured (`cusdev-log.md`) | `messages` table after the pilot (#72) |
+| Bot replies per customer message | 1 (messages close together are answered once, so the real number is lower) | assumed upper bound | `messages` table |
+| Tokens per model call | 2,500 in, 150 out | assumed | `usage_counters.tokens_in/out` (recorded per day) |
+| Model calls per reply | 1.3 (tool rounds) | assumed | `reply.ts` loop |
+| Replies on the platform key | at most 200 a day per bot | decided in the product (`DAILY_AI_REPLY_QUOTA`) | n/a |
+| Infra per account a month | $0.90 / $0.45 / $0.30 at 1K / 10K / 100K | assumed; the idle cluster alone is ~$105 a month, $0.105 per account at 1K (`docs/infra/finops.md`) | Azure Cost Management, cluster load tiers (#55) |
+| Tenge per dollar | 500 | assumed; set it to the day's National Bank rate | n/a |
+
+Not included: payment fees, support time, sales and marketing (see CAC below), WhatsApp/Meta conversation fees (billed to the business's own Meta account), and the free tier.
+
+### LLM cost per client account per month
+
+Messages a day (stated) x 1 reply x 1.3 model calls x 30 days, 2500 tokens in and 150 out per call. Replies above 200 a day are not answered on the platform key.
+
+| Model | $ per call | low (25/day) | median (75/day) | high (400/day) |
+|---|---|---|---|---|
+| gpt-4.1-mini | 0.00124 | $1.21 | $3.63 | $9.67 |
+| gemini-3.5-flash-lite | 0.00031 | $0.30 | $0.91 | $2.42 |
+| gpt-5-nano | 0.00018 | $0.18 | $0.54 | $1.44 |
+| openai/gpt-oss-120b | 0.00047 | $0.45 | $1.36 | $3.63 |
+
+### Gross margin per client account (default model gpt-4.1-mini, median 75 messages a day)
+
+Price in dollars at 500 tenge per dollar.
+
+| Accounts | LLM | Infra | Cost per account | Margin at 8,000 ₸ (LOI low) | Margin at 15,000 ₸ (decided) | Margin at 30,000 ₸ (LOI high) |
+|---|---|---|---|---|---|---|
+| 1,000 | $3.63 | $0.90 | $4.53 | 72 % | 85 % | 92 % |
+| 10,000 | $3.63 | $0.45 | $4.08 | 75 % | 86 % | 93 % |
+| 100,000 | $3.63 | $0.30 | $3.93 | 75 % | 87 % | 93 % |
+
+### CAC payback
+
+No customer has been acquired yet, so CAC is unknown (the outreach experiment, #73, measures it). What the margin allows:
+
+| Payback target | Highest CAC at 15,000 ₸, median account | at 15,000 ₸, busiest account (400/day) |
 |---|---|---|
-| Conversations handled per active business per month | 300 | usage_counters + conversations table after the pilot |
-| Bot replies per conversation | 4 | `messages` table |
-| Tokens per model call | 2,500 in, 150 out | `usage_counters.tokens_in/out` (the app already records them per day) |
-| Model calls per reply | 1.3 (tool rounds) | `reply.ts` loop |
-| Infra per user per month | $0.90 / $0.45 / $0.30 at 1K / 10K / 100K | cloud bill once deployed |
-| Price per month (ARPU) | $10 / $20 / $30, **not decided** | pricing interviews (`cusdev-log.md`) |
-
-Not included: payment fees, support time, sales and marketing, WhatsApp/Meta conversation fees (billed to the customer's own Meta account), the free daily quota given to new users.
-
-### LLM cost per active user per month
-
-300 conversations x 4 replies x 1.3 = 1560 model calls, 2500 tokens in and 150 out each.
-
-| Model | $ per model call | $ per active user / month |
-|---|---|---|
-| gpt-4.1-mini | 0.00124 | 1.93 |
-| gemini-3.5-flash-lite | 0.00031 | 0.48 |
-| gpt-5-nano | 0.00018 | 0.29 |
-| openai/gpt-oss-120b | 0.00047 | 0.73 |
-
-### Total cost and margin at scale (default model gpt-4.1-mini)
-
-| Active users | LLM $/month | Infra $/month | Total $/month | Cost per user | Margin at $10 | at $20 | at $30 |
-|---|---|---|---|---|---|---|---|
-| 1,000 | 1934 | 900 | 2834 | $2.83 | 72 % | 86 % | 91 % |
-| 10,000 | 19344 | 4500 | 23844 | $2.38 | 76 % | 88 % | 92 % |
-| 100,000 | 193440 | 30000 | 223440 | $2.23 | 78 % | 89 % | 93 % |
-
+| 3 months | $76.42 (38,210 ₸) | $58.28 |
+| 6 months | $152.84 (76,419 ₸) | $116.57 |
+| 12 months | $305.68 (152,838 ₸) | $233.14 |
 
 ## What this says (and does not)
 
-- At the default model the LLM is the main cost, roughly $1.9 per active user per month; switching the default to Flash-Lite or nano cuts that to $0.3-0.5. The existing model fallback chain and the `FREE_TIER_MODELS` rule already push cost down; the free OpenRouter models cost $0 but are rate-limited.
-- Under these assumptions gross margin stays above 70 % at a $10 price. It would turn negative only if a user's volume were about 4-5x the assumption on the default model (about 1,400 conversations a month at $10), which is why the platform key is capped by a per-project daily quota (`DAILY_AI_REPLY_QUOTA`, default 200 replies a day; businesses that bring their own API key are not capped and pay their own model bill).
-- The real test is the first 10 pilot businesses: compare their `cost_usd` per day in `usage_counters` with this table and replace each assumption with the measured value.
+- **The price holds with room to spare.** At the decided 15,000 ₸, the median account (75 messages a day) leaves about **85 % gross margin** on the default model. Even the lowest LOI price (8,000 ₸) leaves over 70 %.
+- **Volume is the risk, and the quota caps it.** The busiest interviewed account (400 messages a day) would cost about $9.70 a month, because the platform key answers at most 200 replies a day. That account would hit the cap by the afternoon, so it either brings its own API key or needs a higher-priced tier. That's a pricing decision to make once a real account gets there.
+- **The model choice matters more than the infrastructure.** Switching the default to Flash-Lite or nano cuts the LLM cost by a factor of 4–7.
+- **CAC is the missing number.** At 15,000 ₸, a 6-month payback allows up to about 76,000 ₸ (about $150) to acquire one client account. Selling through agencies should keep CAC well below that, because one agency brings several accounts (the 4 LOIs name 2–8 each), but that is a hypothesis until the outreach experiment (#73) and the pilots (#72) give a real CAC.
+- **Next measurement:** after the first pilot week, compare each account's `cost_usd` per day in `usage_counters` and its message count with the median row above, and replace the stated and assumed inputs with measured ones.
