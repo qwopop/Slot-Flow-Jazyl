@@ -85,22 +85,16 @@ export const en = {
     companyFallback: "SlotFlow is an independent project. Company details are published on the Legal information page.",
   },
   hero: {
-    badge: "Telegram, WhatsApp, Instagram, Messenger, email and website chat",
-    title: "An **AI salesperson** that replies in **seconds** —",
-    titleAccent: "even at 3 a.m.",
-    subtitle: "About a third of customers write between 20:00 and 09:00, when nobody is at work. SlotFlow answers each of them in 10–40 seconds, books them in and hands you a ready lead.",
-    ctaCreate: "Create bot — it's free",
+    title: "Customers write at night.",
+    titleAccent: "Your bot replies.",
+    subtitle: "SlotFlow answers in your messengers within seconds, books the visit and sends you the lead.",
+    ctaCreate: "Create a free bot",
     ctaDemo: "Try the demo",
-    note: "Free · no registration · no card · your own or a separate number",
     chatgptLink: "Have ChatGPT or Claude? It can build the bot for you →",
     chatPreviewCustomer: "Hi! How much is teeth cleaning? Can I come tomorrow?",
-    chatPreviewBot: "Hello! Professional cleaning is 25,000 ₸ and takes about an hour. Tomorrow I have 10:00 and 15:30 free — which suits you?",
+    chatPreviewBot: "Hello! Professional cleaning is 25,000 ₸, about an hour. Tomorrow 10:00 and 15:30 are free. Which suits you?",
     chatPreviewTime: "23:47 · replied in 18 s",
-    strip: [
-      { title: "Instant replies", text: "Answers in seconds, any hour" },
-      { title: "More booked appointments", text: "Slots go straight into your calendar" },
-      { title: "Always available", text: "Nights, weekends and holidays" },
-    ],
+    hours: { label: "One day of incoming messages", night: "20:00 to 09:00: about a third of customers write now, and nobody is at work", day: "09:00 to 20:00: you are at work" },
   },
   counters: {
     title: "Bots gave",
@@ -277,7 +271,6 @@ export const en = {
     title: "A customer is writing to you right now",
     subtitle: "Let them get an answer in seconds — even if you're asleep.",
     cta: "Launch bot",
-    screenshotAlt: "SlotFlow dashboard: dialogs, leads and the test chat",
   },
   create: {
     interview: {

@@ -1,6 +1,6 @@
 # Skills inventory
 
-Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed and actually used, each with evidence (a PR, a log, a generated artifact). **Status: 11 (10 required) done** (see below). A skill is listed only after it was used on a real task with an output you can open; listing skills without evidence would be exactly what the requirement forbids.
+Requirement: at least 10 open-source `SKILL.md` skills from GitHub, installed and actually used, each with evidence (a PR, a log, a generated artifact). **Status: 12 (10 required) done** (see below). A skill is listed only after it was used on a real task with an output you can open; listing skills without evidence would be exactly what the requirement forbids.
 
 ## Custom skills (ours, in `.agents/skills/`)
 
@@ -28,6 +28,7 @@ Installed under `.agents/skills/<name>/` with the upstream licence and used on t
 | `mcp-builder` | https://github.com/anthropics/skills/tree/main/skills/mcp-builder (Apache-2.0, commit `c82f95b`) | Reviewed the MCP server against its best practices; titles, annotations and paging added (#104) | [`skill-evidence/mcp-builder-review.md`](skill-evidence/mcp-builder-review.md), `tests/mcp-api.test.ts` |
 | `frontend-design` | https://github.com/anthropics/skills/tree/main/skills/frontend-design (Apache-2.0, commit `c82f95b`) | Reviewed the pricing fake door at phone width against its quality floor; focus and state fixes (#106) | [`skill-evidence/frontend-design-pricing.md`](skill-evidence/frontend-design-pricing.md), before / after screenshots, e2e test |
 | `skill-creator` | https://github.com/anthropics/skills/tree/main/skills/skill-creator (Apache-2.0, commit `c82f95b`) | Validated all 13 skills; measured how often an agent picks `add-channel` on its own (1 of 12 runs, 2 of 12 after a rewrite) (#108) | [`skill-evidence/skill-creator-triggering.md`](skill-evidence/skill-creator-triggering.md), eval set and raw results |
+| `design-taste-frontend` | https://github.com/Leonxlnx/taste-skill/tree/main/skills/taste-skill (MIT; the copy installed on the author's machine, older than upstream `952435f`; exact commit not identified) | Redesigned the landing page: audit first, then the hero, section layouts, type and copy (#254) | [`skill-evidence/design-taste-landing.md`](skill-evidence/design-taste-landing.md), before / after screenshots |
 
 ## gstack (installed with its own setup, not under `.agents/skills/`)
 
@@ -37,7 +38,7 @@ gstack is a suite with compiled helpers, so it is installed the way its README s
 |---|---|---|---|
 | gstack `/office-hours`, `/plan-ceo-review`, `/plan-design-review`, `/plan-eng-review` | https://github.com/garrytan/gstack (MIT; installed at commit `00a8d7d`, v1.111.7.0) | Pressure-tested the wedge with the team's 18 interviews; the buyer moved from owner to agency (#67, #68) | [`docs/product/office-hours.md`](../product/office-hours.md), [`ceo-review.md`](../product/ceo-review.md), [`design-review.md`](../product/design-review.md), [`eng-review.md`](../product/eng-review.md). These runs (15 Dec) came before the install, from a clone at `f0b7675` without its helpers; the install record says so |
 
-**Count: 11 (10 required).** Not counted, and not claimed: the candidates below are for further use:
+**Count: 12 (10 required).** Not counted, and not claimed: the candidates below are for further use:
 
 | Candidate | Source | Intended use here |
 |---|---|---|
