@@ -85,7 +85,7 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
       {/* 1. Hero */}
       <section className="container-x grid items-center gap-12 pb-16 pt-10 sm:pt-16 lg:grid-cols-[7fr_5fr] lg:gap-16">
         <div>
-          <h1 className="font-display text-[2.5rem] font-bold leading-[1.05] tracking-[-0.035em] sm:text-[3.5rem]">
+          <h1 className="font-display text-[2.5rem] font-bold leading-[1.05] tracking-[-0.035em] sm:text-[3.25rem]">
             <span className="sf-soft-in block text-balance [--d:0s]">{t.hero.title}</span>{" "}
             <span className="sf-soft-in block text-balance text-brand [--d:0.15s]">{t.hero.titleAccent}</span>
           </h1>
