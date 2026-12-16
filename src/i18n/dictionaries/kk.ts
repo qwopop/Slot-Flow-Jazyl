@@ -443,6 +443,7 @@ export const kk: Dict = {
       table: "Кесте",
       kanban: "Тақта",
       export: "Excel жүктеу",
+      exportCsv: "CSV жүктеу",
       empty: "Әзірге өтінім жоқ. Клиент телефон нөмірін қалдырғанда пайда болады.",
       name: "Аты",
       phone: "Телефон",

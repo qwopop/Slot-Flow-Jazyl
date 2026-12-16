@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SlotFlow API
-  version: 1.3.0
+  version: 1.4.0
   summary: HTTP API of the SlotFlow AI sales assistant
   description: |
     Single source of truth for the HTTP API (course requirement "OpenAPI contract").
@@ -189,6 +189,16 @@ paths:
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
         "200": { description: Leads, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Lead" } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/leads/export.csv:
+    get:
+      tags: [Owner REST API]
+      summary: "All leads of the bot as a CSV file (UTF-8 with BOM, newest first): date, name, phone, request, status, channel in the owner's language; cells that start with =, +, -, @ get a leading apostrophe"
+      operationId: v1ExportLeadsCsv
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { description: CSV file, content: { text/csv: { schema: { type: string } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/RateLimited" }
   /api/v1/leads/{id}:
@@ -1313,6 +1323,16 @@ paths:
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       responses:
         "200": { description: Excel workbook, content: { application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, contentEncoding: binary } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/admin/leads/export.csv:
+    get:
+      tags: ["Dashboard API"]
+      summary: "Download leads as a CSV file"
+      operationId: get_admin_leads_export_csv
+      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      responses:
+        "200": { description: CSV file (UTF-8 with BOM), content: { text/csv: { schema: { type: string } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/leads/{id}:

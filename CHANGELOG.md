@@ -5,6 +5,7 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 ## 2026-12-16
 
 ### Added
+- **Leads as CSV:** the Leads tab has a "Download CSV" button next to the Excel export, and the owner REST API has `GET /api/v1/leads/export.csv`. The file holds date, name, phone, request, status and channel in the owner's language, opens with Cyrillic and Kazakh letters intact in Excel (UTF-8 with a BOM), and turns cells that start like a formula into text (#232).
 - **Agency plan on the pricing section:** a full-width "For agencies" row under the three plans shows 15,000 ₸ per client account a month, with a "Join the pilot" button that records the click and the contact the same way the other plans do. Nobody is charged (#237).
 
 ### Changed

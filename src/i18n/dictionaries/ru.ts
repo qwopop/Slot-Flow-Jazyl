@@ -443,6 +443,7 @@ export const ru: Dict = {
       table: "Таблица",
       kanban: "Доска",
       export: "Скачать Excel",
+      exportCsv: "Скачать CSV",
       empty: "Заявок пока нет. Они появляются, когда клиент оставляет номер телефона.",
       name: "Имя",
       phone: "Телефон",

@@ -14,6 +14,7 @@ import { getDict } from "@/i18n";
 import { SHEET_TEXT } from "./integrations/sheets-script";
 import { zonedParts } from "./time";
 import { buildXlsx, excelSerial } from "./xlsx";
+import { buildCsv } from "./csv";
 import { checkAirtable, connectAirtable, disconnectAirtable, airtableInfo, resyncAirtable } from "./integrations/airtable";
 import { CHANNEL_LABELS, leadDetails, checkSheets, connectSheets, disconnectSheets, resyncSheets, sheetsInfo, startSheets } from "./integrations/google-sheets";
 import { disconnectWhatsappQr, startWhatsappQr, whatsappQrInfo } from "./channels/whatsapp-qr";
@@ -98,6 +99,20 @@ function metaRoutes(kind: MetaKind): Record<string, Handler> {
       await disconnectMeta(kind, p.id);
       return { enabled: false };
     },
+  };
+}
+
+/** The leads of one project, newest first, with the words the export files use in the owner's language (#232). */
+async function leadExport(p: Project) {
+  const rows = await sql`SELECT l.created_at, l.name, l.phone, l.request, l.status, l.fields, c.channel, c.is_test
+    FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC`;
+  const loc = (["ru", "kk", "en"].includes(p.ui_language) ? p.ui_language : "en") as "ru" | "kk" | "en";
+  return {
+    rows,
+    text: SHEET_TEXT[loc],
+    statuses: getDict(loc).dash.leads.statuses as Record<string, string>,
+    testWord: { ru: "тест", kk: "тест", en: "test" }[loc],
+    tz: p.timezone || "Asia/Almaty",
   };
 }
 
@@ -312,13 +327,7 @@ const routes: Record<string, Handler> = {
   },
   /** Excel file with the leads: readable headers in the owner's language, real dates in the project's time zone, status and channel as words. */
   "GET leads/export": async ({ p }) => {
-    const rows = await sql`SELECT l.created_at, l.name, l.phone, l.request, l.status, l.fields, c.channel, c.is_test
-      FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC`;
-    const loc = (["ru", "kk", "en"].includes(p.ui_language) ? p.ui_language : "en") as "ru" | "kk" | "en";
-    const text = SHEET_TEXT[loc];
-    const statuses = getDict(loc).dash.leads.statuses as Record<string, string>;
-    const testWord = { ru: "тест", kk: "тест", en: "test" }[loc];
-    const tz = p.timezone || "Asia/Almaty";
+    const { rows, text, statuses, testWord, tz } = await leadExport(p);
     const data = await buildXlsx({
       sheet: text.sheet,
       headers: text.headers.slice(1), // no technical ID column in a file for people
@@ -330,6 +339,20 @@ const routes: Record<string, Handler> = {
       }),
     });
     return new Response(data as BodyInit, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="leads.xlsx"` } });
+  },
+  /**
+   * CSV file with the same leads (#232), for an agency to hand to its client or load into another tool: date, name, phone,
+   * request, status and channel, in the owner's language and the project's time zone. Owner token only, like every admin route.
+   */
+  "GET leads/export.csv": async ({ p }) => {
+    const { rows, text, statuses, testWord, tz } = await leadExport(p);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const csv = buildCsv(text.headers.slice(1, 7), rows.map((r) => {
+      const z = zonedParts(new Date(r.created_at), tz);
+      const channel = CHANNEL_LABELS[r.channel ?? ""] ?? r.channel ?? "";
+      return [`${z.year}-${pad(z.month)}-${pad(z.day)} ${pad(z.hour)}:${pad(z.minute)}`, r.name ?? "", r.phone ?? "", r.request ?? "", statuses[r.status] ?? r.status, r.is_test ? `${channel} (${testWord})` : channel];
+    }));
+    return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="leads.csv"`, "Cache-Control": "no-store" } });
   },
 
   // ---------- bookings ----------
