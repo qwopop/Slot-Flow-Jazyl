@@ -48,6 +48,10 @@ If CusDev invalidates the idea, the pivot and the reason go into `cusdev-synthes
 ## Sources
 
 - TrustMRR, ConvertLabs (reference product, read 2026-12-15): https://trustmrr.com/startup/convertlabs
+  - Screenshots taken by a team member on 2026-12-16 at about 06:13 UTC (12:13 on the screenshot's clock). The page then showed MRR **$27,586**, 463 active subscriptions, **$34,206** revenue in the last 30 days (up 21 % on the previous period) and **$2,296,402** all-time (ranked #61 on TrustMRR), founded April 2018 in the United States. Its insights: B2B, about 1,000 users, home-service business owners, plans $67, $197 and $397 a month, Stripe in the stack. The PRD's figures are from the day before (`docs/specs/PRD.md`, #69).
+    - [Revenue and MRR](img/trustmrr-convertlabs-2026-12-16-metrics.png)
+    - [Insights: audience, market, pricing](img/trustmrr-convertlabs-2026-12-16-insights.png)
+    - [The product's own site](img/trustmrr-convertlabs-2026-12-16-site.png)
 - Chatfuel pricing (read 2026-12-15): https://chatfuel.com/pricing
 - Altegio pricing (read 2026-12-15): https://alteg.io/en/pricing ; Dikidi: https://dikidi.net/
 - YCLIENTS and Dikidi Kazakhstan prices: read by a team member in Kazakhstan on 2026-12-16 from yclients.kz and dikidi.net
