@@ -11,7 +11,7 @@ export function Footer({ locale, t }: { locale: Locale; t: Dict }) {
   const col = "space-y-2 text-sm text-muted";
   const head = "mb-3 text-sm font-medium text-ink";
   return (
-    <footer className="mt-24 border-t border-line bg-white">
+    <footer data-site-chrome className="mt-24 border-t border-line bg-white">
       <div className="container-x grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-5">
         <div className="lg:col-span-1">
           <Logo />

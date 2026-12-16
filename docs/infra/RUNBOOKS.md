@@ -78,6 +78,17 @@ error after a secret change: compare the Secret's keys with `.env.example`.
 additive, so the previous app version keeps working against the newer schema. CI rolls back automatically when the
 post-deploy smoke test fails (#47).
 
+### Issue an agency white-label pilot code (#216)
+
+A pilot agency gets a link `https://app.slotflow.kz/<lang>/create?agency=<code>`; bots created from it show no SlotFlow branding.
+
+1. Make a code: `openssl rand -base64 18 | tr '+/' '-_'` (at least 8 characters; one per agency, so it can be withdrawn alone).
+2. Add it to `AGENCY_PILOT_CODES` (comma-separated) in Key Vault: `az keyvault secret set --vault-name <vault> --name prod-AGENCY-PILOT-CODES --value "<code1>,<code2>"`. Force the ExternalSecret to sync and restart web, as for any secret below.
+3. Send the agency its link privately. Never post a code in an issue, PR or chat.
+4. To withdraw: remove the code and resync. Bots already created keep `hide_branding`; to turn it off for one bot: `UPDATE projects SET hide_branding = false WHERE id = '<project id>';`.
+
+An existing bot can be switched to white-label the same way (`SET hide_branding = true`), for an agency that made bots before getting its link.
+
 ### Rotate a secret
 Secrets live in Azure Key Vault (`<env>-<NAME-WITH-DASHES>`); External Secrets refreshes the Kubernetes Secret hourly.
 1. `az keyvault secret set --vault-name <kv> --name prod-OPENAI-API-KEY --value <new>` (bot tokens, LLM keys and

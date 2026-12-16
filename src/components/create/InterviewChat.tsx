@@ -29,7 +29,7 @@ const MAX = 16;
  * Onboarding as a conversation: the assistant asks, the owner answers, and the card on the side fills in live.
  * "Create bot" becomes active once the business and at least one service are known.
  */
-export function InterviewChat({ seed, locale, t, busy, onCreate, onManual }: { seed?: string; locale: Locale; t: Dict; busy: string | null; onCreate: (p: Profile) => void; onManual: () => void }) {
+export function InterviewChat({ seed, locale, t, busy, onCreate, onManual, unbranded }: { seed?: string; locale: Locale; t: Dict; busy: string | null; onCreate: (p: Profile) => void; onManual: () => void; unbranded?: boolean }) {
   const c = t.create.interview;
   const [turns, setTurns] = useState<Turn[]>([{ role: "assistant", content: c.greeting }]);
   const [profile, setProfile] = useState<Profile>(EMPTY);
@@ -113,7 +113,7 @@ export function InterviewChat({ seed, locale, t, busy, onCreate, onManual }: { s
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="card flex h-[34rem] flex-col overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
-          <span className="flex items-center gap-2 text-sm font-medium"><span className="h-2 w-2 rounded-full bg-brand" aria-hidden />SlotFlow</span>
+          <span className="flex items-center gap-2 text-sm font-medium"><span className="h-2 w-2 rounded-full bg-brand" aria-hidden />{unbranded ? null : "SlotFlow"}</span>
           <span className="text-xs tabular-nums text-muted">{c.left.replace("{n}", String(left))}</span>
         </div>
         <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto px-5 py-4" aria-live="polite">

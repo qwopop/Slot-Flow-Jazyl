@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidPilotCode } from "./branding";
 import { verifyCaptcha } from "./captcha";
 import { hashIp } from "./crypto";
 import { sql } from "./db";
@@ -19,6 +20,8 @@ export const createSchema = attributionSchema.extend({
   /** Answers collected by the onboarding chat. When present they override what the generator would guess. */
   profile: profileSchema.optional(),
   captcha: z.string().min(1).max(4000),
+  /** Pilot code from an agency link (#216). A valid one creates the bot without SlotFlow branding; any other is ignored. */
+  agencyCode: z.string().trim().max(100).optional(),
 });
 
 /** Anonymous bot creation: CAPTCHA + per-IP daily limit, no account. Returns the secret admin token once. */
@@ -71,6 +74,7 @@ async function build(input: z.infer<typeof createSchema>, ipHash: string) {
     prompt: gen.prompt,
     workingHours: gen.workingHours,
     ipHash,
+    hideBranding: isValidPilotCode(input.agencyCode),
   });
   for (const [i, it] of gen.priceItems.entries()) {
     await sql`INSERT INTO price_items (project_id, name, price, sort) VALUES (${project.id}, ${it.name}, ${it.price}, ${i})`;
