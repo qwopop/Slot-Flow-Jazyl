@@ -1,6 +1,6 @@
 # Orchestrator: phone message to pull request
 
-Issue: #23 (graph) and #24 (phone pipeline). Code: `orchestrator/`. Tests: `tests/orchestrator.test.ts` (49 tests, all with scripted agents and fake git/GitHub/checks: no network, no model, no cost).
+Issue: #23 (graph), #24 (phone pipeline) and #62 (phone-to-dev hardening). Code: `orchestrator/`. Tests: `tests/orchestrator.test.ts` (65 tests, all with scripted agents and fake git/GitHub/checks: no network, no model, no cost).
 
 The orchestrator is a small program that takes a request ("add a CSV export of bookings"), decides whether it is worth building, and drives one agent per role through an **explicit graph** until there is a pull request with proof attached. A human approves; the orchestrator never merges.
 
@@ -55,16 +55,41 @@ The nodes play the roles that people follow by hand in [`docs/process/`](../proc
 
 Every PR body carries: `Closes #N`; the **spec diff** (`docs/specs/` against `origin/main`, capped at 6000 characters); the checks table; the **security scan** summary (`npm run security:scan`: `npm audit` for high/critical production vulnerabilities, plus gitleaks when installed, otherwise the summary says it was skipped and CI runs it); **browser e2e evidence** (the gate keeps a screenshot per test and a Playwright trace for failures in `test-results/`; up to 6 screenshots under 400 KB are committed to the run's own branch under `docs/evidence/issue-N/` and embedded); the red-team findings; and run id, tokens and cost. A skipped e2e check claims no screenshots.
 
-## Phone to dev (#24)
+## Phone to dev (#24, #62)
 
-A private Telegram bot for the team (a different bot from any customer bot).
+A private Telegram bot for the team (a different bot from any customer bot). Code: `orchestrator/phone.ts` (handler and Telegram transport), `orchestrator/phone-state.ts` (the bot's own state), `orchestrator/deploy.ts` (the dev deploy hook).
 
-1. Create a bot with BotFather, put its token in `ORCH_BOT_TOKEN`.
-2. Put the team chat id(s) in `ORCH_ALLOWED_CHAT_IDS` (comma separated). **Anyone else is ignored silently**: no reply, no run, no tokens.
-3. For voice notes set `GEMINI_API_KEY` (or `OPENAI_API_KEY`); speech-to-text sends the audio with the key in a header, never in the URL.
-4. Run `npm run orchestrator -- bot` on a machine that has `claude` (Claude Code CLI) and `gh` logged in.
+### Set it up (secrets stay on the server, never in git, an issue or a chat)
 
-What the phone sees: "Listening…", "I heard: ...", one line per stage (`2/8 spec`, `4/8 building`, `6/8 red-team review`, ...), then a summary with the issue, the PR, each check, tokens, cost and `approve <run id>`. A vague or rejected request comes back as a question or a reason instead of a PR.
+1. Create a bot with BotFather and put its token in `ORCH_BOT_TOKEN` in the server's environment.
+2. Put the allowed chat id(s) in `ORCH_ALLOWED_CHAT_IDS` (comma separated, numeric). In a private chat the chat id is the person's user id. **Anyone else is ignored silently**: no reply, no run, no tokens.
+3. To use a team **group**, also list the people in `ORCH_ALLOWED_USER_IDS`: anyone in a group could type, so in a group only listed senders are obeyed. Without that list, groups are refused and only private chats work.
+4. For voice notes set `GEMINI_API_KEY` (or `OPENAI_API_KEY` for Whisper); the audio is sent with the key in a header, never in the URL.
+5. Optional: `ORCH_DEV_URL=https://dev.slotflow.kz` names where merged work lands (the Deploy workflow ships every merge to `main` there), and the bot shows it. `ORCH_DEV_DEPLOY_COMMAND` can deploy a run's own branch before the PR (see below).
+6. Run `npm run orchestrator -- bot` on a machine that has `claude` (Claude Code CLI) and `gh` logged in. Telegram long polling is used, so no inbound port or webhook is needed.
+
+### What the bot guards against
+
+| Guard | How |
+|---|---|
+| Strangers | Chat allow-list; in groups, also a user allow-list. Strangers get no reply. |
+| Secrets in a request | Text and voice transcripts are matched against common key shapes (OpenAI/OpenRouter `sk-`, GitHub, Slack, Google `AIza`, AWS, Telegram bot tokens, private keys, `password:`/`api_key=`). A match is refused before any model, issue or trace sees it. |
+| Oversized input | Text over 4,000 characters and voice notes over 20 MB are refused (a big voice note is not downloaded). |
+| The same message twice | Telegram re-sends unconfirmed updates after a restart. The polling offset and the `chat:message` keys of handled messages are saved in `orchestrator/.phone-state.json` (mode 0600, git-ignored, `ORCH_PHONE_STATE` to move it), so a message never starts a second run. |
+| Runaway spend | One run at a time; a second request while a run is going is told to wait. The run budgets above still apply. |
+| Leaking the token | Every Bot API URL contains the token, so transport errors never include a URL; Telegram's file path is checked before download (`..` and absolute paths are refused). |
+
+### Clarifying questions
+
+When intake needs more detail, the bot sends the question and remembers the request for that chat. The next message from the chat is taken as the answer: the run starts again with the original request plus `Answer to the clarifying question: ...`. `/cancel` drops the waiting question. A rejected request comes back with the reason.
+
+### Dev URL
+
+Our dev environment is deployed by `.github/workflows/deploy.yml` on every merge to `main` (its cloud identity trusts only `main`, so an `ai/*` branch cannot be deployed to `dev.slotflow.kz` before merge). So by default the bot answers `Dev: https://dev.slotflow.kz after the pull request is merged`. A team with a per-branch preview can set `ORCH_DEV_DEPLOY_COMMAND`: it runs in the run's worktree with `ORCH_BRANCH`, `ORCH_ISSUE` and `ORCH_RUN_ID` set, and must print a `https://` URL whose host starts with `dev.` or `preview.` (or contains `.dev.`). A production host or plain `http` is never claimed. If the command fails or prints no such URL, the run still opens the PR and reports `Preview: FAILED (...)`, with no URL.
+
+### What the phone sees
+
+"Listening…", "I heard: ...", one line per stage (`2/8 spec`, `4/8 building`, `6/8 red-team review`, ...), then a summary with the issue, the PR, each check (`✔`, `✘`, or `–` for skipped), the dev URL, tokens, cost and `approve <run id>`. A vague request comes back as a question, a rejected one as a reason.
 
 ```bash
 npm run orchestrator -- run "add a CSV export of bookings"   # same thing from the terminal
@@ -74,6 +99,6 @@ npm run orchestrator -- finops
 
 ## Honest status
 
-- The graph, guardrails, phone handling and FinOps maths are proven by 35 automated tests against fakes.
+- The graph, guardrails, phone handling (allow-lists, secret refusal, size caps, duplicate messages, one run at a time, clarifications), the dev deploy hook and FinOps maths are proven by 65 automated tests against fakes.
 - **No real run has happened yet**, so there are no real run traces, no phone screenshots and no `$/feature` figure. The first real run needs: `claude` CLI + `gh` on the machine that runs it, a model key for the CLI, and for the phone path a bot token and chat id. After it, `orchestrator/runs/` holds the traces and `npm run orchestrator -- finops` prints the real cost (see `FINOPS.md`). `presentation/dev-info.md` should embed those traces and screenshots; the team must produce them.
-- Not built, on purpose: dev/prod deployment hooks (`deployDev`, `promoteProd` are optional and unset). They belong to the deployment work.
+- `deployDev` is set only when `ORCH_DEV_DEPLOY_COMMAND` is; `promoteProd` is not built, on purpose: production goes through the `production` environment approval in the Deploy workflow.

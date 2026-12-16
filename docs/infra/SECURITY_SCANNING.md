@@ -16,6 +16,8 @@ Dependabot *version updates* are deliberately off: they open pull requests witho
 
 `npm audit` reports 3 *moderate* advisories, all through `node-html-parser` -> `css-select` -> `css-what` ("accepts and re-emits raw CSS structural delimiters in selectors"). The package is used only in `src/server/knowledge/extract.ts` to read pages the owner adds to the knowledge base, with **fixed selector strings in our own code** (`script,style,...`, `h1,h2,...`). User-supplied selectors never reach it, so the advisory is not exploitable here. The only "fix" npm offers is a downgrade to `node-html-parser@2.2.1` (an old major version), which is worse. Re-check when a patched `css-what` is released.
 
+CodeQL `js/indirect-command-line-injection` (code scanning alert 9, PR #222, dismissed as *won't fix*) on `orchestrator/deploy.ts`: the phone bot's optional dev deploy hook runs `sh -c "$ORCH_DEV_DEPLOY_COMMAND"`. That variable is set by whoever runs the bot, in the server's own environment; no Telegram message, issue text or agent output reaches it. The run's branch, issue number and run id go to the command as environment variables (`ORCH_BRANCH`, `ORCH_ISSUE`, `ORCH_RUN_ID`), never spliced into the command string, so a crafted branch name or title cannot change what runs (tested in `tests/orchestrator.test.ts`, "dev deploy hook"). Anyone who can set the variable can already run commands on that machine. Re-check if the command ever comes from anywhere but the server environment.
+
 ## Reproduce locally
 
 ```bash

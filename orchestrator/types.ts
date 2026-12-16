@@ -93,6 +93,8 @@ export interface RunState {
   regression?: { testFile: string; failedBefore: boolean; greenAfter: boolean | null };
   pr?: { number: number; url: string };
   preview?: string | null;
+  /** Why the dev deployment failed, when it was configured and did not produce a dev URL. */
+  previewError?: string;
   qa?: QaReport;
   message?: string;
   attempts: Record<string, number>;

@@ -59,3 +59,4 @@ playwright-report/
 
 # load-test output
 /load-test/results-*.json
+orchestrator/.phone-state.json*
