@@ -17,7 +17,7 @@ import { PhoneState } from "../orchestrator/phone-state";
 import type { PhoneDeps, TgUpdate } from "../orchestrator/phone";
 import { approve, resumeRun, startRun } from "../orchestrator/run";
 import { RunStore } from "../orchestrator/store";
-import { DEFAULT_BUDGET } from "../orchestrator/types";
+import { DEFAULT_BUDGET, budgetFromEnv } from "../orchestrator/types";
 import type { QaCheck, Role, RunState } from "../orchestrator/types";
 
 // ---------- fakes: no network, no git, no model ----------
@@ -838,5 +838,26 @@ describe("dev deploy hook (#62)", () => {
     expect(await commandDeployDev("x", "https://dev.slotflow.kz", async () => "done")(s)).toBe("https://dev.slotflow.kz");
     await expect(commandDeployDev("x", "https://app.slotflow.kz", async () => "done")(s)).rejects.toThrow("without a https dev");
     await expect(commandDeployDev("x", "", async () => { throw Object.assign(new Error("boom TOKEN=abc"), { code: 2 }); })(s)).rejects.toThrow("the dev deploy command failed (exit 2)");
+  });
+});
+
+describe("budget from the environment", () => {
+  it("keeps the defaults when nothing is set", () => {
+    expect(budgetFromEnv({})).toEqual(DEFAULT_BUDGET);
+  });
+
+  it("lets ORCH_MAX_COST_USD and ORCH_MAX_TOKENS override the two caps and nothing else", () => {
+    const b = budgetFromEnv({ ORCH_MAX_COST_USD: "2", ORCH_MAX_TOKENS: "5000000" });
+    expect(b.maxCostUsd).toBe(2);
+    expect(b.maxTokens).toBe(5_000_000);
+    expect(b.maxSteps).toBe(DEFAULT_BUDGET.maxSteps);
+    expect(b.maxQaRetries).toBe(DEFAULT_BUDGET.maxQaRetries);
+  });
+
+  it("ignores values that are not a positive number, so a typo cannot remove a guard", () => {
+    const b = budgetFromEnv({ ORCH_MAX_COST_USD: "abc", ORCH_MAX_TOKENS: "-1" });
+    expect(b.maxCostUsd).toBe(DEFAULT_BUDGET.maxCostUsd);
+    expect(b.maxTokens).toBe(DEFAULT_BUDGET.maxTokens);
+    expect(budgetFromEnv({ ORCH_MAX_COST_USD: "0" }).maxCostUsd).toBe(DEFAULT_BUDGET.maxCostUsd);
   });
 });

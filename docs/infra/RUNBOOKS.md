@@ -124,6 +124,15 @@ recovered (`az keyvault secret recover`).
 `az aks stop -g rg-slotflow -n aks-slotflow` stops all nodes (no compute charges; disks and the public IP still
 cost a little). `az aks start ...` brings it back in about 5 minutes with the same state.
 
+### kubectl times out but the site is up
+The AKS API server only accepts the registered admin IPs (`infra/README.md`, `admin_ip_ranges`), so a changed public
+IP (new network, ISP, VPN) looks exactly like a dead cluster: `Unable to connect to the server: dial tcp ...:443: i/o timeout`.
+Check first: `curl https://app.slotflow.kz/api/ready` (site fine means the cluster is fine) and
+`az aks show -g rg-slotflow -n aks-slotflow --query apiServerAccessProfile.authorizedIpRanges`. Do not open the API to the
+world. Either add your new IP through Terraform (`admin_ip_ranges` in `terraform.tfvars`, then `terraform apply`) or run
+single commands without touching the allow-list: `az aks command invoke -g rg-slotflow -n aks-slotflow --command "kubectl get pods -n slotflow-prod"`
+(a pod inside the cluster, started over the Azure Resource Manager API; this is also how CI deploys).
+
 ### Rehearse locally
 `kind create cluster --config infra/k8s/kind/cluster.yaml`, `infra/k8s/platform/install.sh kind`, load the images and
 install the chart with `infra/k8s/kind/values-kind.yaml` (see `infra/README.md`).

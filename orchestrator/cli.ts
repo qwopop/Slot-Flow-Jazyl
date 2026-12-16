@@ -10,7 +10,7 @@
  *
  * Settings (environment): GITHUB_REPO (owner/name), ORCH_BOT_TOKEN, ORCH_ALLOWED_CHAT_IDS (comma separated),
  * ORCH_ALLOWED_USER_IDS (comma separated; needed only to obey a group chat), ORCH_PHONE_STATE (the bot's state file),
- * GEMINI_API_KEY or OPENAI_API_KEY for voice, ORCH_RUNS_DIR, ORCH_MAX_COST_USD, ORCH_MODEL, ORCH_SKIP_E2E (1 = skip the browser suite, shown as SKIPPED),
+ * GEMINI_API_KEY or OPENAI_API_KEY for voice, ORCH_RUNS_DIR, ORCH_MAX_COST_USD, ORCH_MAX_TOKENS, ORCH_MODEL, ORCH_SKIP_E2E (1 = skip the browser suite, shown as SKIPPED),
  * ORCH_DEV_DEPLOY_COMMAND (optional: deploys a run's branch and prints its https dev./preview. URL), ORCH_DEV_URL (the dev URL).
  */
 import { execFileSync } from "node:child_process";
@@ -27,7 +27,7 @@ import { geminiTranscriber, handlePhoneUpdate, TelegramTransport, whisperTranscr
 import { PhoneState } from "./phone-state";
 import { approve, resumeRun, startRun } from "./run";
 import { RunStore } from "./store";
-import { DEFAULT_BUDGET } from "./types";
+import { budgetFromEnv } from "./types";
 
 const root = resolve(__dirname, "..");
 const store = new RunStore(process.env.ORCH_RUNS_DIR ?? resolve(root, "orchestrator/runs"));
@@ -47,7 +47,7 @@ function deps(): Deps {
     repo: repoName(),
     git: new GitCli(root),
     checks: new ShellChecks(),
-    budget: { ...DEFAULT_BUDGET, maxCostUsd: Number(process.env.ORCH_MAX_COST_USD ?? DEFAULT_BUDGET.maxCostUsd) },
+    budget: budgetFromEnv(),
     skipE2e: process.env.ORCH_SKIP_E2E === "1",
     deployDev: process.env.ORCH_DEV_DEPLOY_COMMAND ? commandDeployDev(process.env.ORCH_DEV_DEPLOY_COMMAND, process.env.ORCH_DEV_URL) : undefined,
   };

@@ -4,6 +4,8 @@ import { execFileSync } from "node:child_process";
 export default function globalSetup() {
   execFileSync("npx", ["tsx", "--tsconfig", "tsconfig.json", "e2e/seed.mts"], {
     stdio: "inherit",
+    // On Windows npx is npx.cmd, which cannot be spawned without a shell (same as scripts/e2e-gate.mts).
+    shell: process.platform === "win32",
     env: {
       ...process.env,
       DATABASE_URL: process.env.E2E_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/slotflow_e2e",

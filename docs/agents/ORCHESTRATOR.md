@@ -1,6 +1,6 @@
 # Orchestrator: phone message to pull request
 
-Issue: #23 (graph), #24 (phone pipeline) and #62 (phone-to-dev hardening). Code: `orchestrator/`. Tests: `tests/orchestrator.test.ts` (62 tests, all with scripted agents and fake git/GitHub/checks: no network, no model, no cost).
+Issue: #23 (graph), #24 (phone pipeline) and #62 (phone-to-dev hardening). Code: `orchestrator/`. Tests: `tests/orchestrator.test.ts` (65 tests, all with scripted agents and fake git/GitHub/checks: no network, no model, no cost).
 
 The orchestrator is a small program that takes a request ("add a CSV export of bookings"), decides whether it is worth building, and drives one agent per role through an **explicit graph** until there is a pull request with proof attached. A human approves; the orchestrator never merges.
 
@@ -45,7 +45,7 @@ The nodes play the roles that people follow by hand in [`docs/process/`](../proc
 
 - **Branch guard**: only `ai/*` branches can be created or pushed; `main`, `master` and anything else is refused in code (`assertAgentBranch`), whatever an agent says.
 - **Isolation**: each run works in its own `git worktree` under `.worktrees/<run id>`, cut from `origin/main`. The main checkout is never touched.
-- **Budgets**, checked before every node: steps (40), tokens (400k), cost ($5), wall time (60 min), QA retries (3). Overridable, e.g. `ORCH_MAX_COST_USD=2`. Hitting one stops the run as `budget_exceeded` and tells a human. Each agent call also carries the CLI's own `--max-budget-usd`.
+- **Budgets**, checked before every node: steps (40), tokens (400k), cost ($5), wall time (60 min), QA retries (3). Two caps are overridable from the environment, `ORCH_MAX_COST_USD=2` and `ORCH_MAX_TOKENS=5000000` (a value that is not a positive number is ignored). The token cap counts the cached context each `claude -p` call re-reads, so on a machine with a large context (many skills and plugins) it is reached long before the dollar cap: the first real run stopped at 400,000 tokens after two nodes and $0.61 (#230). Raise the token cap and let the dollar cap be the guard. Hitting one stops the run as `budget_exceeded` and tells a human. Each agent call also carries the CLI's own `--max-budget-usd`.
 - **Automated proof before a PR**: lint, typecheck, dead code, API contract, i18n, unit and integration tests, and the browser end-to-end suite all have to be green. On a machine without a browser set `ORCH_SKIP_E2E=1`: the check is then recorded and shown as **SKIPPED** in the run and in the PR table (never as passed), and CI still runs it.
 - **Escalation, not guessing**: repeated QA failure, a stubborn architect, or no reproducing test ends in `escalated` with the reason; no PR is opened.
 - **No secrets in prompts or logs**: the orchestrator passes the request text only; keys stay in the environment.
@@ -99,6 +99,6 @@ npm run orchestrator -- finops
 
 ## Honest status
 
-- The graph, guardrails, phone handling (allow-lists, secret refusal, size caps, duplicate messages, one run at a time, clarifications), the dev deploy hook and FinOps maths are proven by 62 automated tests against fakes.
+- The graph, guardrails, phone handling (allow-lists, secret refusal, size caps, duplicate messages, one run at a time, clarifications), the dev deploy hook and FinOps maths are proven by 65 automated tests against fakes.
 - **No real run has happened yet**, so there are no real run traces, no phone screenshots and no `$/feature` figure. The first real run needs: `claude` CLI + `gh` on the machine that runs it, a model key for the CLI, and for the phone path a bot token and chat id. After it, `orchestrator/runs/` holds the traces and `npm run orchestrator -- finops` prints the real cost (see `FINOPS.md`). `presentation/dev-info.md` should embed those traces and screenshots; the team must produce them.
 - `deployDev` is set only when `ORCH_DEV_DEPLOY_COMMAND` is; `promoteProd` is not built, on purpose: production goes through the `production` environment approval in the Deploy workflow.
