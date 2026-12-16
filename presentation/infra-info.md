@@ -6,7 +6,7 @@ For grading, not for the 7-minute talk. State on 15 December 2026. Sources: `inf
 
 ```mermaid
 flowchart LR
-    U["Users and messengers<br/>(Telegram, WhatsApp, Instagram webhooks)"] --> CF["Cloudflare<br/>DNS + proxy"]
+    U["Users and messengers<br/>(Telegram, WhatsApp, Instagram webhooks)"] --> CF["DNS at PS.kz<br/>A records, slotflow.kz"]
     CF --> LB["Azure load balancer"]
     subgraph AKS["Azure AKS (Sweden Central), Terraform-managed"]
         T["Traefik ingress<br/>TLS (cert-manager, Let's Encrypt)<br/>rate limits, security headers"]
@@ -50,7 +50,7 @@ flowchart LR
 | Requirement | How | Where |
 |---|---|---|
 | Cluster and registry | Azure AKS + ACR, an approved equivalent of EKS + ECR (ADR 0008) | `infra/terraform/` |
-| Infrastructure as code | Terraform for network, AKS, ACR, Key Vault, identities, backup storage, budget, Cloudflare DNS; remote state in Azure storage with blob-lease locking | `infra/terraform/` |
+| Infrastructure as code | Terraform for network, AKS, ACR, Key Vault, identities, backup storage, budget, and a Cloudflare DNS module that is written but not active yet (the zone is at PS.kz, #53); remote state in Azure storage with blob-lease locking | `infra/terraform/` |
 | Kubernetes manifests | One Helm chart; `dev` and `prod` namespaces with quotas; probes on every container; HPA (web 2-10, worker 1-3); PDB `minAvailable: 1`; pre-deploy migration Job | `infra/helm/slotflow/` |
 | Ingress | Traefik: host routing for app, api, dev and obs; per-IP rate limits, body size caps, HSTS, CSP, `X-Content-Type-Options`, `X-Frame-Options`, compression | chart templates |
 | Database | CloudNativePG Postgres 16 + pgvector, PgBouncer pooler per environment, continuous backup with a tested point-in-time restore | `infra/k8s/platform/database/`, [`backup-restore-drill.md`](../docs/infra/backup-restore-drill.md) |
@@ -87,7 +87,7 @@ The suite is k6 with weighted personas plus real headless-Chromium users, config
 | 25K | 27,864 | 14.3 ms | 0 % | 272 ms | 11.4 s | one 4-vCPU machine |
 | 50K-100K | **not run yet** | | | | | cluster run pending |
 
-**Findings so far:** the web and API barely slow down up to 25K, and the database peaked at 22 % of one core. **First bottleneck:** bot reply time, which grows with load because one worker processes the queue. The worker HPA (1-3) and queue concurrency are the first tuning levers.
+**Findings so far:** the web and API barely slow down up to 25K, and the database peaked at 22 % of one core. **First bottleneck:** bot reply time, which grows with load because the worker ran jobs in batches, so one slow job held up the rest. **Fixed (#42, PR #236):** the worker refills each job slot as soon as its job ends (`WORKER_CONCURRENCY`, default 8). At 25K, on the same machine and the same input, bot reply p95 fell from 15.95 s to 3.91 s, while HTTP p95 and database load stayed flat. The worker HPA (1-3) is the next lever, for the cluster tiers.
 
 **Pending (#55, #42):**
 - all 7 tiers on the cluster with the "Load test (dev)" workflow;
@@ -108,6 +108,6 @@ Idle baseline about **$105 a month** (2 nodes, load balancer, registry, disks). 
 ## Not done yet
 
 - **Chaos game day, remaining scenarios:** the prod scenarios are done ([`postmortem-01.md`](../docs/infra/postmortem-01.md)); the phone-alert timing and the AI-outage scenario on dev are not ([run sheet](../docs/infra/game-day-plan.md), #56).
-- **Edge protection:** WAF rules at Cloudflare (#53).
-- **Terraform:** a `plan` preview posted on PRs (#44).
+- **Edge protection:** move the zone to Cloudflare and turn on its WAF rules (#53). Until then, the edge limits are Traefik's rate limits and body-size limit.
+- **Terraform:** the `plan` preview workflow is merged (PR #215). It needs its repository variables set before the first plan can run (#44).
 - **Phone alerts:** a live alert to the phones (#52).
