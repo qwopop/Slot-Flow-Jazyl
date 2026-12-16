@@ -94,13 +94,20 @@ The suite is k6 with weighted personas plus real headless-Chromium users, config
 - Grafana screenshots per tier and the HPA replica counts;
 - before and after numbers for each fix.
 
+## Game day (15 December, production)
+
+From [`postmortem-01.md`](../docs/infra/postmortem-01.md):
+
+- **Delete one web pod:** 0 errors in 116 probes; 2 ready pods again after 6 s.
+- **Delete the database primary:** the standby took over after 13 s, but the whole site returned `503` for 33 s, because every web pod's readiness probe checked the database. After the fix (#199), the same failure gave 0 failed page requests out of 83.
+
 ## Cost
 
 Idle baseline about **$105 a month** (2 nodes, load balancer, registry, disks). The Terraform budget alert is set at $50 against Azure for Students credit ([`finops.md`](../docs/infra/finops.md), a model until the bill arrives).
 
 ## Not done yet
 
-- **Chaos game day:** 2 failure scenarios and `docs/infra/postmortem-01.md` (#56).
+- **Chaos game day, remaining scenarios:** the prod scenarios are done ([`postmortem-01.md`](../docs/infra/postmortem-01.md)); the phone-alert timing and the AI-outage scenario on dev are not ([run sheet](../docs/infra/game-day-plan.md), #56).
 - **Edge protection:** WAF rules at Cloudflare (#53).
 - **Terraform:** a `plan` preview posted on PRs (#44).
 - **Phone alerts:** a live alert to the phones (#52).

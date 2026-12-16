@@ -1,6 +1,6 @@
 # Pre-submission audit (#80)
 
-Run on 15 December 2026, about 17:30 UTC, against every branch on GitHub. Re-run before the last merge: the deadline is 17 December, 23:59, and the issue asks for the last merge before 22:00.
+First run on 15 December 2026, about 17:30 UTC; **re-run on 16 December, 04:30 UTC** against `main` at `a9e5340` and every branch on GitHub (the re-run section at the end). Re-run before the last merge: the deadline is 17 December, 23:59, and the issue asks for the last merge before 22:00.
 
 ## Secrets and env files
 
@@ -40,13 +40,31 @@ Run on 15 December 2026, about 17:30 UTC, against every branch on GitHub. Re-run
 | `docs/agents/`: skills inventory (11 GitHub skills), 3 custom skills in `.agents/skills/`, orchestrator graph, FinOps | present. Open: real run traces and `$/feature` (#61) |
 | `docs/load-testing/`: simulator and `REPORT.md` for 7 tiers | simulator present; report has 1K-25K. **Open: 50K-100K and the cluster runs (#55), bottleneck fixes (#42)** |
 | `infra/` and `docs/infra/`: Terraform, Helm, dashboards, TLS proof, backup drill, runbooks, FinOps | present |
-| `docs/infra/postmortem-01.md` | **missing** (#56, game day) |
+| `docs/infra/postmortem-01.md` | present since #218 (prod scenarios); phone-alert and AI-outage scenarios still open ([run sheet](infra/game-day-plan.md), #56) |
 | `presentation/`: deck PDF and the three summaries | present (#79, #78, #66, #58); rehearsal and real-run evidence still to add |
 
 ## Still to do before submitting
 
-1. Game day and `docs/infra/postmortem-01.md` (#56).
+1. ~~Game day and `docs/infra/postmortem-01.md`~~ done for prod (#218); the phone-alert and AI-outage scenarios on dev remain (#56, needs #52).
 2. Cluster load tiers 50K-100K (#55).
 3. A real orchestrator run and a phone-to-dev run with screenshots (#61, #62).
 4. Close the issues whose work is done but still open (#43, #44, #46, #48), after their owner ticks the criteria.
 5. Re-run this audit after the last merge, then upload `github-link.txt` to Moodle.
+
+## Re-run on 16 December, 04:30 UTC
+
+| Check | Result | How |
+|---|---|---|
+| gitleaks, project config | **clean**: 187 commits (every non-merge commit on all branches) | same command as above, v8.21.2 |
+| gitleaks, default rules only | **clean** | same, without `-c` |
+| `.env` files ever committed | **none**: only `.env.example` | same `git log` check |
+| Merged PRs linked to a labeled issue | **64 of 64** | GitHub API, every closed PR with `merged_at` |
+| Merged PRs with `Refs` only, no `Closes` | #194 (#55), #205 (#69, #74, #78, #66), #218 and #220 (#56): on purpose, their issues stay open until the remaining work is done | same |
+| Repository public | **yes** | `gh api repos/qwopop/slot-flow-jazyl` |
+| Broken relative links in Markdown | **0** | a script over every tracked `.md` file |
+| Latest dev deploy | the push deploy of #224 (15 Dec, 18:49 UTC) **failed at `azure/login`** ("JSON is invalid"). Azure login worked again in the load-test runs at 19:46 and 20:13 UTC. The only deploy-relevant change since the last good deploy (`a4c7d07`) is the load generator's CPU request in `values.yaml`, which dev does not use, so dev runs the same app as `main`. Re-running the deploy is the deployment owner's call | GitHub Actions run 49619503482 |
+| Live URLs answer | **not checked from here**: this session's network does not allow `slotflow.kz` hosts | |
+
+Fixed in this re-run: the README, `presentation/infra-info.md` and `presentation/README.md` still said the game day was not done; they now point to postmortem 01 and to what remains.
+
+Still open, unchanged: cluster load tiers 50K-100K (#55), a real orchestrator run and phone-to-dev (#61, #62), phone alerts (#52), the last merge before 17 December, 22:00, and uploading `github-link.txt` to Moodle (team). Slide 10 of the deck still lists the game-day postmortem as future work; whoever rebuilds the PDF should change it to the phone-alert drill.
