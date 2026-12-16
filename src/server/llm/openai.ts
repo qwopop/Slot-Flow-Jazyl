@@ -1,5 +1,6 @@
 import { env } from "../env";
 import type { ChatMessage, ChatRequest, ChatResult, LLMProvider, ToolCall } from "./types";
+import { GEMINI_HOST, hostIs, OPENROUTER_HOST } from "./hosts";
 import { modelInfo } from "./models";
 
 class LLMHttpError extends Error {
@@ -97,8 +98,8 @@ function createCompatProvider(ep: Endpoint, apiKey: string): LLMProvider {
         ...ep.chatExtras,
       };
       // Pointing OPENAI_BASE_URL at Gemini / OpenRouter still works: Gemini wants max_tokens; OpenRouter reasoning models spend budget thinking.
-      const legacyGemini = ep.baseUrl.includes("generativelanguage.googleapis.com");
-      body[legacyGemini ? "max_tokens" : "max_completion_tokens"] = Math.max(req.maxTokens ?? 800, ep.minOutputTokens ?? 0) + (ep.baseUrl.includes("openrouter.ai") ? 1500 : 0);
+      const legacyGemini = hostIs(ep.baseUrl, GEMINI_HOST);
+      body[legacyGemini ? "max_tokens" : "max_completion_tokens"] = Math.max(req.maxTokens ?? 800, ep.minOutputTokens ?? 0) + (hostIs(ep.baseUrl, OPENROUTER_HOST) ? 1500 : 0);
       if (info.supportsTemperature) body.temperature = req.temperature ?? 0.4;
       if (req.tools?.length) {
         body.tools = req.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } }));

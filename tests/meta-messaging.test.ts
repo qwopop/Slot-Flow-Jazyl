@@ -44,7 +44,7 @@ function fakeGraph(opts: { sendError?: { code: number; error_subcode?: number; m
       return json(200, { recipient_id: CUSTOMER, message_id: `m_out${calls.length}` });
     }
     if (url.includes(`/${CUSTOMER}?`)) return opts.noProfile ? json(400, { error: { message: "no permission", code: 10 } }) : json(200, { name: "Арман Муратов", username: "arman_m" });
-    if (url.startsWith("https://scontent.xx.fbcdn.net")) return new Response(Buffer.from("IMG"), { status: 200 });
+    if (new URL(url).hostname === "scontent.xx.fbcdn.net") return new Response(Buffer.from("IMG"), { status: 200 });
     return json(200, { name: "Barbershop Page", username: "barber_astana" });
   });
   return calls;
