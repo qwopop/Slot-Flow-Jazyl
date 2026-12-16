@@ -29,7 +29,7 @@ It prints conversion per step (of the previous step and of landing), a table per
 
 ## Fake-door pricing (#38)
 
-Free, Pro (9 900 ₸ per month), Business (24 900 ₸ per month). **These prices are test values**: the real decision is the pricing issue (#74), which needs the pricing questions from the customer interviews. A click on a paid plan stores `pricing_click` with the plan and the UTM source and opens a form; the form stores the plan, the contact the visitor typed and the UTM source in `pilot_requests`. No payment is taken. Limits: 60 events a minute and 5 pilot requests an hour per IP.
+Free, Pro (9 900 ₸ per month), Business (24 900 ₸ per month), and since 16 Dec an **Agency** row at 15,000 ₸ per client account a month (#237). Pro and Business are test values. The agency price is the one decided after the interviews (#74, `validation-proof.md`), and the fake door now measures intent for it beside the others. A click on a paid plan stores `pricing_click` with the plan and the UTM source and opens a form; the form stores the plan, the contact the visitor typed and the UTM source in `pilot_requests`. No payment is taken. Limits: 60 events a minute and 5 pilot requests an hour per IP.
 
 ## Growth loop (#40)
 
