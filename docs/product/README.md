@@ -5,6 +5,7 @@ Deliverables for Part 1 (Product). Nothing here is generated or invented: each f
 | File | Purpose | Status |
 |---|---|---|
 | `office-hours.md`, `ceo-review.md`, `design-review.md`, `eng-review.md` | gstack validation outputs + what was cut or changed | done (#67, #68), with the team's real answers; gstack ran without its helper scripts |
+| `review-changes.md` | what each gstack review changed, and the outcome of every decision it raised | done (#247): white-label and agency plan shipped; owner sign-off link not built |
 | `cusdev-script.md` | non-leading Mom Test interview guide | done (#14) |
 | `cusdev-log.md` | anonymized notes from >= 15 real target-user interviews | **18 entries** (#70), all agencies and ad freelancers; `npm run cusdev:report` scores it against the kill gate (#110) |
 | `outreach-kit.md` | ICP, tracked links, ru/kk/en drafts, tracking table for the 100 messages | ready, links live, nothing sent (#73) |
