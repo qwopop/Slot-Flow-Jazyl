@@ -18,7 +18,9 @@ import { startDraining } from "@/server/lifecycle";
 import { startLoadTestMode } from "@/server/load-test";
 import { startTelemetry } from "@/server/otel";
 import { markLoop, startHealthServer } from "./health";
-import { beat, recoverStuckJobs, tick } from "./run";
+import { processDueFollowups } from "@/server/engine/followups";
+import { createJobPool } from "./pool";
+import { beat, recoverStuckJobs } from "./run";
 
 let running = true;
 // Load-test mode (#37) fakes external APIs before the loop starts; refuses to start on prod.
@@ -32,6 +34,8 @@ async function main() {
   let lastPoll = 0;
   let lastEmailCheck = 0;
   let lastWaSync = 0;
+  let lastFollowups = 0;
+  const pool = createJobPool(env.workerConcurrency);
   while (running) {
     markLoop();
     try {
@@ -61,13 +65,20 @@ async function main() {
         lastWaSync = now;
         await syncWhatsappQrSessions();
       }
-      const n = (await tick()) + polled;
-      if (n === 0) await new Promise((r) => setTimeout(r, 1000));
+      // Start due jobs in every free slot; running jobs carry on while the loop keeps polling and beating (#42).
+      const started = await pool.fill();
+      if (now - lastFollowups > 1000) {
+        lastFollowups = now;
+        await processDueFollowups().catch((e) => reportError(e, { where: "followups" }));
+      }
+      // Nothing new to start: wait until a slot frees up or a second passes (new jobs are polled once a second).
+      if (started + polled === 0) await pool.next(1000);
     } catch (e) {
       await reportError(e, { where: "worker.loop" });
       await new Promise((r) => setTimeout(r, 3000));
     }
   }
+  await pool.idle(); // let running jobs finish before the connections close
   await stopAllWhatsappQrSessions();
   await closeSql();
 }
@@ -80,7 +91,7 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
     log.info("worker stopping", { signal: sig });
     running = false;
     startDraining();
-    // The current tick finishes first (jobs are not cut off mid-way); if it hangs, exit anyway before Kubernetes kills the pod.
+    // Running jobs finish first (they are not cut off mid-way); if one hangs, exit anyway before Kubernetes kills the pod.
     setTimeout(() => {
       log.warn("worker shutdown timed out, exiting");
       process.exit(1);

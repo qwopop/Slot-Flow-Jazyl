@@ -40,17 +40,40 @@ Column notes:
 ## What the local runs show
 
 1. **The HTTP layer is not the bottleneck up to 25K.** p95 stays between 13 and 17 ms from 1K to 25K with no errors. The database peaked at 22 % of one core with at most 17 connections.
-2. **The first sign of saturation is the single worker.** Bot reply p95 rose from 6.9 s at 1K to 11.4 s at 25K, while HTTP latency stayed flat. Replies are produced by one worker process. The next tiers should be read with `queue_oldest_due_seconds` (the 120 s SLO) and worker replicas, which only the cluster run has.
+2. **The first sign of saturation is the single worker** (fixed in #42, see the tuning log). Bot reply p95 rose from 6.9 s at 1K to 11.4 s at 25K, while HTTP latency stayed flat. Replies are produced by one worker process. The next tiers should be read with `queue_oldest_due_seconds` (the 120 s SLO) and worker replicas, which only the cluster run has.
 3. **The mock model hands every test conversation to a human.** It does not know the seeded businesses' answers, so each conversation gets one reply and is handed off with the reason "unknown answer". That is the product's intended behaviour, not a load failure. But it means a load test does not exercise multi-turn AI dialogs; the seeded FAQ would need the persona's questions for that.
 4. **Stopped at 25K on purpose.** At 25K the shared host reached 56 % CPU. Going higher on one machine would measure the generator fighting the server for CPU, not the app.
 
 ## Bottleneck and tuning log
 
-No change was made to the app in these runs, so there is no before/after pair yet (#42). Candidate for the cluster runs: worker concurrency or replicas, based on the bot-reply p95 trend above.
+### Fix 1: keep the worker's job slots full (#42)
+
+**Bottleneck.** Bot reply p95 grew with the tier while HTTP latency stayed flat (point 2 above). The worker claimed a batch of jobs, ran it, and claimed the next batch only when the whole batch had finished. So one slow job (an LLM call, a follow-up) held up every job queued behind it.
+
+**Change.** `src/worker/pool.ts` keeps up to `WORKER_CONCURRENCY` jobs (default 8) running. A slot is refilled as soon as its job ends, so a slow job no longer blocks the others. Follow-ups are polled at most once a second. On shutdown the worker waits for running jobs to finish.
+
+**Before/after.** The 25K tier, run on the same machine with the same seed. Ramp 120 s, hold 300 s, 4 browser VUs. Every conversation was reset to AI mode before each run. *Before* is `main` at e6a8933; *after* is the same commit plus this change. Bot reply latency is measured on the website-chat channel, which got identical input in both runs (1,300 customer messages in 650 conversations). The Telegram webhook path deduplicates update ids left over from earlier runs, so its stored message count differed between the runs, and it is left out of the comparison.
+
+| 25K tier, single machine | Before | After |
+|---|---|---|
+| Bot replies (web chat) | 650 | 650 |
+| Bot reply p50 | 12.26 s | **3.09 s** |
+| Bot reply p95 | 15.95 s | **3.91 s** |
+| Bot reply p99 | 16.79 s | **4.11 s** |
+| HTTP p95 (all requests) | 11.21 ms | 10.70 ms |
+| HTTP errors | 0 % of 29,411 | 0 % of 26,804 |
+| DB CPU max / avg | 38.0 % / 6.1 % | 15.8 % / 5.3 % |
+| DB connections max | 18 | 18 |
+| Host CPU max / avg | 56 % / 26.0 % | 46 % / 24.9 % |
+
+**Reading.** Bot reply p95 drops about 4×, from 16 s to 4 s, with the same number of replies. HTTP latency and DB load stay about the same: the change removes waiting inside the worker and doesn't add load anywhere else. The DB CPU peak is lower, because jobs are claimed a few at a time rather than in bursts.
+
+**Caveats.** These are single runs on one 4-CPU machine, using the mock model (its replies are instant, so real LLM latency comes on top). A cluster run should confirm the gain with `queue_oldest_due_seconds` and worker replicas.
 
 ## Still to do (cluster)
 
 - [ ] All 7 tiers on dev with `.github/workflows/load-test.yml` (README, "Running a tier on dev"), using the plan's ramp 300 s and hold 600 s.
 - [ ] Grafana / OpenTelemetry screenshots for each run window (`obs.slotflow.kz`).
 - [ ] Pod replicas from the HPA and node-hours per tier for the cost column (`docs/infra/finops.md`).
-- [ ] Before/after numbers for each fix in #42.
+- [x] Before/after for fix 1 in #42 (worker job slots), locally at 25K.
+- [ ] The same before/after on dev, at 25K and above.

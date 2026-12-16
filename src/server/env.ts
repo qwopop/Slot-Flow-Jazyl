@@ -80,6 +80,10 @@ export const env = {
   get demoPerIpPerHour() {
     return num("DEMO_MESSAGES_PER_IP_PER_HOUR", 40);
   },
+  /** Jobs the worker runs at once (#42). Most of a reply job is waiting on the LLM or on pacing, not CPU. */
+  get workerConcurrency() {
+    return Math.max(1, num("WORKER_CONCURRENCY", 8));
+  },
   /** Team-issued pilot codes for agency white-label links (#216), comma-separated; codes shorter than 8 are ignored. */
   get agencyPilotCodes(): string[] {
     return (process.env.AGENCY_PILOT_CODES || "").split(",").map((c) => c.trim()).filter((c) => c.length >= 8);
