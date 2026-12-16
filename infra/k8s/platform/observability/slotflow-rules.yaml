@@ -40,7 +40,7 @@ spec:
       rules:
         - alert: SlotflowDown
           expr: sum by (namespace) (kube_deployment_status_replicas_available{namespace=~"slotflow-(dev|prod)", deployment=~".*-web"}) == 0
-          for: 2m
+          for: 30s # the page must reach a phone in under 2 minutes (#52): scrape + rule + groupWait add up to 90 s more
           labels: { severity: page }
           annotations:
             summary: "SlotFlow web is down in {{ $labels.namespace }}: no available pods"
