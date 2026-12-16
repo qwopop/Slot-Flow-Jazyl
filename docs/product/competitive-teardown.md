@@ -16,7 +16,7 @@ Facts below first came from a web search on 2026-12-10. On **2026-12-15** the ve
 ## What this tells us (and what it does not)
 
 - The pieces exist separately (inbox, flow builder, CRM connector). The gap we bet on is **an AI that is configured by describing the business, answers in Kazakh/Russian/English, and books and syncs to the CRM, all in one**. We have not verified that no competitor offers this; we only looked at three.
-- Price anchors: channel inboxes cost $6-$90 per channel per month; a builder is about $20 plus usage. Our modeled cost is about $2-3 per active business per month (`unit-economics.md`, assumptions unverified), so a price in the $10-30 range is plausible against these anchors. Pricing is **not decided**.
+- Price anchors: channel inboxes cost $6-$90 per channel per month; a builder is about $20 plus usage. Our modeled cost is about $4.50 per client account a month at the median stated volume (`unit-economics.md`, a model and not a measurement). The price was decided on 15 Dec at 15,000 ₸ per client account (about $30), in line with these anchors and with Chatfuel's Agency S ($90 for 3 companies).
 - **Chatfuel already sells to agencies** (Agency S, 3 client companies for US$90 a month, about US$30 per company). That is our wedge's closest priced competitor: our answer is Kazakh and Russian answers grounded in the business's own approved prices, booking, and white-label for the agency (`office-hours.md`).
 - Meta's own built-in business AI is still not researched.
 
