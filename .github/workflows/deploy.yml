@@ -99,16 +99,24 @@ jobs:
           TAG: ${{ needs.build.outputs.tag }}
         run: |
           set -euo pipefail
+          # Helm runs inside `az aks command invoke`, which returns no result after about 5 minutes (#240). An atomic upgrade
+          # that fails waits up to --timeout and then up to --timeout again for its rollback, so 2m keeps both inside that
+          # window; a normal deploy takes about 40 s.
           out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" --file . -o json --command \
             "helm upgrade --install slotflow ./slotflow -n slotflow-dev -f slotflow/values-dev.yaml \
               --set image.registry=$ACR.azurecr.io --set image.tag=$TAG \
               --set config.APP_URL=https://$DEV_HOST --set ingress.hosts.app=$DEV_HOST \
-              --atomic --wait --timeout 8m")
-          echo "$out" | jq -r '.logs'
-          test "$(echo "$out" | jq -r '.exitCode')" = "0"
+              --atomic --wait --timeout 2m")
+          echo "$out" | jq -r '.logs // empty'
+          code=$(echo "$out" | jq -r '.exitCode')
+          if [ "$code" = "null" ]; then
+            echo "::error::az aks command invoke returned no result (it gives up after about 5 minutes). Helm may still be running in the cluster; check 'helm history slotflow' before re-running (#240)."
+            exit 1
+          fi
+          test "$code" = "0"
       - name: Smoke test the public readiness endpoint
         run: |
-          curl -sS --retry 18 --retry-delay 10 --retry-all-errors --max-time 15 -k "https://$DEV_HOST/api/ready"
+          curl -fsS --retry 18 --retry-delay 10 --retry-all-errors --max-time 15 -k "https://$DEV_HOST/api/ready"
 
   deploy-prod:
     name: Deploy to production (approval gate)
@@ -133,9 +141,14 @@ jobs:
             "helm upgrade --install slotflow ./slotflow -n slotflow-prod -f slotflow/values-prod.yaml \
               --set image.registry=$ACR.azurecr.io --set image.tag=$TAG \
               --set config.APP_URL=https://$PROD_HOST --set ingress.hosts.app=$PROD_HOST \
-              --atomic --wait --timeout 8m")
-          echo "$out" | jq -r '.logs'
-          test "$(echo "$out" | jq -r '.exitCode')" = "0"
+              --atomic --wait --timeout 2m")
+          echo "$out" | jq -r '.logs // empty'
+          code=$(echo "$out" | jq -r '.exitCode')
+          if [ "$code" = "null" ]; then
+            echo "::error::az aks command invoke returned no result (it gives up after about 5 minutes). Helm may still be running in the cluster; check 'helm history slotflow' before re-running (#240)."
+            exit 1
+          fi
+          test "$code" = "0"
       - name: Smoke test
         run: |
-          curl -sS --retry 18 --retry-delay 10 --retry-all-errors --max-time 15 -k "https://$PROD_HOST/api/ready"
+          curl -fsS --retry 18 --retry-delay 10 --retry-all-errors --max-time 15 -k "https://$PROD_HOST/api/ready"
