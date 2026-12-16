@@ -4,7 +4,7 @@
 
 PostgreSQL 16 with the `pgvector` and `pgcrypto` extensions. 34 tables.
 
-Schema version: 014 (latest migration `014_hide_branding.sql`).
+Schema version: 015 (latest migration `015_agency_plan.sql`).
 
 ## Relationships
 
@@ -412,7 +412,7 @@ Anonymous acquisition funnel: landing view, pricing click, bot created, channel 
 Checks:
 
 - `CHECK ((event = ANY (ARRAY['landing_view'::text, 'pricing_click'::text, 'bot_created'::text, 'channel_connected'::text, 'first_customer_reply'::text, 'active_d1'::text, 'active_d3'::text, 'active_d7'::text])))`
-- `CHECK ((plan = ANY (ARRAY['free'::text, 'pro'::text, 'business'::text])))`
+- `CHECK ((plan = ANY (ARRAY['free'::text, 'pro'::text, 'business'::text, 'agency'::text])))`
 - `CHECK ((visitor_id ~ '^[A-Za-z0-9_-]{16,64}$'::text))`
 
 Indexes:
@@ -634,7 +634,7 @@ One-time codes confirming write actions requested through the AI-assistant (MCP)
 
 Checks:
 
-- `CHECK ((plan = ANY (ARRAY['pro'::text, 'business'::text])))`
+- `CHECK ((plan = ANY (ARRAY['pro'::text, 'business'::text, 'agency'::text])))`
 - `CHECK ((visitor_id ~ '^[A-Za-z0-9_-]{16,64}$'::text))`
 
 ### price_items

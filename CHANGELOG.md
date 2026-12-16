@@ -4,6 +4,9 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 
 ## 2026-12-16
 
+### Added
+- **Agency plan on the pricing section:** a full-width "For agencies" row under the three plans shows 15,000 ₸ per client account a month, with a "Join the pilot" button that records the click and the contact the same way the other plans do. Nobody is charged (#237).
+
 ### Changed
 - **Faster bot replies under load:** the worker now keeps up to `WORKER_CONCURRENCY` jobs (default 8) running and starts the next one as soon as a slot frees, instead of waiting for a whole batch. In the local 25K load test, bot reply p95 fell from 16 s to 4 s with the same load (#42).
 

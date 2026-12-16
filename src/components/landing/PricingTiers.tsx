@@ -6,9 +6,12 @@ import type { Dict } from "@/i18n";
 import { fmt } from "@/i18n";
 import { getAttribution, trackEvent } from "@/lib/attribution";
 
-type PaidPlan = "pro" | "business";
+type PaidPlan = "pro" | "business" | "agency";
 
-/** Fake-door pricing (#38): a click on a paid plan records intent and offers a short "join the pilot" form. No payment is taken. */
+/**
+ * Fake-door pricing (#38): a click on a paid plan records intent and offers a short "join the pilot" form. No payment is taken.
+ * The agency plan (#237) is a full-width row under the three cards, so it reads as a different buyer, not a fourth tier.
+ */
 export function PricingTiers({ t, createHref }: { t: Dict["pricing"]; createHref: string }) {
   const [plan, setPlan] = useState<PaidPlan | null>(null);
   const [contact, setContact] = useState("");
@@ -65,6 +68,21 @@ export function PricingTiers({ t, createHref }: { t: Dict["pricing"]; createHref
             <button type="button" className="btn-secondary mt-6" onClick={() => choose(id)} data-plan={id} aria-pressed={plan === id} aria-controls="pilot-form">{t[id].cta}</button>
           </div>
         ))}
+      </div>
+      <div className={`card mt-6 flex flex-col gap-6 p-6 md:flex-row md:items-center ${plan === "agency" ? "ring-2 ring-brand" : ""}`} data-testid="agency-plan">
+        <div className="md:flex-1">
+          <p className="text-sm font-medium text-brand">{t.agency.eyebrow}</p>
+          <h3 className="mt-1 font-medium">{t.agency.name}</h3>
+          <p className="mt-1 text-sm text-muted">{t.agency.blurb}</p>
+        </div>
+        <div className="md:w-56">
+          <p className="text-4xl font-semibold tracking-[-0.03em]">{t.agency.price}</p>
+          <p className="mt-1 text-sm text-muted">{t.agency.per}</p>
+        </div>
+        <div className="flex flex-col md:w-72">
+          {list(t.agency.features)}
+          <button type="button" className="btn-secondary mt-4" onClick={() => choose("agency")} data-plan="agency" aria-pressed={plan === "agency"} aria-controls="pilot-form">{t.agency.cta}</button>
+        </div>
       </div>
       {plan && (
         <form id="pilot-form" onSubmit={submit} className="card mt-6 max-w-xl p-6" aria-live="polite">
