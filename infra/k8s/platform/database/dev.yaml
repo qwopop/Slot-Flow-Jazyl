@@ -11,7 +11,7 @@ spec:
   primaryUpdateStrategy: unsupervised
   enablePDB: true
   storage: { size: 5Gi }
-  walStorage: { size: 2Gi }
+  walStorage: { size: 8Gi } # 2Gi filled up while WAL archiving was failing (#240)
   bootstrap:
     initdb:
       database: slotflow
