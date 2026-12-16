@@ -11,7 +11,8 @@ Deliverables for Part 3 (`infra`, `observability` and `security` labels). Terraf
 | `SLO.md` | service level objectives and the alerts built on them | done (#52) |
 | `oncall-responder.md` | AI On-Call Responder: read-only diagnosis packet attached to phone alerts | built and tested (#63); live demo at the game day (#56) |
 | `logging.md` | log and trace fields, redaction, retention | done (#35) |
-| `postmortem-01.md` | blameless postmortem from a game-day drill | todo |
+| `game-day-plan.md` | run sheet for the game-day scenarios still to run: the phone alert with the On-Call packet, and an AI provider outage | plan written, not run yet (#56; the alert scenario needs #52) |
+| `postmortem-01.md` | blameless postmortem from a game-day drill | done (#56): prod game day; a database failover took the site down for 33 s, fixed in #199 |
 | `backup-restore-drill.md` | how backups work, the restore drill with timings and results, restoring for real | done (#50) |
 | `finops.md` | idle vs. peak monthly cost (a model until deployed, #57) | done (#57) |
 | `dashboards/` | export of the SlotFlow RED + USE dashboard (live copy: `infra/k8s/platform/observability/`) | done (#51) |
