@@ -13,6 +13,7 @@ Deliverables for Part 3 (`infra`, `observability` and `security` labels). Terraf
 | `logging.md` | log and trace fields, redaction, retention | done (#35) |
 | `game-day-plan.md` | run sheet for the game-day scenarios still to run: the phone alert with the On-Call packet, and an AI provider outage | plan written, not run yet (#56; the alert scenario needs #52) |
 | `postmortem-01.md` | blameless postmortem from a game-day drill | done (#56): prod game day; a database failover took the site down for 33 s, fixed in #199 |
+| `postmortem-dev-disk-full.md` | blameless postmortem of a real incident: the dev database filled its WAL disk (#240) | done |
 | `backup-restore-drill.md` | how backups work, the restore drill with timings and results, restoring for real | done (#50) |
 | `finops.md` | idle vs. peak monthly cost (a model until deployed, #57) | done (#57) |
 | `dashboards/` | export of the SlotFlow RED + USE dashboard (live copy: `infra/k8s/platform/observability/`) | done (#51) |
