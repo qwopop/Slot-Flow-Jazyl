@@ -239,3 +239,118 @@ body {
     transform: perspective(500px) rotateY(360deg);
   }
 }
+
+/* Landing hero (#257): one screen tall, a night skyline behind the text. */
+.sf-hero {
+  height: 100vh;
+  height: 100svh;
+  min-height: 600px;
+}
+.sf-hero-text {
+  /* Clears the floating header, more on taller screens. */
+  padding-top: clamp(112px, 17vh, 150px);
+  text-shadow: 0 2px 18px rgba(6, 10, 30, 0.45);
+}
+.sf-hero-title {
+  font-size: clamp(36px, min(5.9vw, 7.6vh), 84px);
+}
+.sf-hero-sub {
+  margin-top: clamp(12px, 2.2vh, 22px);
+  font-size: clamp(16px, min(1.5vw, 2.5vh), 21px);
+}
+.sf-hero-cta {
+  margin-top: clamp(16px, 2.8vh, 28px);
+}
+.sf-hero-clock {
+  margin-top: clamp(14px, 3vh, 30px);
+  font-size: clamp(38px, 5.6vh, 56px);
+}
+/* The 3:2 picture is scaled to cover the section and placed so its rooftops (52% down the picture)
+   sit at 60% of the screen height: the text gets the sky and mountains, the city stays in view. */
+.sf-stage {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  width: max(100%, calc(max(600px, 100svh) * 1.731));
+  aspect-ratio: 3 / 2;
+  transform: translate(-50%, -52%);
+}
+@media (max-width: 860px) {
+  .sf-stage {
+    top: 66%;
+    width: max(100%, calc(max(600px, 100svh) * 1.904));
+  }
+}
+/* Sunset, then night: the sun sets behind the ridge, the evening sky fades, windows go dark, phones light up. */
+.sf-dusk {
+  animation: sf-fade-out 3.2s 2.8s cubic-bezier(0.4, 0, 0.5, 1) both;
+}
+.sf-sun {
+  animation: sf-sun-set 3.6s 0.5s cubic-bezier(0.5, 0, 0.75, 1) both;
+}
+.sf-shade {
+  animation: sf-window-off 0.5s linear both;
+}
+.sf-light {
+  animation: sf-fade-in 0.35s ease-out both;
+}
+.sf-pop {
+  transform-origin: 18px 100%;
+  animation: sf-pop 0.5s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+@keyframes sf-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sf-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sf-sun-set {
+  to {
+    transform: translateY(50px);
+  }
+}
+@keyframes sf-window-off {
+  0% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.55;
+  }
+  55% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes sf-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.5);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Without motion: straight to the final night scene (the global rule above keeps the delays, so switch the animations off). */
+@media (prefers-reduced-motion: reduce) {
+  .sf-dusk,
+  .sf-sun,
+  .sf-shade,
+  .sf-light,
+  .sf-pop {
+    animation: none;
+  }
+  .sf-dusk {
+    opacity: 0;
+  }
+}
