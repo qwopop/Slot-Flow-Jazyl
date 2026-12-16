@@ -5,8 +5,8 @@ import { sql } from "../db";
 
 const FUNNEL_STEPS = ["landing_view", "bot_created", "channel_connected", "first_customer_reply", "active_d1", "active_d3", "active_d7"] as const;
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];
-const PLANS = ["free", "pro", "business"] as const;
-const PAID_PLANS = ["pro", "business"] as const;
+const PLANS = ["free", "pro", "business", "agency"] as const;
+const PAID_PLANS = ["pro", "business", "agency"] as const;
 
 const utmValue = z.string().trim().max(100).regex(/^[\w.\-~+ :/]*$/, "invalid characters");
 export const attributionSchema = z.object({

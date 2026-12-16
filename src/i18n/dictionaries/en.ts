@@ -239,6 +239,7 @@ export const en = {
     free: { name: "Free", price: "0 ₸", blurb: "For one small business", features: ["All channels", "Daily AI reply limit", "Knowledge base and follow-ups"], cta: "Create a free bot" },
     pro: { name: "Pro", price: "9 900 ₸", blurb: "For a business that lives in messengers", features: ["Much higher AI reply limit", "No “Made with SlotFlow” link in the chat", "Priority support"], cta: "Join the pilot" },
     business: { name: "Business", price: "24 900 ₸", blurb: "For several locations or a team", features: ["Several bots under one owner", "CRM sync with priority", "Team access to the dashboard"], cta: "Join the pilot" },
+    agency: { eyebrow: "For agencies", name: "Agency", price: "15 000 ₸", per: "per client account a month", blurb: "Resell an after-hours assistant to your clients: it answers their leads in the evening and at weekends.", features: ["One bot per client account", "No SlotFlow branding with your pilot link", "Answers in Kazakh and Russian"], cta: "Join the pilot" },
     formTitle: "Join the {plan} pilot",
     formText: "Leave an email, phone or Telegram username. We will write to you about the pilot. No payment now.",
     contactLabel: "Email, phone or Telegram",

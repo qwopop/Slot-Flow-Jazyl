@@ -1665,13 +1665,13 @@ export interface components {
             /** @enum {string} */
             event: "landing_view" | "pricing_click";
             /** @enum {string} */
-            plan?: "free" | "pro" | "business";
+            plan?: "free" | "pro" | "business" | "agency";
             visitorId?: string;
             utm?: components["schemas"]["Utm"];
         };
         PilotRequest: {
             /** @enum {string} */
-            plan: "pro" | "business";
+            plan: "pro" | "business" | "agency";
             /** @description Email */
             contact: string;
             visitorId?: string;

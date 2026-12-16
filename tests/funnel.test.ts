@@ -6,6 +6,10 @@ import { handleTelegramWebhook } from "@/server/channels/telegram-service";
 import { enableWebChannel, widgetSend } from "@/server/channels/web";
 import { createProjectFromRequest } from "@/server/create-project";
 import { funnelReport, recordActivityEvents, recordBrowserEvent, recordPilotRequest, recordProjectEvent } from "@/server/engine/funnel";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "react";
+import { PricingTiers } from "@/components/landing/PricingTiers";
+import { getDict } from "@/i18n";
 import { captureTelegram, drain, makeProject, resetDb, tgUpdate } from "./helpers";
 
 vi.mock("@/server/captcha", () => ({ verifyCaptcha: async () => true }));
@@ -131,6 +135,31 @@ describe("acquisition funnel and pricing intent (#38, #39, #40)", () => {
     const cols = (await sql`SELECT column_name FROM information_schema.columns WHERE table_name = 'funnel_events'`).map((c) => c.column_name);
     expect(cols).not.toEqual(expect.arrayContaining(["contact"]));
     expect(cols).not.toEqual(expect.arrayContaining(["ip", "ip_hash"]));
+  });
+
+  it("accepts the agency plan (#237): click and pilot request are stored and reported beside the other plans", async () => {
+    expect((await postEvent(json("/api/events", { event: "pricing_click", plan: "agency", visitorId: V(4), utm: { source: "instagram" } }))).status).toBe(200);
+    expect((await postPilot(json("/api/pilot", { plan: "agency", contact: "@agency_kz", visitorId: V(4), utm: { source: "instagram" } }))).status).toBe(200);
+    await recordBrowserEvent({ event: "pricing_click", plan: "pro", visitorId: V(5) });
+    const r = await funnelReport();
+    expect(r.intent).toEqual(expect.arrayContaining([
+      { plan: "agency", source: "instagram", clicks: 1, visitors: 1, pilotRequests: 1 },
+      { plan: "pro", source: "direct", clicks: 1, visitors: 1, pilotRequests: 0 },
+    ]));
+    // The old plans stay valid and an unknown plan is still refused.
+    expect((await postPilot(json("/api/pilot", { plan: "enterprise", contact: "@agency_kz" }))).status).toBe(400);
+  });
+
+  it("renders the agency row with its per-account price in all three languages (#237)", () => {
+    for (const lang of ["en", "kk", "ru"] as const) {
+      const t = getDict(lang).pricing;
+      const html = renderToStaticMarkup(createElement(PricingTiers, { t, createHref: `/${lang}/create` }));
+      expect(html).toContain('data-testid="agency-plan"');
+      expect(html).toContain('data-plan="agency"');
+      expect(html).toContain("15 000 ₸");
+      expect(html).toContain(t.agency.per);
+      expect(html).toContain(t.pro.price);
+    }
   });
 
   it("limits pilot requests to five an hour per IP", async () => {
