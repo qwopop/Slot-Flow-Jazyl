@@ -1,0 +1,113 @@
+name: Terraform plan
+
+# Posts `terraform plan` for infra/terraform on every pull request that changes it (#44). It logs in to Azure with the
+# read-only identity `id-slotflow-github-plan` (infra/terraform/identity.tf: Reader on the resource group, Storage Blob
+# Data Reader on the state account), runs plan with -lock=false, changes nothing, and keeps one comment per PR up to date.
+#
+# One-time setup (repository variables, Settings > Secrets and variables > Actions > Variables). None of them are secrets:
+#   AZURE_PLAN_CLIENT_ID  terraform output -raw github_plan_client_id
+#   TF_BACKEND_HCL        terraform -chdir=bootstrap output -raw backend_config
+#   TF_PLAN_TFVARS        the operator's terraform.tfvars, plus operator_object_id = "<az ad signed-in-user show --query id -o tsv>"
+# Until AZURE_PLAN_CLIENT_ID is set the job only writes a notice and passes.
+
+on:
+  pull_request:
+    paths: ["infra/terraform/**", ".github/workflows/terraform-plan.yml"]
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: terraform-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Same tenant and subscription as deploy.yml; identifiers, not secrets.
+  ARM_TENANT_ID: 347fd89f-696a-49ca-9f8b-9724f5750471
+  ARM_SUBSCRIPTION_ID: 58678312-5f20-42da-bdd5-ea5c6f2b7da4
+  ARM_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+  ARM_USE_OIDC: "true"
+  CHECKPOINT_DISABLE: "1"
+  TF_IN_AUTOMATION: "1"
+
+jobs:
+  plan:
+    name: terraform plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Forks get no OIDC token, and the plan identity only trusts this repository's pull requests.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -z "${{ vars.AZURE_PLAN_CLIENT_ID }}" ] || [ -z "${{ vars.TF_BACKEND_HCL }}" ] || [ -z "${{ vars.TF_PLAN_TFVARS }}" ]; then
+            echo "::notice::Terraform plan skipped: set AZURE_PLAN_CLIENT_ID, TF_BACKEND_HCL and TF_PLAN_TFVARS (see the top of this workflow)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/checkout@v4
+      - if: steps.setup.outputs.ready == 'true'
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Write backend and variables
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          BACKEND: ${{ vars.TF_BACKEND_HCL }}
+          TFVARS: ${{ vars.TF_PLAN_TFVARS }}
+        run: |
+          printf '%s\n' "$BACKEND" > infra/terraform/backend.hcl
+          printf '%s\n' "$TFVARS" > infra/terraform/terraform.tfvars
+      - name: terraform init
+        if: steps.setup.outputs.ready == 'true'
+        run: terraform -chdir=infra/terraform init -input=false -lockfile=readonly -backend-config=backend.hcl
+      - name: terraform plan
+        id: plan
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          set +e
+          terraform -chdir=infra/terraform plan -lock=false -input=false -no-color -detailed-exitcode -out=tfplan > plan.log 2>&1
+          code=$?
+          set -e
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+          cat plan.log
+          # 0 = no changes, 2 = changes; anything else is a failed plan.
+          [ "$code" = 0 ] || [ "$code" = 2 ]
+      - name: Comment on the pull request
+        if: always() && steps.setup.outputs.ready == 'true' && steps.plan.outputs.exitcode != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CODE: ${{ steps.plan.outputs.exitcode }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          fence=$(printf '\x60\x60\x60')   # a Markdown code fence
+          case "$CODE" in 0) status="No changes." ;; 2) status="Changes below (nothing is applied from a pull request)." ;; *) status="**Plan failed.** See the log below." ;; esac
+          summary=$(grep -E '^(Plan:|No changes\.|Error:)' plan.log | head -5 || true)
+          # GitHub comments hold 65,536 characters; keep the end of the plan, where the summary is.
+          body_log=$(tail -c 55000 plan.log)
+          {
+            echo "<!-- terraform-plan -->"
+            echo "### Terraform plan for \`infra/terraform\` at ${SHA:0:7}"
+            echo
+            echo "$status"
+            echo
+            [ -n "$summary" ] && printf '%s\n%s\n%s\n' "$fence" "$summary" "$fence"
+            echo "<details><summary>Full plan</summary>"
+            echo
+            printf '%s\n%s\n%s\n' "$fence" "$body_log" "$fence"
+            echo "</details>"
+          } > comment.md
+          id=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- terraform-plan -->"))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" -F body=@comment.md > /dev/null
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" -F body=@comment.md > /dev/null
+          fi
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
