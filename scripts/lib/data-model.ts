@@ -57,7 +57,13 @@ These hold for every row and are enforced by the schema (constraints below) or b
 
 `;
 
+/** Makes text safe for a Markdown table cell: backslashes first (so `\|` in the input cannot undo the escape), then pipes, then newlines. */
+export function escapeCell(s: string): string {
+  return s.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
+}
+
 export async function renderDataModel(sql: Sql): Promise<string> {
+  const esc = escapeCell;
   const cols = await sql`
     SELECT table_name, column_name, data_type, udt_name, is_nullable, column_default, character_maximum_length
     FROM information_schema.columns WHERE table_schema = 'public' ORDER BY ordinal_position`;
@@ -89,7 +95,6 @@ export async function renderDataModel(sql: Sql): Promise<string> {
     if (t === "integer") return "int";
     return t;
   };
-  const esc = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
   const out: string[] = [];
   out.push("# Data model\n");

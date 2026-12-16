@@ -302,7 +302,6 @@ async function pollEmailChannel(channel: ChannelRow): Promise<number> {
       lock.release();
     }
     fetched.sort((a, b) => a.uid - b.uid);
-    let cursor = (nextCfg.last_uid as number | undefined) ?? cfg.last_uid ?? 0;
     for (const m of fetched) {
       try {
         if (m.source.length) {
@@ -313,8 +312,7 @@ async function pollEmailChannel(channel: ChannelRow): Promise<number> {
       } catch (e) {
         await reportError(e, { where: "email.process", channel: channel.id, uid: m.uid });
       }
-      cursor = m.uid; // a message that fails once is skipped, never retried forever
-      nextCfg = { ...nextCfg, last_uid: cursor };
+      nextCfg = { ...nextCfg, last_uid: m.uid }; // a message that fails once is skipped, never retried forever
     }
     await sql`UPDATE channels SET status = 'active', last_error = NULL WHERE id = ${channel.id}`;
     nextCfg = { ...nextCfg, next_poll_at: new Date(Date.now() + env.emailPollSeconds * 1000).toISOString() };

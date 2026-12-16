@@ -1,6 +1,7 @@
 import { env } from "../env";
 import { createMockProvider } from "./mock";
 import { log } from "../logger";
+import { GEMINI_HOST, hostIs, OPENROUTER_HOST } from "./hosts";
 import { createGeminiProvider, createGroqProvider, createOpenAIProvider, createOpenRouterProvider } from "./openai";
 import { FALLBACK_ORDER, FREE_TIER_MODELS, MODELS, modelInfo, type ModelInfo, type ProviderId } from "./models";
 import type { ChatRequest, ChatResult, LLMProvider } from "./types";
@@ -16,10 +17,9 @@ export function getProvider(ownApiKey?: string | null): LLMProvider {
 }
 
 /** Older setups point OPENAI_BASE_URL at Gemini or OpenRouter and keep that provider's key in OPENAI_API_KEY. */
-function legacyHost(): "gemini" | "openrouter" | null {
-  const u = env.openaiBaseUrl;
-  if (u.includes("generativelanguage.googleapis.com")) return "gemini";
-  if (u.includes("openrouter.ai")) return "openrouter";
+export function legacyHost(u = env.openaiBaseUrl): "gemini" | "openrouter" | null {
+  if (hostIs(u, GEMINI_HOST)) return "gemini";
+  if (hostIs(u, OPENROUTER_HOST)) return "openrouter";
   return null;
 }
 

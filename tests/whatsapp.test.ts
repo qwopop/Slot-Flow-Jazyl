@@ -42,7 +42,7 @@ function fakeGraph(opts: { sendError?: { code: number; message: string }; badTok
       return json(200, { messages: [{ id: `wamid.out${calls.length}` }] });
     }
     if (url.includes("/media-1")) return json(200, { url: "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1", mime_type: "audio/ogg; codecs=opus", file_size: 5 });
-    if (url.startsWith("https://lookaside.fbsbx.com")) return new Response(Buffer.from("OggS1"), { status: 200 });
+    if (new URL(url).hostname === "lookaside.fbsbx.com") return new Response(Buffer.from("OggS1"), { status: 200 });
     if (url.includes("/evil-1")) return json(200, { url: "https://evil.example.com/x", mime_type: "audio/ogg" });
     return json(200, { display_phone_number: "+7 701 000 00 00", verified_name: "Barber" });
   });
