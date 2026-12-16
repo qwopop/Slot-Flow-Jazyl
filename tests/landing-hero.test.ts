@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -84,6 +84,25 @@ describe("header frame (#257)", () => {
     expect(html).toContain('class="sticky top-3 z-40 h-0');
     expect(html).toContain("rounded-full");
     expect(html).toContain('href="#main"');
+  });
+
+  it("is slightly see-through on the home page and its grey links stay readable over the darkest sky (#261)", () => {
+    path.current = "/en";
+    const html = frame();
+    const alpha = Number(html.match(/bg-white\/(\d+)/)?.[1]) / 100;
+    expect(alpha).toBeGreaterThan(0.8);
+    expect(alpha).toBeLessThan(0.92);
+    expect(html).toContain("backdrop-blur-[6px]");
+    // Worst case: the bar over the hero's darkest colour. The menu links use --color-muted.
+    const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const muted = hex(readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8").match(/--color-muted:\s*(#[0-9a-f]{6})/i)![1]);
+    const sky = hex(readFileSync(join(process.cwd(), "src/components/landing/NightHero.tsx"), "utf8").match(/sf-hero [^"]*bg-\[(#[0-9A-Fa-f]{6})\]/)![1]);
+    const bar = sky.map((c) => alpha * 255 + (1 - alpha) * c);
+    const lum = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    expect((lum(bar) + 0.05) / (lum(muted) + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(["/ru/create", "/en/learn", "/kk/for/dentistry"])("keeps the white bar on %s", (p) => {

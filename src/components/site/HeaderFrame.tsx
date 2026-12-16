@@ -15,7 +15,7 @@ export function HeaderFrame({ skipLink, children }: { skipLink: ReactNode; child
       <div
         className={
           home
-            ? "mx-auto flex h-[60px] max-w-[1120px] items-center gap-2 rounded-full bg-white/92 pl-4 pr-2 shadow-[0_8px_30px_rgba(6,20,26,0.14)] ring-1 ring-inset ring-white/70 backdrop-blur-xl backdrop-saturate-[1.8] sm:gap-4 sm:pl-[18px]"
+            ? "mx-auto flex h-[60px] max-w-[1120px] items-center gap-2 rounded-full bg-white/88 pl-4 pr-2 shadow-[0_8px_30px_rgba(6,20,26,0.14)] ring-1 ring-inset ring-white/70 backdrop-blur-[6px] backdrop-saturate-[1.8] sm:gap-4 sm:pl-[18px]"
             : "container-x flex h-16 items-center gap-2 sm:gap-4"
         }
       >
