@@ -81,7 +81,7 @@ describe("header frame (#257)", () => {
   it.each(["/ru", "/en/", "/kk"])("floats over the hero on the home page %s", (p) => {
     path.current = p;
     const html = frame();
-    expect(html).toContain('class="sticky top-3 z-40 h-0');
+    expect(html).toContain('class="sticky top-5 z-40 h-0');
     expect(html).toContain("rounded-full");
     expect(html).toContain('href="#main"');
   });
@@ -137,5 +137,31 @@ describe("below the first screen: the page as it was before the landing redesign
     const html = renderToStaticMarkup((await Landing({ params: Promise.resolve({ lang: "en" }) } as never)) as ReactElement);
     expect(html).toContain(`role="img" aria-label="${esc(t.finalCta.screenshotAlt)}"`);
     expect(html).toContain(esc(t.hero.chatPreviewBot));
+  });
+});
+
+describe("the first screen is a rounded card inset from the window (#263)", () => {
+  const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+  // The base rule and the phone rule for .sf-hero, in that order.
+  const rules = [...css.matchAll(/\.sf-hero \{([^}]*)\}/g)].map((m) => m[1]);
+  const px = (rule: string, prop: string) => rule.match(new RegExp(`${prop}:\\s*([^;]+);`))?.[1].trim() ?? "";
+
+  it("desktop and phone both get an inset, moderately rounded card that still fits the window", () => {
+    expect(rules).toHaveLength(2);
+    for (const [rule, inset, radius] of [[rules[0], 12, 24], [rules[1], 8, 18]] as const) {
+      expect(px(rule, "margin")).toBe(`${inset}px ${inset}px 0`);
+      expect(px(rule, "border-radius")).toBe(`${radius}px`);
+      expect(px(rule, "clip-path")).toBe(`inset(0 round ${radius}px)`);
+      // The card's height leaves the same gap at the bottom as at the top, so all four corners show on load.
+      expect(rule).toContain(`height: calc(100svh - ${2 * inset}px);`);
+    }
+    expect(css).toMatch(/@media \(max-width: 639px\) \{\s*\.sf-hero \{/);
+  });
+
+  it("the floating header sits inside the card's top edge, 12 px in on both sizes", () => {
+    path.current = "/ru";
+    const html = renderToStaticMarkup(createElement(HeaderFrame, { skipLink: null } as Parameters<typeof HeaderFrame>[0], "menu"));
+    // top-5 = 20 px (8 px inset + 12 px) on phones, sm:top-6 = 24 px (12 px inset + 12 px) from 640 px up.
+    expect(html).toContain("sticky top-5 z-40 h-0 px-4 sm:top-6 sm:px-6");
   });
 });

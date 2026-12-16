@@ -262,10 +262,24 @@ body {
 }
 
 /* Landing hero (#257): one screen tall, a night skyline behind the text. */
+/* A rounded card inset from the window (#263); its height leaves the same gap below, so it still fits on load.
+   clip-path keeps the animated layers inside the corners in Safari too. */
 .sf-hero {
-  height: 100vh;
-  height: 100svh;
+  height: calc(100vh - 24px);
+  height: calc(100svh - 24px);
   min-height: 600px;
+  margin: 12px 12px 0;
+  border-radius: 24px;
+  clip-path: inset(0 round 24px);
+}
+@media (max-width: 639px) {
+  .sf-hero {
+    height: calc(100vh - 16px);
+    height: calc(100svh - 16px);
+    margin: 8px 8px 0;
+    border-radius: 18px;
+    clip-path: inset(0 round 18px);
+  }
 }
 .sf-hero-text {
   /* Clears the floating header, more on taller screens. */
