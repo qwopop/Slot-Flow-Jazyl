@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 export function HeaderFrame({ skipLink, children }: { skipLink: ReactNode; children: ReactNode }) {
   const home = /^\/(en|kk|ru)\/?$/.test(usePathname() || "");
   return (
-    <header data-site-chrome className={home ? "sticky top-3 z-40 h-0 px-3 sm:px-4" : "sticky top-0 z-40 border-b border-line bg-page"}>
+    <header data-site-chrome className={home ? "sticky top-5 z-40 h-0 px-4 sm:top-6 sm:px-6" : "sticky top-0 z-40 border-b border-line bg-page"}>
       {skipLink}
       <div
         className={
