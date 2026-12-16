@@ -446,6 +446,7 @@ export const en = {
       table: "Table",
       kanban: "Board",
       export: "Download Excel",
+      exportCsv: "Download CSV",
       empty: "No leads yet. They appear when a customer leaves a phone number.",
       name: "Name",
       phone: "Phone",

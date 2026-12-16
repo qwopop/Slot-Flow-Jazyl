@@ -198,7 +198,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     await dispatchAdmin(new Request("http://x/api/admin/channels/web", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), p, ["channels", "web"]);
     const [msg] = await sql`SELECT id FROM messages WHERE project_id = ${p.id} AND direction = 'out' LIMIT 1`;
 
-    const gets = ADMIN_ROUTE_KEYS.filter((k) => k.startsWith("GET ") && !k.endsWith("/export"));
+    const gets = ADMIN_ROUTE_KEYS.filter((k) => k.startsWith("GET ") && !/\/export(\.csv)?$/.test(k)); // file downloads, not JSON
     expect(gets.length).toBeGreaterThanOrEqual(25);
     for (const key of gets) {
       const route = key.slice(4);

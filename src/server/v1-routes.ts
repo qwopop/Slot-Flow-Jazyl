@@ -8,6 +8,7 @@ export const V1_ROUTES: readonly (readonly [method: string, pattern: string])[] 
   ["GET", "conversations"],
   ["GET", "conversations/:id"],
   ["GET", "leads"],
+  ["GET", "leads/export.csv"],
   ["PATCH", "leads/:id"],
   ["GET", "bookings"],
   ["GET", "analytics"],

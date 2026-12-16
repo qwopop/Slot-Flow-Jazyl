@@ -74,6 +74,7 @@ export function LeadsTab() {
             ))}
           </div>
           <button type="button" className="btn-secondary btn-sm" onClick={() => api.download("leads/export", "leads.xlsx")}>{t.dash.leads.export}</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => api.download("leads/export.csv", "leads.csv")}>{t.dash.leads.exportCsv}</button>
         </div>
       }
     >
