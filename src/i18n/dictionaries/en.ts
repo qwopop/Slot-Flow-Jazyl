@@ -85,15 +85,18 @@ export const en = {
     companyFallback: "SlotFlow is an independent project. Company details are published on the Legal information page.",
   },
   hero: {
-    title: "Customers write at night.",
-    titleAccent: "Your bot replies.",
-    subtitle: "SlotFlow answers in your messengers within seconds, books the visit and sends you the lead.",
+    title: "Answers your customers",
+    titleAccent: "while you sleep",
+    subtitle: "SlotFlow is an AI salesperson in your messengers. It replies in\u00a010–40\u00a0seconds, books the customer in and sends you a\u00a0ready lead.",
     ctaCreate: "Create a free bot",
     ctaDemo: "Try the demo",
     chatgptLink: "Have ChatGPT or Claude? It can build the bot for you →",
-    chatPreviewCustomer: "Hi! How much is teeth cleaning? Can I come tomorrow?",
-    chatPreviewBot: "Hello! Professional cleaning is 25,000 ₸, about an hour. Tomorrow 10:00 and 15:30 are free. Which suits you?",
-    chatPreviewTime: "23:47 · replied in 18 s",
+    // Night conversations above the skyline (left, centre, right), each in its own language.
+    chats: [
+      { lang: "en", q: "Any time tomorrow?", a: "Yes, 11:00 or 15:30" },
+      { lang: "kk", q: "Ертең ашықсыздар ма?", a: "Иә, сағат 9:00-ден" },
+      { lang: "ru", q: "Машина не заводится", a: "Приезжайте к 9:00" },
+    ],
     hours: { label: "One day of incoming messages", night: "20:00 to 09:00: about a third of customers write now, and nobody is at work", day: "09:00 to 20:00: you are at work" },
   },
   counters: {

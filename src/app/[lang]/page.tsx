@@ -4,6 +4,7 @@ import { ContactCard } from "@/components/landing/ContactCard";
 import { FaqItem } from "@/components/landing/FaqItem";
 import { DemoWidget } from "@/components/landing/DemoWidget";
 import { IntegrationsGrid } from "@/components/landing/IntegrationsGrid";
+import { NightHero } from "@/components/landing/NightHero";
 import { NightCounter, PlatformStats } from "@/components/landing/NightCounter";
 import { PricingTiers } from "@/components/landing/PricingTiers";
 import { ThreeSteps } from "@/components/landing/ThreeSteps";
@@ -82,29 +83,8 @@ export default async function Landing({ params }: PageProps<"/[lang]">) {
       {/* nosemgrep: slotflow-no-raw-html -- JSON-LD built from our own data, "<" is escaped so it cannot close the tag */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
-      {/* 1. Hero */}
-      <section className="container-x grid items-center gap-12 pb-16 pt-10 sm:pt-16 lg:grid-cols-[7fr_5fr] lg:gap-16">
-        <div>
-          <h1 className="font-display text-[2.5rem] font-bold leading-[1.05] tracking-[-0.035em] sm:text-[3.25rem]">
-            <span className="sf-soft-in block text-balance [--d:0s]">{t.hero.title}</span>{" "}
-            <span className="sf-soft-in block text-balance text-brand [--d:0.15s]">{t.hero.titleAccent}</span>
-          </h1>
-          <p className="sf-soft-in mt-6 max-w-md text-lg leading-relaxed text-muted [--d:0.3s]">{t.hero.subtitle}</p>
-          <div className="sf-soft-in mt-9 flex flex-wrap gap-3 [--d:0.4s]">
-            <Link href={h("/create")} className="btn-primary px-7 py-3.5 text-base">{t.hero.ctaCreate}</Link>
-            <a href="#demo" className="btn-secondary px-7 py-3.5 text-base">{t.hero.ctaDemo}</a>
-          </div>
-        </div>
-        <div className="sf-soft-in [--d:0.25s]" aria-hidden>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/niches/dentistry.jpg" alt="" width={614} height={454} fetchPriority="high" className="aspect-[4/3] w-full rounded-2xl object-cover" />
-          <div className="relative -mt-14 ml-3 mr-3 space-y-2 rounded-2xl border border-line bg-white p-4 shadow-[0_24px_40px_-24px_rgba(9,45,38,0.35)] sm:ml-8 sm:mr-[-1rem]">
-            <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-sm text-white">{t.hero.chatPreviewCustomer}</p>
-            <p className="max-w-[92%] rounded-2xl rounded-bl-md bg-page px-4 py-2.5 text-sm animate-fade-up [animation-delay:1s]">{t.hero.chatPreviewBot}</p>
-            <p className="text-right text-xs tabular-nums text-muted">{t.hero.chatPreviewTime}</p>
-          </div>
-        </div>
-      </section>
+      {/* 1. Hero: the city falls asleep, the bot keeps answering (#257) */}
+      <NightHero t={t} createHref={h("/create")} />
 
       {/* 2. The hours, and the live count of night answers */}
       <div className="border-y border-line bg-white">
