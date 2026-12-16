@@ -75,8 +75,19 @@ error after a secret change: compare the Secret's keys with `.env.example`.
 
 ### Roll back a release
 `helm -n $NS history slotflow` then `helm -n $NS rollback slotflow <revision> --wait`. Migrations are forward-only and
-additive, so the previous app version keeps working against the newer schema. CI rolls back automatically when the
-post-deploy smoke test fails (#47).
+additive, so the previous app version keeps working against the newer schema. CI rolls back automatically when the new
+pods don't become ready in time (`helm upgrade --atomic`, #47). The smoke test after it only fails the run (`curl --fail` on
+`/api/ready`, #240); it doesn't roll back.
+
+### Deploy fails with "another operation is in progress" or `null` (#240)
+The Helm step runs inside `az aks command invoke`, which returns no result after about 5 minutes. The job then fails with
+`null`, or with the error that replaced it, while Helm may still be upgrading or rolling back in the cluster. A run started
+during that time fails with `UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress`.
+1. Find out why the pods didn't get ready, for example the database: `curl https://<host>/api/ready` shows `"database":"down"`.
+   Then follow [SlotflowDatabaseDown](#slotflowdatabasedown) first. Re-running the deploy won't help while the cause stays.
+2. `helm -n $NS history slotflow`. If the last entry is `pending-upgrade` or `pending-rollback` for more than 5 minutes, clear it:
+   `helm -n $NS rollback slotflow <last deployed revision> --wait`.
+3. Re-run **Deploy** (workflow_dispatch, target `dev`).
 
 ### Issue an agency white-label pilot code (#216)
 
