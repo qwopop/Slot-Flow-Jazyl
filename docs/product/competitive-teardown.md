@@ -25,11 +25,13 @@ Facts below first came from a web search on 2026-12-10. On **2026-12-15** the ve
 | | YCLIENTS / Altegio | Dikidi | Local AI sales bot |
 |---|---|---|---|
 | What it is | Online booking and CRM for salons and clinics; YCLIENTS in Russia and Kazakhstan, Altegio its international brand. **Read 15 Dec on alteg.io/en/pricing:** WhatsApp, SMS, email and push reminders, an integrations hub with messengers, and "Connect Claude, ChatGPT or your own agent – it books, reschedules and reports" | Online booking for beauty and service businesses, listed in the issue as a Kazakhstan player; its home page was read on 15 Dec but its feature list was not checked | Named by an interviewee as the tool in use (interview #16 in `cusdev-log.md`); product name not recorded |
-| Pricing | Prices are localised by the visitor's country: the page served Hungarian forints (from 4,280 Ft a month on a 12-month term, 7,490 Ft for one month), so **no Kazakhstan price yet**. yclients.com redirects to a Russian domain this session cannot reach | Home page read on 15 Dec; the tariffs load in the browser, so **no price yet** | Unknown |
+| Pricing | **Kazakhstan, read by the team from Kazakhstan on 16 Dec:** YCLIENTS up to 3 staff from about **3,755–6,570 ₸ a month**, up to 10 staff about **12,520–21,910 ₸ a month**, billed in roubles (so the tenge figure moves with the exchange rate). The range depends on the billing term. From outside Kazakhstan the Altegio page shows Hungarian forints instead (4,280–7,490 Ft a month, read 15 Dec) | **Read by the team from Kazakhstan on 16 Dec:** Base plan free (0 ₸); paid LITE, PRO and VIP plans show their tenge price only inside the app, so not recorded here | Unknown |
 | Threat to SlotFlow | High for booking: they own the calendar and now let an outside AI agent book in it. They do not answer customers by themselves | Booking only, no AI answers found | Direct: same promise in the same market |
 | Where SlotFlow is different | Answers and sells in the chat before the booking; could plug into their calendar rather than replace it | Same | Unknown until the team names it; ask interviewee #16 |
 
-**Still to do:** Kazakhstan prices for YCLIENTS and Dikidi from a browser in Kazakhstan, and the name of the local AI sales bot.
+**What the prices mean for SlotFlow:** a small salon pays YCLIENTS about 3,755–6,570 ₸ a month for booking and Dikidi's base plan costs nothing. The agency plan's 15,000 ₸ per client account sits above a small business's booking tool, so it has to be sold on the leads it answers after hours, not as booking software (`unit-economics.md`).
+
+**Still to do:** the name of the local AI sales bot (the team is asking interviewee #16), and Dikidi's paid-plan prices if someone opens them in the app.
 
 ## Kill / pivot criteria (set before the interviews)
 
@@ -48,6 +50,7 @@ If CusDev invalidates the idea, the pivot and the reason go into `cusdev-synthes
 - TrustMRR, ConvertLabs (reference product, read 2026-12-15): https://trustmrr.com/startup/convertlabs
 - Chatfuel pricing (read 2026-12-15): https://chatfuel.com/pricing
 - Altegio pricing (read 2026-12-15): https://alteg.io/en/pricing ; Dikidi: https://dikidi.net/
+- YCLIENTS and Dikidi Kazakhstan prices: read by a team member in Kazakhstan on 2026-12-16 from yclients.kz and dikidi.net
 
 - Wazzup price plans: https://wazzup24.com/help/payment-en/price-plans-en/ , overview: https://wazzup24.com/
 - Chatfuel plans and pricing: https://chatfuel.com/docs/billing/chatfuel-plans-and-pricing , SDK pricing: https://sdk.chatfuel.com/pricing
