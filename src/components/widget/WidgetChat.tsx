@@ -11,6 +11,8 @@ export interface WidgetConfig {
   position: "left" | "right";
   locale: string;
   active: boolean;
+  /** False for agency white-label bots (#216); missing means true (older cached configs). */
+  branding?: boolean;
 }
 interface Msg {
   id: string;
@@ -168,9 +170,11 @@ export function WidgetChat({ widgetKey, initialConfig, strings: s }: { widgetKey
           <input id="w-msg" className="min-w-0 flex-1 rounded-full border border-slate-300 px-4 py-2.5 text-[15px] outline-none focus:border-slate-500" value={text} maxLength={1000} autoComplete="off" placeholder={s.placeholder} onChange={(e) => setText(e.target.value)} />
           <button disabled={!text.trim()} className="rounded-full px-4 text-sm font-semibold disabled:opacity-50" style={{ background: config.color, color: fg }}>{s.send}</button>
         </div>
-        <p className="mt-2 text-center text-[11px] text-slate-400">
-          <a href={`/${config.locale}?utm_source=widget&utm_medium=referral&utm_campaign=${encodeURIComponent(widgetKey)}`} target="_blank" rel="noopener" className="hover:text-slate-600 hover:underline">{s.madeWith}</a>
-        </p>
+        {config.branding !== false && (
+          <p className="mt-2 text-center text-[11px] text-slate-400">
+            <a href={`/${config.locale}?utm_source=widget&utm_medium=referral&utm_campaign=${encodeURIComponent(widgetKey)}`} target="_blank" rel="noopener" className="hover:text-slate-600 hover:underline">{s.madeWith}</a>
+          </p>
+        )}
       </form>
     </div>
   );

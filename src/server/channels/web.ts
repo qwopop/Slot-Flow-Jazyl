@@ -80,6 +80,8 @@ export async function widgetPublicConfig(key: string) {
     position: ch.config.position || "right",
     locale: p.ui_language,
     active: p.status === "active" && p.ai_enabled,
+    /** False for agency white-label bots (#216): the widget then shows no "Made with SlotFlow". */
+    branding: !p.hide_branding,
   };
 }
 

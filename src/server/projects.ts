@@ -21,6 +21,7 @@ export interface Project {
   handoff: { keywords: string[]; on_unknown: boolean; on_complaint: boolean };
   status: "active" | "paused";
   ai_enabled: boolean;
+  hide_branding: boolean;
   own_api_key_enc: string | null;
   notify_code: string | null;
   calendar_feed_token: string | null;
@@ -39,15 +40,17 @@ export async function createProject(input: {
   prompt: string;
   workingHours?: Record<string, [string, string][]>;
   ipHash?: string;
+  /** Agency white-label (#216): only set after a valid pilot code. */
+  hideBranding?: boolean;
 }) {
   const token = generateAdminToken();
   const [p] = await sql`
-    INSERT INTO projects (admin_token_hash, name, description, niche, ui_language, timezone, model, prompt, working_hours, notify_code, calendar_feed_token, created_ip_hash)
+    INSERT INTO projects (admin_token_hash, name, description, niche, ui_language, timezone, model, prompt, working_hours, notify_code, calendar_feed_token, created_ip_hash, hide_branding)
     VALUES (${hashToken(token)}, ${input.name}, ${input.description}, ${input.niche ?? null}, ${input.uiLanguage}, ${input.timezone || "Asia/Almaty"},
-      ${input.model}, ${input.prompt}, ${sql.json(input.workingHours ?? {})}::jsonb, ${randomCode(8)}, ${randomSecret(18)}, ${input.ipHash ?? null})
+      ${input.model}, ${input.prompt}, ${sql.json(input.workingHours ?? {})}::jsonb, ${randomCode(8)}, ${randomSecret(18)}, ${input.ipHash ?? null}, ${input.hideBranding === true})
     RETURNING *`;
   await sql`INSERT INTO channels (project_id, type, status) VALUES (${p.id}, 'test', 'active')`;
-  await audit(p.id, "owner", "project.created", {}, input.ipHash);
+  await audit(p.id, "owner", "project.created", input.hideBranding ? { agency_white_label: true } : {}, input.ipHash);
   return { project: p as unknown as Project, token };
 }
 

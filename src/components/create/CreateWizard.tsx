@@ -20,7 +20,7 @@ import { InterviewChat, type Profile } from "./InterviewChat";
 
 type Price = { name: string; price: string };
 
-export function CreateWizard({ locale, t, seed }: { locale: Locale; t: Dict; seed?: string }) {
+export function CreateWizard({ locale, t, seed, agencyCode }: { locale: Locale; t: Dict; seed?: string; agencyCode?: string }) {
   const c = t.create;
   const [step, setStep] = useState(0);
   const [manual, setManual] = useState(false);
@@ -59,7 +59,7 @@ export function CreateWizard({ locale, t, seed }: { locale: Locale; t: Dict; see
       const res = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description: profile?.business || desc, locale, timezone: tz, captcha, website: profile?.website || website.trim() || undefined, profile, ...getAttribution() }),
+        body: JSON.stringify({ description: profile?.business || desc, locale, timezone: tz, captcha, website: profile?.website || website.trim() || undefined, profile, agencyCode, ...getAttribution() }),
       });
       const data = await res.json();
       if (!res.ok) throw new ApiError(res.status, data.error || "error", data.message || "");
@@ -109,7 +109,7 @@ export function CreateWizard({ locale, t, seed }: { locale: Locale; t: Dict; see
 
       {step === 0 && !manual && (
         <>
-          <InterviewChat seed={seed} locale={locale} t={t} busy={busy} onCreate={(p) => create(null, p)} onManual={() => setManual(true)} />
+          <InterviewChat seed={seed} locale={locale} t={t} busy={busy} onCreate={(p) => create(null, p)} onManual={() => setManual(true)} unbranded={!!agencyCode} />
           <div ref={captchaBox} className="mt-4" />
         </>
       )}

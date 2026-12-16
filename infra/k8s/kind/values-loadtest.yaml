@@ -21,3 +21,10 @@ ingress:
   rateLimit:
     app: { average: 100000, burst: 100000 }
     api: { average: 100000, burst: 100000 }
+# The generator Job. It lives here and not only in values.yaml because the workflow upgrades with --reuse-values, which keeps the
+# previous release's computed values (old chart defaults included): a changed default never reaches the Job, a -f file does (#225).
+# A B2s_v2 node has 1900m allocatable and the platform, prod and dev already request most of it, so ask for the average and burst.
+loadTest:
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { cpu: 1500m, memory: 2Gi }

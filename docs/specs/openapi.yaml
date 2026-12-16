@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SlotFlow API
-  version: 1.1.0
+  version: 1.2.0
   summary: HTTP API of the SlotFlow AI sales assistant
   description: |
     Single source of truth for the HTTP API (course requirement "OpenAPI contract").
@@ -1595,6 +1595,7 @@ components:
         website: { type: string, maxLength: 300 }
         profile: { $ref: "#/components/schemas/InterviewProfile" }
         captcha: { type: string, minLength: 1, maxLength: 4000 }
+        agencyCode: { type: string, maxLength: 100, description: "Pilot code from an agency link (/create?agency=...). A valid code creates the bot without SlotFlow branding; any other value is ignored (#216)." }
         visitorId: { type: string, pattern: "^[A-Za-z0-9_-]{16,64}$", description: Random browser id used by the funnel report }
         utm: { $ref: "#/components/schemas/Utm" }
     Utm:
@@ -1676,6 +1677,7 @@ components:
         position: { type: string }
         locale: { type: string }
         active: { type: boolean }
+        branding: { type: boolean, description: "False for agency white-label bots: the widget shows no \"Made with SlotFlow\" (#216)." }
     WidgetMessage:
       type: object
       required: [id, role, text, at]

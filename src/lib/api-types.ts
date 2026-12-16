@@ -1650,6 +1650,8 @@ export interface components {
             website?: string;
             profile?: components["schemas"]["InterviewProfile"];
             captcha: string;
+            /** @description Pilot code from an agency link (/create?agency=...). A valid code creates the bot without SlotFlow branding; any other value is ignored (#216). */
+            agencyCode?: string;
             /** @description Random browser id used by the funnel report */
             visitorId?: string;
             utm?: components["schemas"]["Utm"];
@@ -1722,6 +1724,8 @@ export interface components {
             position: string;
             locale: string;
             active: boolean;
+            /** @description False for agency white-label bots: the widget shows no "Made with SlotFlow" (#216). */
+            branding?: boolean;
         };
         WidgetMessage: {
             id: string;

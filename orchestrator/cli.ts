@@ -9,7 +9,7 @@
  *   npm run orchestrator -- graph                                   Mermaid source of the execution graph
  *
  * Settings (environment): GITHUB_REPO (owner/name), ORCH_BOT_TOKEN, ORCH_ALLOWED_CHAT_IDS (comma separated),
- * GEMINI_API_KEY or OPENAI_API_KEY for voice, ORCH_RUNS_DIR, ORCH_MAX_COST_USD, ORCH_MODEL, ORCH_SKIP_E2E (1 = skip the browser suite, shown as SKIPPED).
+ * GEMINI_API_KEY or OPENAI_API_KEY for voice, ORCH_RUNS_DIR, ORCH_MAX_COST_USD, ORCH_MAX_TOKENS, ORCH_MODEL, ORCH_SKIP_E2E (1 = skip the browser suite, shown as SKIPPED).
  */
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -23,7 +23,7 @@ import type { Deps } from "./nodes";
 import { geminiTranscriber, handlePhoneUpdate, TelegramTransport, whisperTranscriber } from "./phone";
 import { approve, resumeRun, startRun } from "./run";
 import { RunStore } from "./store";
-import { DEFAULT_BUDGET } from "./types";
+import { budgetFromEnv } from "./types";
 
 const root = resolve(__dirname, "..");
 const store = new RunStore(process.env.ORCH_RUNS_DIR ?? resolve(root, "orchestrator/runs"));
@@ -43,7 +43,7 @@ function deps(): Deps {
     repo: repoName(),
     git: new GitCli(root),
     checks: new ShellChecks(),
-    budget: { ...DEFAULT_BUDGET, maxCostUsd: Number(process.env.ORCH_MAX_COST_USD ?? DEFAULT_BUDGET.maxCostUsd) },
+    budget: budgetFromEnv(),
     skipE2e: process.env.ORCH_SKIP_E2E === "1",
   };
 }

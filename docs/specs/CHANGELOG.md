@@ -25,3 +25,4 @@ Rules: **patch** for a clarification that changes no promise, **minor** for a ne
 | ARCHITECTURE | 1.0.0 | 2026-12-12 | #165 | Baseline when versioning started | `51f9d1d16861cf07` |
 | OpenAPI | 1.0.0 | 2026-12-12 | #165 | Baseline when versioning started (the file said 0.1.0 before) | `d9d6a6e13d2ecc0b` |
 | OpenAPI | 1.1.0 | 2026-12-15 | #199 | New GET /api/serving: Service readiness that ignores the database, so a failover keeps replicas in rotation | `047b50aeff87222f` |
+| OpenAPI | 1.2.0 | 2026-12-15 | #216 | Agency white-label: optional `agencyCode` on POST /api/projects, `branding` on the widget config | `5204672f3a8237d4` |
