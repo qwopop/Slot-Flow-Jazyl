@@ -22,6 +22,7 @@ Rules: **patch** for a clarification that changes no promise, **minor** for a ne
 | PRD | 1.1.1 | 2026-12-15 | #70 | Correction: no client has paid for a pilot; evidence is 4 signed LOIs | `4c186f34b4fde417` |
 | PRD | 1.2.0 | 2026-12-15 | #68 | Agency white-label widened to the creation page and dashboard (agencies' answer) | `4861471e841eb19d` |
 | PRD | 1.3.0 | 2026-12-15 | #69 | Track A with ConvertLabs (TrustMRR) as the reference; starting niche named | `499bbf3dcee9831e` |
+| PRD | 1.4.0 | 2026-12-16 | #247 | White-label (#216) and agency plan (#237) moved from planned to built; sign-off link still planned | `a174a933ced025ec` |
 | ARCHITECTURE | 1.0.0 | 2026-12-12 | #165 | Baseline when versioning started | `51f9d1d16861cf07` |
 | OpenAPI | 1.0.0 | 2026-12-12 | #165 | Baseline when versioning started (the file said 0.1.0 before) | `d9d6a6e13d2ecc0b` |
 | OpenAPI | 1.1.0 | 2026-12-15 | #199 | New GET /api/serving: Service readiness that ignores the database, so a failover keeps replicas in rotation | `047b50aeff87222f` |
