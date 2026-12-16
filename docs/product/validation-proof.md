@@ -41,7 +41,7 @@ Together: 9-21 client accounts; 196,000-459,000 ₸ a month at the letters' pric
 
 ## 2. Fake-door pricing
 
-The landing page shows plans with prices. A click on a paid plan is stored as `pricing_click` with the plan and the UTM source, and opens a form that stores the visitor's contact in `pilot_requests`: a high-intent action, not a newsletter signup. No payment is taken. Details and privacy rules: [`funnel.md`](funnel.md).
+The landing page shows plans with prices: Pro 9,900 ₸ and Business 24,900 ₸ per business, and since 16 Dec a full-width **Agency** row at 15,000 ₸ per client account (#237, PR #238). A click on a paid plan is stored as `pricing_click` with the plan and the UTM source, and opens a form that stores the visitor's contact in `pilot_requests`: a high-intent action, not a newsletter signup. No payment is taken. Details and privacy rules: [`funnel.md`](funnel.md).
 
 **Results:** to be filled from the production database by whoever has access:
 
@@ -49,12 +49,16 @@ The landing page shows plans with prices. A click on a paid plan is stored as `p
 DATABASE_URL=<prod> npm run funnel:report -- --days 30
 ```
 
-| Since | Landing views | Paid-plan clicks (visitors) | Pilot requests | Click rate | Request rate |
-|---|---|---|---|---|---|
-| | | | | | |
+| Since | Plan | Landing views | Paid-plan clicks (visitors) | Pilot requests | Click rate | Request rate |
+|---|---|---|---|---|---|---|
+| | Pro | | | | | |
+| | Business | | | | | |
+| | Agency (from 16 Dec) | | | | | |
+
+Agency clicks only count from 16 Dec, when the row went live, so compare its rate against the landing views since then, not over the whole 30 days.
 
 Until this table is filled, this method is implemented but not yet evidence.
 
 ## Pricing decision
 
-The interviews moved the price from the fake-door test values (Pro 9,900 ₸, Business 24,900 ₸ a month per business) to **15,000 ₸ per client account per month, sold to the agency** (office hours, PRD 1.2.0). 15,000 ₸ is the median price the interviewees stated; the four LOI prices run from 8,000 to 30,000 ₸ (median 22,500 ₸), so it is a cautious starting price for the pilots to confirm. The landing page still shows the old test values until the agency plan ships (CEO review, item 1 of approach A).
+The interviews moved the price from the fake-door test values (Pro 9,900 ₸, Business 24,900 ₸ a month per business) to **15,000 ₸ per client account per month, sold to the agency** (office hours, PRD 1.2.0). 15,000 ₸ is the median price the interviewees stated; the four LOI prices run from 8,000 to 30,000 ₸ (median 22,500 ₸), so it is a cautious starting price for the pilots to confirm. Since 16 Dec the landing page also shows the agency price (#237). Pro and Business stay as they were, so the fake door can compare agency intent against the per-business plans.
