@@ -91,13 +91,18 @@ export const en = {
     ctaCreate: "Create a free bot",
     ctaDemo: "Try the demo",
     chatgptLink: "Have ChatGPT or Claude? It can build the bot for you →",
+    chatPreviewBot: "Hello! Professional cleaning is 25,000 ₸ and takes about an hour. Tomorrow I have 10:00 and 15:30 free — which suits you?",
+    strip: [
+      { title: "Instant replies", text: "Answers in seconds, any hour" },
+      { title: "More booked appointments", text: "Slots go straight into your calendar" },
+      { title: "Always available", text: "Nights, weekends and holidays" },
+    ],
     // Night conversations above the skyline (left, centre, right), each in its own language.
     chats: [
       { lang: "en", q: "Any time tomorrow?", a: "Yes, 11:00 or 15:30" },
       { lang: "kk", q: "Ертең ашықсыздар ма?", a: "Иә, сағат 9:00-ден" },
       { lang: "ru", q: "Машина не заводится", a: "Приезжайте к 9:00" },
     ],
-    hours: { label: "One day of incoming messages", night: "20:00 to 09:00: about a third of customers write now, and nobody is at work", day: "09:00 to 20:00: you are at work" },
   },
   counters: {
     title: "Bots gave",
@@ -274,6 +279,7 @@ export const en = {
     title: "A customer is writing to you right now",
     subtitle: "Let them get an answer in seconds — even if you're asleep.",
     cta: "Launch bot",
+    screenshotAlt: "SlotFlow dashboard: dialogs, leads and the test chat",
   },
   create: {
     interview: {

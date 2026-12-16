@@ -12,6 +12,9 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 ### Changed
 - **Faster bot replies under load:** the worker now keeps up to `WORKER_CONCURRENCY` jobs (default 8) running and starts the next one as soon as a slot frees, instead of waiting for a whole batch. In the local 25K load test, bot reply p95 fell from 16 s to 4 s with the same load (#42).
 
+### Fixed
+- **Landing page below the first screen:** back to the version the product owner approved, with the three cards, the night counter card, the full niche grid, the free-plan block and the dashboard preview in the final call to action. A landing redesign that had not been approved reached the live site with the last deploy; it is taken out, including its heading font and site-wide style changes, and kept on its own branch. The new night-skyline first screen stays (#259).
+
 ## 2026-12-15
 
 ### Added
