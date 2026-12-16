@@ -11,12 +11,12 @@ Owner or administrator of a small business in Kazakhstan or the CIS that sells b
 The landing page stores UTM parameters and carries them through bot creation (#39). Give every channel and batch its own link, so `npm run funnel:report` splits the numbers per source:
 
 ```
-<LANDING_URL>/ru?utm_source=instagram_dm&utm_medium=outreach&utm_campaign=batch1
-<LANDING_URL>/kk?utm_source=whatsapp&utm_medium=outreach&utm_campaign=batch1
-<LANDING_URL>/en?utm_source=email&utm_medium=outreach&utm_campaign=batch1
+https://slotflow.kz/ru?utm_source=instagram_dm&utm_medium=outreach&utm_campaign=batch1
+https://slotflow.kz/kk?utm_source=whatsapp&utm_medium=outreach&utm_campaign=batch1
+https://slotflow.kz/en?utm_source=email&utm_medium=outreach&utm_campaign=batch1
 ```
 
-Replace `<LANDING_URL>` with the deployed address (blocked on the deployment issues #43 and #44; until then the link cannot be used).
+The domain is live: `slotflow.kz` redirects to `app.slotflow.kz` and keeps the UTM parameters (checked 16 Dec 2026), so these links can be sent as they are. Change `batch1` for each new batch.
 
 ## Message drafts (to be checked by a native speaker before sending)
 
