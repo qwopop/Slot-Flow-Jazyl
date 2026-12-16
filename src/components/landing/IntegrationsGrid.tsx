@@ -14,7 +14,7 @@ export function IntegrationsGrid({ items, availableLabel, soonLabel }: { items: 
   const cur = items[open] ?? items[0];
   return (
     <div>
-      <ul className="flex flex-wrap justify-center gap-2.5">
+      <ul className="flex flex-wrap gap-2.5">
         {items.map((it, i) => (
           <li key={it.name}>
             <button
@@ -32,7 +32,7 @@ export function IntegrationsGrid({ items, availableLabel, soonLabel }: { items: 
         ))}
       </ul>
       {cur && (
-        <div className="card mx-auto mt-6 flex min-h-24 max-w-2xl flex-col justify-center gap-1 p-5 text-center" role="status">
+        <div className="mt-6 flex min-h-24 max-w-2xl flex-col justify-center gap-1 border-l-2 border-brand pl-5" role="status">
           <p className="font-medium">
             {cur.name}
             <span className={`ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-medium ${cur.status === "available" ? "bg-brand-soft text-brand" : "bg-amber-50 text-amber-700"}`}>
