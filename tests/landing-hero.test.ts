@@ -93,3 +93,30 @@ describe("header frame (#257)", () => {
     expect(html).toContain("container-x");
   });
 });
+
+describe("below the first screen: the page as it was before the landing redesign (#259)", () => {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+
+  it.each(locales)("%s: the three icon cards, then the night counter, then the live demo; no 24-hour bar", async (lang) => {
+    const t = getDict(lang);
+    const html = renderToStaticMarkup((await Landing({ params: Promise.resolve({ lang }) } as never)) as ReactElement);
+    const heroEnd = html.indexOf("</section>", html.indexOf('class="sf-hero'));
+    expect(heroEnd).toBeGreaterThan(-1);
+    expect(t.hero.strip).toHaveLength(3);
+    const cards = t.hero.strip.map((s) => html.indexOf(`>${esc(s.title)}<`, heroEnd));
+    expect(cards.every((i) => i > heroEnd)).toBe(true);
+    expect([...cards].sort((a, b) => a - b)).toEqual(cards);
+    const counter = html.indexOf(`>${esc(t.counters.title)}<`, heroEnd);
+    expect(counter).toBeGreaterThan(cards[2]);
+    expect(html.indexOf('id="demo"')).toBeGreaterThan(counter);
+    expect(html).not.toContain("sf-hour");
+    expect("hours" in t.hero).toBe(false);
+  });
+
+  it("the final call to action shows the dashboard preview again", async () => {
+    const t = getDict("en");
+    const html = renderToStaticMarkup((await Landing({ params: Promise.resolve({ lang: "en" }) } as never)) as ReactElement);
+    expect(html).toContain(`role="img" aria-label="${esc(t.finalCta.screenshotAlt)}"`);
+    expect(html).toContain(esc(t.hero.chatPreviewBot));
+  });
+});

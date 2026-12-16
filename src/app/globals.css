@@ -8,12 +8,10 @@
   --color-brand: #0e7c66;
   --color-brand-dark: #0a5d4d;
   --color-brand-soft: #e3f4ef;
-  --color-night: #092d26;
   --color-accent: #f59e0b;
   --color-danger: #dc2626;
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-  --font-display: var(--font-geologica), var(--font-sans);
-  --radius-card: 1rem;
+  --radius-card: 1.25rem;
 }
 
 html {
@@ -43,6 +41,13 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* The hero entrance is a one-time reveal; keep it visible even with reduced motion. */
+  .sf-word > span {
+    animation-duration: 0.95s !important;
+  }
+  .sf-soft-in {
+    animation-duration: 0.9s !important;
+  }
 }
 
 @utility container-x {
@@ -55,7 +60,7 @@ body {
     @apply rounded-3xl border border-line/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-16px_rgba(15,23,42,0.12)];
   }
 @utility btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50;
   }
 @utility btn-primary {
     @apply btn bg-brand text-white hover:bg-brand-dark;
@@ -82,7 +87,7 @@ body {
     @apply text-sm font-medium text-brand;
   }
 @utility h2 {
-    @apply text-balance font-display text-3xl font-semibold leading-[1.12] tracking-[-0.025em] sm:text-[2.75rem];
+    @apply text-balance text-3xl font-semibold tracking-[-0.03em] sm:text-4xl;
   }
 @utility chip {
     @apply inline-flex items-center rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-muted;
@@ -187,7 +192,15 @@ body {
   background-size: 160px 160px;
 }
 
-/* One-time entrance for the hero. */
+/* Hero text reveal: each word rises out of a mask, then the rest fades in. */
+@keyframes sf-rise {
+  from {
+    transform: translateY(112%);
+  }
+  to {
+    transform: none;
+  }
+}
 @keyframes sf-soft-in {
   from {
     opacity: 0;
@@ -206,9 +219,17 @@ body {
     transform: none;
   }
 }
-/* The day strip fills in from midnight. */
-.sf-hour {
-  animation: sf-soft-in 0.5s ease both;
+.sf-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding: 0.1em 0.04em 0.16em;
+  margin: -0.1em -0.04em -0.16em;
+}
+.sf-word > span {
+  display: inline-block;
+  will-change: transform;
+  animation: sf-rise 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: var(--d, 0s);
 }
 .sf-soft-in {

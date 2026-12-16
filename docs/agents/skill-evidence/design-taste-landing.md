@@ -1,5 +1,7 @@
 # design-taste-frontend on the landing page (#254)
 
+> **Status (2026-12-16):** this redesign (PR #255, follow-up #256) was taken off `main` at the product owner's request (#259). Below the new first screen (#257) the landing page is back to its earlier version. The redesign is kept on the branches `feature/landing-redesign` and `fix/kk-hero-lines`; the audit and screenshots below still show how the skill was used.
+
 ## Design read
 B2B landing for small-business owners in Kazakhstan, mostly on phones: plain and trustworthy, built around the product's one claim (it answers at night). Existing brand green and logo kept.
 
