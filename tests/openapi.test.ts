@@ -18,12 +18,18 @@ import { handleTelegramWebhook } from "@/server/channels/telegram-service";
 import { closeSql, sql } from "@/server/db";
 import { freeSlots } from "@/server/engine/booking";
 import { getProject } from "@/server/projects";
-import { HttpError } from "@/server/http";
+import { handle } from "@/server/http";
 import { V1_ROUTES } from "@/server/v1-routes";
 import { captureTelegram, drain, makeProject, resetDb, tgUpdate } from "./helpers";
 
 afterAll(closeSql);
 beforeEach(resetDb);
+
+type TestProject = NonNullable<Awaited<ReturnType<typeof getProject>>>;
+
+async function adminResponse(req: Request, p: TestProject, path: string[]) {
+  return handle(async () => await dispatchAdmin(req, p, path) as Response)();
+}
 
 const SPEC_PATH = join(process.cwd(), "docs/specs/openapi.yaml");
 const spec = parse(readFileSync(SPEC_PATH, "utf8")) as { paths: Record<string, Record<string, unknown>>; components: { schemas: Record<string, unknown> } };
@@ -244,12 +250,12 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
 
   it("paginates dashboard conversation messages and rejects invalid cursors (#290, #310)", async () => {
     const { p, conversationId } = await owner();
-    const legacy = await dispatchAdmin(new Request(`http://x/api/admin/conversations/${conversationId}`), p, ["conversations", conversationId]);
+    const legacy = await adminResponse(new Request(`http://x/api/admin/conversations/${conversationId}`), p, ["conversations", conversationId]);
     expect(legacy.status).toBe(200);
     const legacyBody = await legacy.json();
     expect(legacyBody.messages).toEqual(expect.any(Array));
     expect(legacyBody).not.toHaveProperty("messages_next_cursor");
-    const first = await dispatchAdmin(
+    const first = await adminResponse(
       new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=1`),
       p,
       ["conversations", conversationId],
@@ -259,7 +265,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     expect(firstBody.messages.length).toBeLessThanOrEqual(1);
     expect(firstBody).toHaveProperty("messages_next_cursor");
     if (firstBody.messages_next_cursor) {
-      const second = await dispatchAdmin(
+      const second = await adminResponse(
         new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=1&message_cursor=${encodeURIComponent(firstBody.messages_next_cursor)}`),
         p,
         ["conversations", conversationId],
@@ -270,7 +276,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
       const firstIds = new Set(firstBody.messages.map((m: { id: string }) => m.id));
       expect(secondBody.messages.every((m: { id: string }) => !firstIds.has(m.id))).toBe(true);
     }
-    const invalid = await dispatchAdmin(
+    const invalid = await adminResponse(
       new Request(`http://x/api/admin/conversations/${conversationId}?message_cursor=not-a-valid-cursor`),
       p,
       ["conversations", conversationId],
@@ -289,10 +295,10 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
       (${p.id}, ${conversationId}, 'in', 'customer', 'text', 'tie C', ${timestamp}),
       (${p.id}, ${conversationId}, 'out', 'bot', 'text', 'tie D', ${timestamp})`;
     const expected = (await sql`SELECT id FROM messages WHERE conversation_id = ${conversationId} ORDER BY created_at, id`).map((m) => m.id);
-    const first = await (await dispatchAdmin(new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=2`), p, ["conversations", conversationId])).json();
+    const first = await (await adminResponse(new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=2`), p, ["conversations", conversationId])).json();
     expect(first.messages.map((m: { id: string }) => m.id)).toEqual(expected.slice(2));
     expect(first.messages_next_cursor).toEqual(expect.any(String));
-    const second = await (await dispatchAdmin(new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=2&message_cursor=${encodeURIComponent(first.messages_next_cursor)}`), p, ["conversations", conversationId])).json();
+    const second = await (await adminResponse(new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=2&message_cursor=${encodeURIComponent(first.messages_next_cursor)}`), p, ["conversations", conversationId])).json();
     expect(second.messages.map((m: { id: string }) => m.id)).toEqual(expected.slice(0, 2));
     expect(second.messages_next_cursor).toBeNull();
     expect([...second.messages, ...first.messages].map((m: { id: string }) => m.id)).toEqual(expected);
@@ -316,7 +322,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
       const query = cursor
         ? `message_limit=100&message_cursor=${encodeURIComponent(cursor)}`
         : "message_limit=100";
-      const response = await dispatchAdmin(
+      const response = await adminResponse(
         new Request(`http://x/api/admin/conversations/${conversationId}?${query}`),
         p,
         ["conversations", conversationId],
@@ -337,12 +343,12 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
 
   it("rejects message cursors reused across projects and conversations (#309)", async () => {
     const firstOwner = await owner();
-    const firstPage = await dispatchAdmin(new Request(`http://x/api/admin/conversations/${firstOwner.conversationId}?message_limit=1`), firstOwner.p, ["conversations", firstOwner.conversationId]);
+    const firstPage = await adminResponse(new Request(`http://x/api/admin/conversations/${firstOwner.conversationId}?message_limit=1`), firstOwner.p, ["conversations", firstOwner.conversationId]);
     const cursor = (await firstPage.json()).messages_next_cursor as string;
     expect(cursor).toEqual(expect.any(String));
 
     const secondOwner = await owner();
-    const crossProject = await dispatchAdmin(new Request(`http://x/api/admin/conversations/${secondOwner.conversationId}?message_limit=1&message_cursor=${encodeURIComponent(cursor)}`), secondOwner.p, ["conversations", secondOwner.conversationId]);
+    const crossProject = await adminResponse(new Request(`http://x/api/admin/conversations/${secondOwner.conversationId}?message_limit=1&message_cursor=${encodeURIComponent(cursor)}`), secondOwner.p, ["conversations", secondOwner.conversationId]);
     expect(crossProject.status).toBe(400);
     expect(await crossProject.json()).toMatchObject({ error: "invalid_cursor" });
 
@@ -350,7 +356,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     await drain();
     const [other] = await sql`SELECT id FROM conversations WHERE project_id = ${firstOwner.p.id} AND id <> ${firstOwner.conversationId} LIMIT 1`;
     expect(other).toBeTruthy();
-    const crossConversation = await dispatchAdmin(new Request(`http://x/api/admin/conversations/${other.id}?message_limit=1&message_cursor=${encodeURIComponent(cursor)}`), firstOwner.p, ["conversations", other.id]);
+    const crossConversation = await adminResponse(new Request(`http://x/api/admin/conversations/${other.id}?message_limit=1&message_cursor=${encodeURIComponent(cursor)}`), firstOwner.p, ["conversations", other.id]);
     expect(crossConversation.status).toBe(400);
     expect(await crossConversation.json()).toMatchObject({ error: "invalid_cursor" });
   });
@@ -358,39 +364,39 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
   it("dashboard analytics and conversation queries reject invalid parameters (#291)", async () => {
     const { p } = await owner();
     for (const days of ["abc", "0", "91", "1.5", "-1"]) {
-      const res = await dispatchAdmin(new Request(`http://x/api/admin/analytics?days=${days}`), p, ["analytics"]);
+      const res = await adminResponse(new Request(`http://x/api/admin/analytics?days=${days}`), p, ["analytics"]);
       expect(res.status, days).toBe(400);
       expect(await res.json()).toMatchObject({ error: "invalid_input" });
     }
-    const analytics = await dispatchAdmin(new Request("http://x/api/admin/analytics"), p, ["analytics"]);
+    const analytics = await adminResponse(new Request("http://x/api/admin/analytics"), p, ["analytics"]);
     expect(analytics.status).toBe(200);
     for (const filter of ["unknown", "HUMAN", "archived"]) {
-      const res = await dispatchAdmin(new Request(`http://x/api/admin/conversations?filter=${filter}`), p, ["conversations"]);
+      const res = await adminResponse(new Request(`http://x/api/admin/conversations?filter=${filter}`), p, ["conversations"]);
       expect(res.status, filter).toBe(400);
       expect(await res.json()).toMatchObject({ error: "invalid_input" });
     }
     const longSearch = "x".repeat(201);
-    const oversized = await dispatchAdmin(new Request(`http://x/api/admin/conversations?q=${longSearch}`), p, ["conversations"]);
+    const oversized = await adminResponse(new Request(`http://x/api/admin/conversations?q=${longSearch}`), p, ["conversations"]);
     expect(oversized.status).toBe(400);
-    const valid = await dispatchAdmin(new Request("http://x/api/admin/conversations?filter=human&q=ana"), p, ["conversations"]);
+    const valid = await adminResponse(new Request("http://x/api/admin/conversations?filter=human&q=ana"), p, ["conversations"]);
     expect(valid.status).toBe(200);
   });
 
   it("accepts analytics and conversation query boundary values (#311, #312)", async () => {
     const { p } = await owner();
     for (const days of ["1", "90"]) {
-      const res = await dispatchAdmin(new Request(`http://x/api/admin/analytics?days=${days}`), p, ["analytics"]);
+      const res = await adminResponse(new Request(`http://x/api/admin/analytics?days=${days}`), p, ["analytics"]);
       expect(res.status, days).toBe(200);
     }
-    expect((await dispatchAdmin(new Request("http://x/api/admin/analytics"), p, ["analytics"])).status).toBe(200);
+    expect((await adminResponse(new Request("http://x/api/admin/analytics"), p, ["analytics"])).status).toBe(200);
 
     for (const filter of ["all", "human", "leads", "unread", "test"]) {
-      const res = await dispatchAdmin(new Request(`http://x/api/admin/conversations?filter=${filter}`), p, ["conversations"]);
+      const res = await adminResponse(new Request(`http://x/api/admin/conversations?filter=${filter}`), p, ["conversations"]);
       expect(res.status, filter).toBe(200);
     }
-    const maxSearch = await dispatchAdmin(new Request(`http://x/api/admin/conversations?q=${"x".repeat(200)}`), p, ["conversations"]);
+    const maxSearch = await adminResponse(new Request(`http://x/api/admin/conversations?q=${"x".repeat(200)}`), p, ["conversations"]);
     expect(maxSearch.status).toBe(200);
-    const tooLong = await dispatchAdmin(new Request(`http://x/api/admin/conversations?q=${"x".repeat(201)}`), p, ["conversations"]);
+    const tooLong = await adminResponse(new Request(`http://x/api/admin/conversations?q=${"x".repeat(201)}`), p, ["conversations"]);
     expect(tooLong.status).toBe(400);
     expect(await tooLong.json()).toMatchObject({ error: "invalid_input" });
   });
@@ -398,7 +404,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
   it("rejects unknown fields on representative POST, PUT and PATCH dashboard writes (#313)", async () => {
     const { p } = await owner();
     const [lead] = await sql`SELECT id, status FROM leads WHERE project_id = ${p.id} LIMIT 1`;
-    const patch = await dispatchAdmin(new Request(`http://x/api/admin/leads/${lead.id}`, {
+    const patch = await adminResponse(new Request(`http://x/api/admin/leads/${lead.id}`, {
       method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "won", unexpected: true }),
     }), p, ["leads", lead.id]);
     expect(patch.status).toBe(400);
@@ -406,14 +412,14 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     const [after] = await sql`SELECT status FROM leads WHERE id = ${lead.id} AND project_id = ${p.id}`;
     expect(after.status).toBe(lead.status);
 
-    const put = await dispatchAdmin(new Request("http://x/api/admin/faq", {
+    const put = await adminResponse(new Request("http://x/api/admin/faq", {
       method: "PUT", headers: { "content-type": "application/json" },
       body: JSON.stringify([{ question: "Hours?", answer: "9 to 6", unexpected: true }]),
     }), p, ["faq"]);
     expect(put.status).toBe(400);
     expect(await put.json()).toMatchObject({ error: "invalid_input" });
 
-    const post = await dispatchAdmin(new Request("http://x/api/admin/integrations/tools", {
+    const post = await adminResponse(new Request("http://x/api/admin/integrations/tools", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: "lookup_tool", description: "A valid description", url: "https://example.com/hook", method: "POST", unexpected: true }),
     }), p, ["integrations", "tools"]);
@@ -473,10 +479,9 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
       headers: { "content-type": "application/json" },
       body: "{not-json",
     });
-    await expect(dispatchAdmin(req, p, ["leads", String(lead.id)])).rejects.toMatchObject({
-      status: 400,
-      code: "invalid_json",
-    } satisfies Partial<HttpError>);
+    const response = await adminResponse(req, p, ["leads", String(lead.id)]);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "invalid_json" });
     const [after] = await sql`SELECT status FROM leads WHERE id = ${lead.id} AND project_id = ${p.id}`;
     expect(after.status).toBe(lead.status);
   });
@@ -486,7 +491,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     const [lead] = await sql`SELECT id, status FROM leads WHERE project_id = ${p.id} LIMIT 1`;
     expect(lead).toBeTruthy();
     for (const payload of [{}, { unexpected: true }]) {
-      const res = await dispatchAdmin(
+      const res = await adminResponse(
         new Request(`http://x/api/admin/leads/${lead.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }),
         p,
         ["leads", String(lead.id)],
@@ -499,7 +504,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
 
   it("the widget endpoint returns the documented settings", async () => {
     const { p } = await owner();
-    const res = await dispatchAdmin(new Request("http://x/api/admin/channels/web", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) }), p, ["channels", "web"]);
+    const res = await adminResponse(new Request("http://x/api/admin/channels/web", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) }), p, ["channels", "web"]);
     const key = (await res.json()).public_key as string;
     expect(key).toBeTruthy();
     const widget = await widgetGet(new Request(`http://x/api/widget/${key}`), { params: Promise.resolve({ key }) });
@@ -515,7 +520,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     await sql`INSERT INTO webhooks (project_id, url, secret) VALUES (${p.id}, 'https://example.com/hook', 'sig')`;
     await sql`INSERT INTO custom_tools (project_id, name, description, url) VALUES (${p.id}, 'stock', 'Check stock', 'https://example.com/stock')`;
     await sql`INSERT INTO unanswered_questions (project_id, question) VALUES (${p.id}, 'Do you do weddings?')`;
-    await dispatchAdmin(new Request("http://x/api/admin/channels/web", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), p, ["channels", "web"]);
+    await adminResponse(new Request("http://x/api/admin/channels/web", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), p, ["channels", "web"]);
     const [msg] = await sql`SELECT id FROM messages WHERE project_id = ${p.id} AND direction = 'out' LIMIT 1`;
 
     const gets = ADMIN_ROUTE_KEYS.filter((k) => k.startsWith("GET ") && !/\/export(\.csv)?$/.test(k)); // file downloads, not JSON
@@ -529,7 +534,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
       expect(JSON.stringify(documented), `${key} is still an untyped object`).not.toBe('{"type":"object","additionalProperties":true}');
       const id = route.startsWith("messages") ? String(msg.id) : conversationId;
       const path = route.replace(":id", id);
-      const res = await dispatchAdmin(new Request(`http://x/api/admin/${path}`), p, path.split("/"));
+      const res = await adminResponse(new Request(`http://x/api/admin/${path}`), p, path.split("/"));
       expect(res.status, key).toBe(200);
       const body = await res.json();
       const pointer = "spec#/paths/" + specPath.replace(/~/g, "~0").replace(/\//g, "~1") + "/get/responses/200/content/application~1json/schema";
