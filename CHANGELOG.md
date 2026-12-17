@@ -4,6 +4,9 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 
 ## 2026-12-17
 
+### Fixed
+- **Website chat on a local test page:** the chat now opens when the page that embeds it is opened as a file on the owner's computer (`file:///...`), which is how most owners first try the embed code. Before, the button appeared but the panel said "refused to connect". Every other page still cannot be framed by other sites (#350).
+
 ### Added
 - **Back to top:** the footer of the public pages, the landing page included, ends with a "Back to top" link (English, Kazakh, Russian) that scrolls smoothly to the top, for visitors reading the long landing page on a phone. Requested from a phone message three times (#286, #287) and shipped under #294.
 - **Bot reply time in analytics:** two new tiles show the median and 90th percentile time from a customer message to the bot's reply. A message counts only when the bot answered first, not with a follow-up, and within 24 hours, so replies the owner sent from the messenger app do not stretch the figures. The existing median response time is unchanged (#280).
