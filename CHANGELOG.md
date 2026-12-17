@@ -5,6 +5,7 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 ## 2026-12-17
 
 ### Added
+- **Back to top:** the footer of the public pages, the landing page included, ends with a "Back to top" link (English, Kazakh, Russian) that scrolls smoothly to the top, for visitors reading the long landing page on a phone. Requested from a phone message three times (#286, #287) and shipped under #294.
 - **Bot reply time in analytics:** two new tiles show the median and 90th percentile time from a customer message to the bot's reply. A message counts only when the bot answered first, not with a follow-up, and within 24 hours, so replies the owner sent from the messenger app do not stretch the figures. The existing median response time is unchanged (#280).
 - **Help text on every analytics tile:** each figure says what it counts and over which period, as a tooltip on hover, as a caption when the tile has keyboard focus, and to screen readers, in English, Kazakh and Russian (#281).
 

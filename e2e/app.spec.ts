@@ -178,6 +178,19 @@ test.describe("public site", () => {
     });
   }
 
+  for (const [lang, label] of [["en", "Back to top"], ["kk", "Жоғарыға оралу"], ["ru", "Наверх"]] as const) {
+    test(`the footer "back to top" link scrolls the landing page to the top in ${lang} (#294)`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/${lang}`);
+      const link = page.locator("footer").getByRole("link", { name: label, exact: true });
+      await link.scrollIntoViewIfNeeded();
+      await expect(link).toBeVisible();
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await link.click();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    });
+  }
+
   test("health endpoint answers", async ({ request }) => {
     const res = await request.get("/api/health");
     expect(res.ok()).toBe(true);

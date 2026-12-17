@@ -83,3 +83,24 @@ Still open, unchanged: cluster load tiers 50K-100K (#55), a real orchestrator ru
 **Done today:** load-test workflow retries transient AKS errors (#265, PR #266) and prints the generator log (#268); the 1K, 5K and 10K cluster runs are in `REPORT.md` (#55); four real orchestrator runs with traces and the measured **$8.30 per shipped feature** (#61; PR #271 from the orchestrator awaits human approval); deck slides 9 and 10 updated and the PDF rebuilt (#79).
 
 **Not done, and recorded as not done where it is claimed:** cluster tiers 25K-100K (25K failed four times: the generator pod is evicted for memory, no node can be added under the 6 vCPU quota; see `docs/load-testing/REPORT.md`), phone-to-dev and phone alerts (#62, #52, need the team's Telegram bot and phone), feedback-to-ship cycles 2-3 (#77), 20 external users (#75), outreach and concierge pilot (#73, #72), Cloudflare WAF (#53), Terraform plan variables (#44), branch protection (#31). Uploading `github-link.txt` to Moodle is the team's.
+
+## Re-run on 17 December, 12:40 UTC (#341)
+
+After the merges of 17 December (PRs #295, #327, #330-#334), against `main` at `b73c972`.
+
+| Check | Result | How |
+|---|---|---|
+| gitleaks, project config | **clean**: 338 commits on all branches | gitleaks v8.21.2, same command as above |
+| gitleaks, default rules only | **clean** | same, without `-c` |
+| `.env` files ever committed | **none**: only `.env.example` | same `git log` check |
+| Issues without a label | **0 of 162** after labeling #106 (`feature`, `product`, `accessibility`) | GitHub API, every issue |
+| Merged PRs linked to a labeled issue | **106 of 106** after the relinks below; 7 were unlinked before | GitHub API, every closed PR with `merged_at` |
+| Local test run | 51 files, **503 tests passed**; Playwright **35 passed** (with #294 and #336) | Postgres 16 + pgvector in a cloud container |
+
+**Relinked.** PRs #295, #327 and #334 closed 32 issues (#289-#325) that were deleted after the merge; GitHub answers 410 for each. New labeled issues record what they delivered and are closed as done: #337 (PR #295), #338 (PR #327), #339 (PR #334). PR #330 had no issue reference and now closes #340. PRs #331 and #332 now say `Refs #52`, and #333 says `Refs #56`; those issues already named them. Each PR description keeps its original text, with the link added at the end. **Do not delete issues** that a PR links to: the deleted issues are why this happened twice (#175, #177, #254 earlier).
+
+**Closed as superseded or duplicate.** #267 (shipped as #270 in PR #271), #272 and #274 (shipped as #280 and #281 in PR #282), and #286 and #287 (duplicates of #294; the same phone message was sent three times).
+
+**Fixed in this re-run.** The "Back to top" footer link (#294), which three phone-triggered runs had asked for and none had shipped, and a flaky E2E assertion that also matched the Next.js route announcer's `role="alert"` (#336).
+
+**Still open, unchanged:** PR #326 (#299, green, waiting for the human approval gate), cluster tiers 25K-100K (#276), phone alerts and the phone-alert game-day scenario (#52, #56), outreach, concierge pilot, external users, real unit economics and feedback cycles 2-3 (#72, #73, #75, #76, #77), Cloudflare WAF (#53), Terraform plan variables (#44), branch protection (#31). Uploading `github-link.txt` to Moodle is the team's.
