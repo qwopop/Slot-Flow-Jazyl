@@ -332,6 +332,7 @@ test.describe("owner dashboard", () => {
     await expect(loadMore).toBeEnabled();
     await loadMore.click();
     await expect(loadMore).toHaveAttribute("aria-busy", "true");
+    await expect(loadMore).toHaveAccessibleName("Loading conversations…");
     await expect(loadMore).toBeDisabled();
     await loadMore.evaluate((element) => (element as HTMLButtonElement).click());
     await expect(rows).toHaveCount(400, { timeout: 15_000 });
