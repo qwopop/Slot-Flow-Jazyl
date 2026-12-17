@@ -57,6 +57,21 @@ describe("OpenAPI contract: the document itself", () => {
     expect(ids.every(Boolean)).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  it("documents dashboard validation failures with reusable 400 error responses", () => {
+    const responses = (spec as unknown as { components: { responses: Record<string, unknown> } }).components.responses;
+    expect(responses.InvalidInput).toBeTruthy();
+    expect(responses.InvalidJson).toBeTruthy();
+    for (const [path, method] of [
+      ["/api/admin/analytics", "get"],
+      ["/api/admin/conversations", "get"],
+      ["/api/admin/bookings/log", "get"],
+      ["/api/admin/leads/{id}", "patch"],
+    ] as const) {
+      const operation = spec.paths[path]?.[method] as { responses?: Record<string, { $ref?: string }> } | undefined;
+      expect(operation?.responses?.["400"]?.$ref).toBe("#/components/responses/InvalidInput");
+    }
+  });
 });
 
 describe("OpenAPI contract: routes in code == routes in the spec (no drift)", () => {
