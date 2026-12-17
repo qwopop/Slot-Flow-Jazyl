@@ -198,7 +198,9 @@ async function listConversations(p: Project, url: URL) {
   const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
   const before = query.cursor ? decodeConversationCursor(query.cursor, p.id, query.filter, query.q) : null;
   const rows = await queryConversations(p, query, before, paginated ? query.limit + 1 : 200);
-  return paginated ? pageConversations(rows, p, query) : rows;
+  return paginated
+    ? pageConversations(rows as unknown as Array<Record<string, unknown> & { id: string; last_message_at: Date | string | null }>, p, query)
+    : rows;
 }
 
 function parseMessageQuery(url: URL): MessageQuery {
