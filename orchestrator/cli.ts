@@ -92,7 +92,7 @@ async function main() {
       const d = deps();
       const state = new PhoneState(process.env.ORCH_PHONE_STATE ?? resolve(root, "orchestrator/.phone-state.json"));
       const devUrl = devUrlFromOutput(process.env.ORCH_DEV_URL ?? "") ?? undefined;
-      const transcribe = process.env.GEMINI_API_KEY ? geminiTranscriber(process.env.GEMINI_API_KEY) : process.env.OPENAI_API_KEY ? whisperTranscriber(process.env.OPENAI_API_KEY) : async () => { throw new Error("voice needs GEMINI_API_KEY or OPENAI_API_KEY"); };
+      const transcribe = process.env.GEMINI_API_KEY ? geminiTranscriber(process.env.GEMINI_API_KEY, process.env.ORCH_STT_MODEL || undefined) : process.env.OPENAI_API_KEY ? whisperTranscriber(process.env.OPENAI_API_KEY) : async () => { throw new Error("voice needs GEMINI_API_KEY or OPENAI_API_KEY"); };
       console.log(`orchestrator bot listening for ${allowed.size} allowed chat(s), ${allowedUsers.size} allowed user(s) in groups`);
       for (;;) {
         try {

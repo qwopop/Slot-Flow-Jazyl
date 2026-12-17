@@ -757,7 +757,8 @@ describe("phone pipeline", () => {
     expect(b.claim("42:1")).toBe(false);
     expect(b.pending("42")).toBe("add an export");
     expect(b.busy).toBe(false);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    // Windows has no POSIX permission bits (stat reports 0o666), so the 0o600 check only holds on POSIX.
+    if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
   });
 
   it("the Telegram transport refuses unsafe file paths and big files, and never puts the token in an error", async () => {
@@ -786,6 +787,18 @@ describe("phone pipeline", () => {
     expect(seen!.body).toContain(Buffer.from("abc").toString("base64"));
     const bad = (async () => new Response("no", { status: 500 })) as unknown as typeof fetch;
     await expect(geminiTranscriber("k", "m", bad)(Buffer.from("a"), "audio/ogg")).rejects.toThrow(/500/);
+  });
+
+  it("the Gemini transcriber defaults to a model that answers fast and uses the one it is given (#328)", async () => {
+    const urls: string[] = [];
+    const f = (async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }));
+    }) as unknown as typeof fetch;
+    await geminiTranscriber("k", undefined, f)(Buffer.from("a"), "audio/ogg");
+    await geminiTranscriber("k", "my-model", f)(Buffer.from("a"), "audio/ogg");
+    expect(urls[0]).toContain("/models/gemini-3.1-flash-lite:generateContent");
+    expect(urls[1]).toContain("/models/my-model:generateContent");
   });
 });
 

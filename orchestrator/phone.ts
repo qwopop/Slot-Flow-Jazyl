@@ -155,8 +155,11 @@ export async function handlePhoneUpdate(u: TgUpdate, d: PhoneDeps): Promise<void
 
 type FetchFn = typeof fetch;
 
-/** Gemini transcribes the voice note (Telegram sends OGG/Opus). */
-export function geminiTranscriber(apiKey: string, model = "gemini-3.5-flash", f: FetchFn = fetch) {
+/**
+ * Gemini transcribes the voice note (Telegram sends OGG/Opus). The default is a lite model: on 17 December gemini-3.5-flash
+ * answered 503 after about 25 s, so the bot only showed a timeout (#328). `ORCH_STT_MODEL` picks another one.
+ */
+export function geminiTranscriber(apiKey: string, model = "gemini-3.1-flash-lite", f: FetchFn = fetch) {
   return async (buf: Buffer, mime: string): Promise<string> => {
     const res = await f(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
