@@ -178,6 +178,19 @@ test.describe("public site", () => {
     });
   }
 
+  for (const [lang, label] of [["en", "Back to top"], ["kk", "Жоғарыға оралу"], ["ru", "Наверх"]] as const) {
+    test(`the footer "back to top" link scrolls the landing page to the top in ${lang} (#294)`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/${lang}`);
+      const link = page.locator("footer").getByRole("link", { name: label, exact: true });
+      await link.scrollIntoViewIfNeeded();
+      await expect(link).toBeVisible();
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await link.click();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    });
+  }
+
   test("health endpoint answers", async ({ request }) => {
     const res = await request.get("/api/health");
     expect(res.ok()).toBe(true);
@@ -378,7 +391,8 @@ test.describe("owner dashboard", () => {
     await expect(loadMore).toHaveAccessibleName("Load more leads");
     await loadMore.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("alert")).toBeVisible();
+    // Next.js also renders a role="alert" route announcer; match only the dashboard's own error (#336).
+    await expect(page.getByRole("alert").filter({ hasText: "Something went wrong" })).toBeVisible();
     await expect(loadMore).toHaveAccessibleName("Try again");
     await loadMore.click();
     await expect(rows).toHaveCount(501, { timeout: 15_000 });
