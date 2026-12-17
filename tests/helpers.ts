@@ -6,7 +6,7 @@ import { createProject } from "@/server/projects";
 import { tick } from "@/worker/run";
 
 export async function resetDb() {
-  await sql`TRUNCATE projects, jobs, rate_limits, heartbeats, audit_log, funnel_events, pilot_requests RESTART IDENTITY CASCADE`;
+  await sql`TRUNCATE projects, jobs, rate_limits, heartbeats, audit_log, funnel_events, pilot_requests, oauth_clients RESTART IDENTITY CASCADE`;
 }
 
 interface Sent {

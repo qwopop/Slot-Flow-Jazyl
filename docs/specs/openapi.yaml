@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SlotFlow API
-  version: 1.6.0
+  version: 1.7.0
   summary: HTTP API of the SlotFlow AI sales assistant
   description: |
     Single source of truth for the HTTP API (course requirement "OpenAPI contract").
@@ -11,7 +11,9 @@ info:
 
     **Auth.** There are no accounts. A bot is managed with its secret admin token, sent as
     `Authorization: Bearer <token>` or `X-Admin-Token: <token>`. Webhooks are authenticated by the
-    channel provider's secret or signature header.
+    channel provider's secret or signature header. The MCP endpoint also accepts an OAuth 2.1 access token (#357):
+    clients discover it from the 401's `WWW-Authenticate` header, register themselves, and the owner approves on
+    `/oauth/authorize` with the admin token; that access token opens only `/api/mcp`.
 
     **Errors.** Failures are JSON `{ "error": "<code>", "message": "<text>" }` with an HTTP status.
     The dashboard API (`/api/admin/*`) read endpoints (`GET`) have typed responses, validated against real data in the tests; their write endpoints
@@ -27,6 +29,7 @@ tags:
   - { name: Widget, description: "Website chat widget (CORS-open, key in the path)" }
   - { name: Webhooks, description: "Inbound provider webhooks (Telegram, WhatsApp, Meta, notification bot)" }
   - { name: MCP, description: "Model Context Protocol endpoint for ChatGPT / Claude connectors" }
+  - { name: OAuth, description: "OAuth 2.1 for the MCP connector (#357): discovery is also served at /.well-known/oauth-protected-resource[/api/mcp] and /.well-known/oauth-authorization-server; the consent page is /oauth/authorize" }
 paths:
   /api/health:
     get:
@@ -380,7 +383,8 @@ paths:
       tags: [MCP]
       summary: JSON-RPC 2.0 endpoint (MCP) for ChatGPT / Claude connectors; a batch of up to 20 messages
       operationId: mcpRpc
-      security: [{ adminBearer: [] }, { adminHeader: [] }]
+      description: "Bearer: an OAuth access token (from /api/oauth/token) or the admin token. A 401 carries `WWW-Authenticate: Bearer resource_metadata=\"<APP_URL>/.well-known/oauth-protected-resource/api/mcp\"`."
+      security: [{ mcpOAuth: [mcp] }, { adminBearer: [] }, { adminHeader: [] }]
       requestBody: { required: true, content: { application/json: { schema: { oneOf: [{ type: object }, { type: array, items: { type: object }, maxItems: 20 }] } } } }
       responses:
         "200": { description: JSON-RPC response (single or batch), content: { application/json: { schema: { oneOf: [{ type: object }, { type: array, items: { type: object } }] } } } }
@@ -394,6 +398,121 @@ paths:
       operationId: mcpGet
       responses:
         "405": { description: Method not allowed, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/oauth/protected-resource:
+    get:
+      tags: [OAuth]
+      summary: Protected-resource metadata of the MCP endpoint (RFC 9728)
+      operationId: oauthProtectedResource
+      responses:
+        "200": { description: Metadata, content: { application/json: { schema: { $ref: "#/components/schemas/OAuthProtectedResource" } } } }
+  /api/oauth/metadata:
+    get:
+      tags: [OAuth]
+      summary: Authorization-server metadata (RFC 8414)
+      operationId: oauthMetadata
+      responses:
+        "200": { description: Metadata, content: { application/json: { schema: { $ref: "#/components/schemas/OAuthServerMetadata" } } } }
+  /api/oauth/register:
+    post:
+      tags: [OAuth]
+      summary: Dynamic client registration (RFC 7591); 20 per hour per IP
+      operationId: oauthRegister
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [redirect_uris]
+              properties:
+                redirect_uris: { type: array, minItems: 1, maxItems: 10, items: { type: string, format: uri }, description: "https, or http for localhost only" }
+                client_name: { type: string, maxLength: 100 }
+                token_endpoint_auth_method: { type: string, enum: [none, client_secret_post, client_secret_basic], default: none }
+                grant_types: { type: array, items: { type: string, enum: [authorization_code, refresh_token] } }
+                response_types: { type: array, items: { type: string, enum: [code] } }
+      responses:
+        "201": { description: Registered client, content: { application/json: { schema: { $ref: "#/components/schemas/OAuthClient" } } } }
+        "400": { description: Invalid metadata, content: { application/json: { schema: { $ref: "#/components/schemas/OAuthError" } } } }
+        "429": { description: Too many registrations, content: { application/json: { schema: { $ref: "#/components/schemas/OAuthError" } } } }
+  /api/oauth/authorize:
+    get:
+      tags: [OAuth]
+      summary: For the consent page; the client's registered name, after checking client_id and redirect_uri
+      operationId: oauthAuthorizeInfo
+      parameters:
+        - { name: client_id, in: query, required: true, schema: { type: string } }
+        - { name: redirect_uri, in: query, required: true, schema: { type: string } }
+        - { name: response_type, in: query, schema: { type: string } }
+        - { name: code_challenge, in: query, schema: { type: string } }
+        - { name: code_challenge_method, in: query, schema: { type: string } }
+        - { name: resource, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Known client; `error` is set when the rest of the request is invalid (the page then sends it back to the client)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [client_name, error]
+                properties:
+                  client_name: { type: string }
+                  error: { oneOf: [{ type: "null" }, { type: object, properties: { code: { type: string }, description: { type: string } } }] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    post:
+      tags: [OAuth]
+      summary: The owner's consent; approving needs the admin token in X-Admin-Token; 30 per 10 minutes per IP
+      operationId: oauthAuthorizeDecide
+      security: [{ adminHeader: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id, redirect_uri, approve]
+              properties:
+                client_id: { type: string }
+                redirect_uri: { type: string }
+                response_type: { type: string, enum: [code] }
+                code_challenge: { type: string }
+                code_challenge_method: { type: string, enum: [S256] }
+                state: { type: string }
+                scope: { type: string }
+                resource: { type: string }
+                approve: { type: boolean }
+      responses:
+        "200":
+          description: Where to send the browser (the client's redirect URI with code, state and iss, or with error)
+          content: { application/json: { schema: { type: object, required: [redirect], properties: { redirect: { type: string, format: uri } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/oauth/token:
+    post:
+      tags: [OAuth]
+      summary: Token endpoint; authorization_code (PKCE S256) and refresh_token (rotated); 60 per minute per IP
+      operationId: oauthToken
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type]
+              properties:
+                grant_type: { type: string, enum: [authorization_code, refresh_token] }
+                code: { type: string }
+                code_verifier: { type: string }
+                redirect_uri: { type: string }
+                refresh_token: { type: string }
+                client_id: { type: string }
+                client_secret: { type: string }
+                resource: { type: string }
+      responses:
+        "200": { description: Tokens, content: { application/json: { schema: { $ref: "#/components/schemas/OAuthTokens" } } } }
+        "400": { description: Invalid grant or request, content: { application/json: { schema: { $ref: "#/components/schemas/OAuthError" } } } }
+        "401": { description: Client authentication failed, content: { application/json: { schema: { $ref: "#/components/schemas/OAuthError" } } } }
+        "429": { description: Too many requests, content: { application/json: { schema: { $ref: "#/components/schemas/OAuthError" } } } }
   # ---------------------------------------------------------------- dashboard (owner) API
   /api/admin/analytics:
     get:
@@ -1513,6 +1632,15 @@ components:
   securitySchemes:
     adminBearer: { type: http, scheme: bearer, description: "The bot's secret admin token" }
     adminHeader: { type: apiKey, in: header, name: X-Admin-Token, description: "Same token, alternative header" }
+    mcpOAuth:
+      type: oauth2
+      description: "MCP connector only (#357): the access token opens /api/mcp, never the dashboard or REST API"
+      flows:
+        authorizationCode:
+          authorizationUrl: /oauth/authorize
+          tokenUrl: /api/oauth/token
+          refreshUrl: /api/oauth/token
+          scopes: { mcp: "Use the bot's MCP tools" }
   responses:
     JsonObject: { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
     BadRequest: { description: Invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -1520,6 +1648,58 @@ components:
     NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     RateLimited: { description: Too many requests, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   schemas:
+    OAuthError:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, examples: [invalid_grant] }
+        error_description: { type: string }
+    OAuthProtectedResource:
+      type: object
+      required: [resource, authorization_servers]
+      properties:
+        resource: { type: string, format: uri }
+        authorization_servers: { type: array, items: { type: string, format: uri } }
+        scopes_supported: { type: array, items: { type: string } }
+        bearer_methods_supported: { type: array, items: { type: string } }
+        resource_name: { type: string }
+    OAuthServerMetadata:
+      type: object
+      required: [issuer, authorization_endpoint, token_endpoint, registration_endpoint, response_types_supported, code_challenge_methods_supported]
+      properties:
+        issuer: { type: string, format: uri }
+        authorization_endpoint: { type: string, format: uri }
+        token_endpoint: { type: string, format: uri }
+        registration_endpoint: { type: string, format: uri }
+        scopes_supported: { type: array, items: { type: string } }
+        response_types_supported: { type: array, items: { type: string } }
+        response_modes_supported: { type: array, items: { type: string } }
+        grant_types_supported: { type: array, items: { type: string } }
+        token_endpoint_auth_methods_supported: { type: array, items: { type: string } }
+        code_challenge_methods_supported: { type: array, items: { type: string } }
+    OAuthClient:
+      type: object
+      required: [client_id, redirect_uris, token_endpoint_auth_method]
+      properties:
+        client_id: { type: string }
+        client_secret: { type: string, description: "Only for client_secret_post / client_secret_basic" }
+        client_secret_expires_at: { type: integer }
+        client_id_issued_at: { type: integer }
+        client_name: { type: string }
+        redirect_uris: { type: array, items: { type: string } }
+        grant_types: { type: array, items: { type: string } }
+        response_types: { type: array, items: { type: string } }
+        token_endpoint_auth_method: { type: string }
+        scope: { type: string }
+    OAuthTokens:
+      type: object
+      required: [access_token, token_type, expires_in, refresh_token, scope]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer }
+        refresh_token: { type: string }
+        scope: { type: string }
     Error:
       type: object
       required: [error, message]

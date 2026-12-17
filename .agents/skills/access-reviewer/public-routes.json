@@ -11,5 +11,15 @@
   "POST /api/projects": "creating a bot is the sign-up; createProjectFromRequest checks a captcha and a per-IP daily cap (production only), returns a fresh owner token",
   "GET /api/widget/[key]": "the website chat a business embeds; the key is public by design, messages come only for the random session id the visitor holds (SESSION_RE, 16-64 chars), polling limited per IP in widgetMessages",
   "POST /api/widget/[key]": "a visitor's chat message; 40 per minute per IP in widgetSend and the kill switch",
-  "GET /api/mcp": "returns 405 only; the MCP endpoint is POST with the owner token"
+  "GET /api/mcp": "returns 405 only; the MCP endpoint is POST with an OAuth access token or the owner token",
+  "GET /api/oauth/protected-resource": "OAuth discovery for the MCP connector (#357, RFC 9728): static metadata from APP_URL, no tenant data",
+  "OPTIONS /api/oauth/protected-resource": "CORS preflight; touches nothing",
+  "GET /api/oauth/metadata": "OAuth discovery for the MCP connector (#357, RFC 8414): static metadata from APP_URL, no tenant data",
+  "OPTIONS /api/oauth/metadata": "CORS preflight; touches nothing",
+  "POST /api/oauth/register": "dynamic client registration (#357, RFC 7591); stores only a client name and redirect URIs (https, http only for localhost), 20 per hour per IP; a client gets nothing until an owner approves it",
+  "OPTIONS /api/oauth/register": "CORS preflight; touches nothing",
+  "POST /api/oauth/token": "OAuth token endpoint (#357); tokens only for a single-use, 10-minute code plus its PKCE verifier and redirect URI, or a valid refresh token, both bound to the client; 60 per minute per IP",
+  "OPTIONS /api/oauth/token": "CORS preflight; touches nothing",
+  "GET /api/oauth/authorize": "consent page lookup (#357): returns only the name a client registered with, for a known client_id and its registered redirect_uri",
+  "POST /api/oauth/authorize": "the owner's consent (#357): approving checks the admin token with requireProject inside decideAuthorization; denying only redirects to the client's registered URI; 30 per 10 minutes per IP"
 }
