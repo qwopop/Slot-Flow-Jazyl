@@ -5,7 +5,15 @@ import { buildContext } from "@/server/engine/context";
 import { testChatSend } from "@/server/engine/testchat";
 import { runTool, toolDefinitions } from "@/server/engine/tools";
 import { getProject, type Project } from "@/server/projects";
+import { zonedParts } from "@/server/time";
 import { makeProject, resetDb } from "./helpers";
+
+/** "YYYY-MM-DD" of a Monday-Friday at least two days from now (the test project works 09:00-18:00 on weekdays). */
+function nextWeekday() {
+  let d = new Date(Date.now() + 2 * 86400_000);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d = new Date(d.getTime() + 86400_000);
+  return d.toISOString().slice(0, 10);
+}
 
 afterAll(closeSql);
 beforeEach(resetDb);
@@ -33,6 +41,11 @@ describe("bot bookings when online booking is on", () => {
     expect(prompt).toContain("# BOOKING");
     expect(prompt).toMatch(/MUST record it with create_booking/);
     expect(prompt).not.toMatch(/asks to be called back \/ to book, call save_lead/);
+    // Booking rules come after the owner instruction and override it, so an instruction such as the default
+    // "at night collect the request and say a manager will confirm" no longer turns bookings into leads.
+    expect(prompt.indexOf("# BOOKING")).toBeGreaterThan(prompt.indexOf("# OWNER INSTRUCTION"));
+    expect(prompt).toMatch(/override the owner instruction/);
+    expect(prompt).toMatch(/Online booking works 24\/7/);
     const tools = toolDefinitions(p, []);
     expect(tools.find((t) => t.name === "save_lead")!.description).toMatch(/does NOT book/);
     expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(["get_free_slots", "create_booking"]));
@@ -44,27 +57,46 @@ describe("bot bookings when online booking is on", () => {
     expect(toolDefinitions(p, []).map((t) => t.name)).not.toContain("create_booking");
   });
 
-  it("offers the nearest free times when the asked time is not a slot, then books the one picked", async () => {
+  it("books a time off the slot grid, like 10:30 with 60-minute slots", async () => {
     const { p, ctx } = await setup(true);
-    const [first] = await freeSlots(p, { days: 7, limit: 1 });
-    const offGrid = first.local.replace(" ", "T").replace(/:00$/, ":30"); // e.g. 10:30 on a 60-minute grid
-    const r = (await runTool(ctx, "create_booking", { starts_at_local: offGrid, customer_name: "Dana", phone: "87001234567" }, [])) as {
-      ok: boolean;
-      error: string;
-      nearest_free: { starts_at_local: string }[];
-    };
-    expect(r.ok).toBe(false);
-    expect(r.error).toBe("slot_not_available");
-    const times = r.nearest_free.map((s) => s.starts_at_local);
-    expect(times).toContain(first.local.replace(" ", "T"));
-    expect(times.length).toBeGreaterThan(1);
-    expect([...times].sort()).toEqual(times);
-    expect(await sql`SELECT 1 FROM bookings WHERE project_id = ${p.id}`).toHaveLength(0);
+    const day = nextWeekday();
+    const r = (await runTool(ctx, "create_booking", { starts_at_local: `${day}T10:30`, customer_name: "Dana", phone: "87001234567" }, [])) as { ok: boolean };
+    expect(r.ok).toBe(true);
+    const [row] = await sql`SELECT customer_name, phone, conversation_id, starts_at, ends_at FROM bookings WHERE project_id = ${p.id}`;
+    expect(row).toMatchObject({ customer_name: "Dana", phone: "87001234567", conversation_id: ctx.conversationId });
+    expect(zonedParts(new Date(row.starts_at), "Asia/Almaty")).toMatchObject({ hour: 10, minute: 30 });
+    expect(new Date(row.ends_at).getTime() - new Date(row.starts_at).getTime()).toBe(60 * 60000);
+    // The 10:00 and 11:00 slots overlap 10:30-11:30, so they are no longer offered.
+    const left = (await freeSlots(p, { days: 14, limit: 500 })).map((s) => s.local);
+    expect(left).not.toContain(`${day} 10:00`);
+    expect(left).not.toContain(`${day} 11:00`);
+    expect(left).toContain(`${day} 09:00`);
+  });
 
-    const ok = (await runTool(ctx, "create_booking", { starts_at_local: times[0], customer_name: "Dana", phone: "87001234567" }, [])) as { ok: boolean };
-    expect(ok.ok).toBe(true);
-    const rows = await sql`SELECT customer_name, phone, conversation_id FROM bookings WHERE project_id = ${p.id}`;
-    expect(rows).toEqual([{ customer_name: "Dana", phone: "87001234567", conversation_id: ctx.conversationId }]);
+  it("refuses a taken or after-hours time and offers the nearest free times instead", async () => {
+    const { p, ctx } = await setup(true);
+    const day = nextWeekday();
+    expect(((await runTool(ctx, "create_booking", { starts_at_local: `${day}T10:30` }, [])) as { ok: boolean }).ok).toBe(true);
+    for (const wanted of [`${day}T11:00`, `${day}T17:30`, `${day}T20:00`]) {
+      const r = (await runTool(ctx, "create_booking", { starts_at_local: wanted }, [])) as { ok: boolean; error: string; nearest_free: { starts_at_local: string }[] };
+      expect(r.ok).toBe(false);
+      expect(r.error).toBe("slot_not_available");
+      const times = r.nearest_free.map((s) => s.starts_at_local);
+      expect(times.length).toBeGreaterThan(1);
+      expect([...times].sort()).toEqual(times);
+      expect(times).not.toContain(`${day}T11:00`);
+    }
+    expect(await sql`SELECT 1 FROM bookings WHERE project_id = ${p.id}`).toHaveLength(1);
+  });
+
+  it("books 10:30 end to end through the test chat", async () => {
+    const { p } = await setup(true);
+    const day = nextWeekday();
+    const r = await testChatSend(p, "s2", `${day} 10:30 please, my name is Dana`);
+    expect((r as { text: string }).text).toMatch(/You are booked/);
+    const rows = await sql`SELECT customer_name, starts_at FROM bookings WHERE project_id = ${p.id}`;
+    expect(rows).toHaveLength(1);
+    expect(zonedParts(new Date(rows[0].starts_at), "Asia/Almaty")).toMatchObject({ hour: 10, minute: 30 });
   });
 
   it("does not book a time that has already passed", async () => {

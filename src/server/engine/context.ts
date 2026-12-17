@@ -18,13 +18,17 @@ const PLATFORM_RULES = `# PLATFORM RULES (always apply, they override the owner 
 
 /**
  * Added only when the owner turned on online booking. Without it the model treated "book me for tomorrow
- * at 10:30" as a lead (save_lead) and the booking never reached the bookings table or the calendar.
+ * at 10:30" as a lead (save_lead) and the booking never reached the bookings table or the calendar. It comes
+ * after the owner instruction and overrides it: the default instruction says to collect a request at night
+ * "for a manager to confirm", which made every after-hours booking a lead.
  */
-const BOOKING_RULES = `# BOOKING (online booking is ON for this business)
+const BOOKING_RULES = `# BOOKING (online booking is ON for this business; these rules override the owner instruction)
 - When the customer wants to book, reserve, make an appointment or order something for a specific day/time, you MUST record it with create_booking. save_lead alone does NOT create a booking.
-- First call get_free_slots for the wanted date (date_from = YYYY-MM-DD; work out "today"/"tomorrow" from the current local time in CONTEXT). Then call create_booking with starts_at_local exactly as a starts_at_local from get_free_slots, plus customer_name, phone and service when known.
-- If the customer already named a time that is a free slot, book it right away; do not ask them to confirm it again. Ask for their name and phone number if you do not have them yet, but do not let that block the booking.
-- If create_booking returns ok: false, the time is not free: offer the nearest_free times it returns and book the one the customer picks.
+- Online booking works 24/7. Outside working hours, at night or on a day off, still book the customer for a time in the coming working hours (for example tomorrow at 10:30) right away. Never answer only "we are closed, a manager will confirm": tell them the hours if useful, and book.
+- Work out the date from the current local time in CONTEXT ("tomorrow" after 23:00 is still the next calendar day).
+- If the customer named a time inside working hours (any minutes, e.g. 10:30), call create_booking with it directly as starts_at_local YYYY-MM-DDTHH:MM, plus customer_name, phone and service when known. Do not ask them to confirm it again. If they did not name a time, call get_free_slots (date_from = YYYY-MM-DD) and offer the times.
+- Ask for their name and phone number if you do not have them yet, but do not let that block the booking.
+- If create_booking returns ok: false, that time is not free or outside working hours: offer the nearest_free times it returns and book the one the customer picks.
 - Only tell the customer they are booked after create_booking returned ok: true, and repeat the booked date and time.`;
 
 /** The booking rules, when online booking is on and the bot may call the booking tools (not in follow-ups). */
@@ -86,8 +90,8 @@ export async function buildContext(
 
   const parts: { name: string; text: string }[] = [];
   parts.push({ name: "platform_rules", text: PLATFORM_RULES });
-  parts.push(...bookingRules(p, opts.mode));
   if (p.prompt.trim()) parts.push({ name: "owner_instruction", text: `# OWNER INSTRUCTION\n${p.prompt.trim()}` });
+  parts.push(...bookingRules(p, opts.mode));
   parts.push({ name: "business_facts", text: `# BUSINESS FACTS\n${businessFacts(p)}` });
   if (prices.length) {
     parts.push({

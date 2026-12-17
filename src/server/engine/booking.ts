@@ -58,7 +58,14 @@ export async function freeSlots(
   return out;
 }
 
-/** Book a slot given as local wall-clock time "YYYY-MM-DDTHH:MM". Verifies it is still free. */
+/** Does [start, start + duration) fit inside one of the working-hour ranges of that local day? */
+function insideWorkingHours(p: Pick<Project, "working_hours">, m: RegExpMatchArray, durationMinutes: number) {
+  const wd = DAYS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  const from = +m[4] * 60 + +m[5];
+  return (p.working_hours?.[wd] ?? []).some(([s, e]) => from >= hhmmToMinutes(s) && from + durationMinutes <= hhmmToMinutes(e));
+}
+
+/** Book a time given as local wall-clock time "YYYY-MM-DDTHH:MM". Verifies it is inside working hours and still free. */
 export async function createBooking(
   p: Project,
   args: { startsLocal: string; service?: string; customerName?: string; phone?: string; conversationId?: string; customerId?: string; durationMinutes?: number },
@@ -69,15 +76,17 @@ export async function createBooking(
   const start = zonedToUtc(+m[1], +m[2], +m[3], +m[4], +m[5], tz);
   const dur = args.durationMinutes || p.booking?.slot_minutes || 60;
   const end = new Date(start.getTime() + dur * 60000);
-  // The free-slot check below starts two days early, so it would not catch a time that has already passed.
   if (start.getTime() < Date.now()) return { ok: false as const, error: "slot_not_available" };
+  // Any start time inside working hours is bookable (10:30 with 60-minute slots too), as long as it does not
+  // overlap a confirmed booking: customers name times off the slot grid and expected them to be booked.
+  if (!insideWorkingHours(p, m, dur)) return { ok: false as const, error: "slot_not_available" };
   // Check and insert under one per-project lock, so two simultaneous requests for the same
-  // slot cannot both pass the free-slot check (#5). The check reads through the same
+  // slot cannot both pass the overlap check (#5). The check reads through the same
   // transaction connection, so the pool never needs a second connection while the lock is held.
   const b = await sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext(${"booking:" + p.id}))`;
-    const slots = await freeSlots(p, { from: new Date(start.getTime() - 2 * 86400000), days: 4, durationMinutes: dur, limit: 500, db: tx as unknown as typeof sql });
-    if (!slots.some((s) => s.starts_at === start.toISOString())) return null;
+    const busy = await tx`SELECT 1 FROM bookings WHERE project_id = ${p.id} AND status = 'confirmed' AND starts_at < ${end} AND ends_at > ${start} LIMIT 1`;
+    if (busy.length) return null;
     const [row] = await tx`INSERT INTO bookings (project_id, conversation_id, customer_id, service, customer_name, phone, starts_at, ends_at)
       VALUES (${p.id}, ${args.conversationId ?? null}, ${args.customerId ?? null}, ${args.service ?? null}, ${args.customerName ?? null}, ${args.phone ?? null}, ${start}, ${end})
       RETURNING *`;
