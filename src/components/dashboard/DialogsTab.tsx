@@ -3,7 +3,7 @@
 import { LoadingLogo } from "@/components/site/LoadingLogo";
 import { useEffect, useRef, useState } from "react";
 import { ChatIllustration, Icon } from "./icons";
-import { errorText, fmtDate, useDash, useLoad } from "./shared";
+import { errorText, fmtDate, useCursorLoad, useDash, useLoad } from "./shared";
 import { TraceModal } from "./TraceModal";
 
 interface ConvRow {
@@ -41,7 +41,7 @@ function ConversationSidebar({
   onFilterChange: (value: ConversationFilter) => void;
   q: string;
   onSearchChange: (value: string) => void;
-  list: { data: ConvRow[] | null; error: unknown; loading: boolean; reload: () => Promise<void> };
+  list: { data: ConvRow[] | null; error: unknown; loading: boolean; reload: () => Promise<void>; nextCursor: string | null; loadingMore: boolean; moreError: unknown; loadMore: () => Promise<void> };
   selected: string | null;
   onSelect: (id: string) => void;
   t: ReturnType<typeof useDash>["t"];
@@ -64,12 +64,12 @@ function ConversationSidebar({
           <input id="dlg-search" className="input rounded-full py-2.5 pl-11" placeholder={t.dash.dialogs.search} value={q} onChange={(e) => onSearchChange(e.target.value)} />
         </div>
       </div>
-      <ul className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-3">
+      <ul data-testid="conversation-list" className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-3">
         {list.loading && list.data === null && <li className="p-6 text-center text-sm text-muted" role="status">{t.common.loading}</li>}
         {list.error != null && <li className="flex items-center justify-between gap-2 p-3 text-sm text-danger" role="alert"><span>{errorText(t, list.error)}</span><button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => list.reload()}>{t.common.retry}</button></li>}
         {list.data?.length === 0 && !list.loading && !list.error && <li className="p-6 text-center text-sm text-muted">{t.dash.dialogs.empty}</li>}
         {list.data?.map((r) => (
-          <li key={r.id}>
+          <li key={r.id} data-testid="conversation-row">
             <button type="button" onClick={() => onSelect(r.id)} aria-current={selected === r.id ? "true" : undefined} className={`flex w-full items-start gap-3 rounded-2xl p-3 text-left transition-colors ${selected === r.id ? "bg-brand-soft" : "hover:bg-slate-50"}`}>
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-lg font-semibold text-brand ring-1 ring-brand/10">{label(r).replace(/^@/, "").charAt(0).toUpperCase()}</span>
               <span className="min-w-0 flex-1">
@@ -89,6 +89,25 @@ function ConversationSidebar({
           </li>
         ))}
       </ul>
+      {list.nextCursor && (
+        <div className="space-y-2 px-3 pb-3">
+          {list.moreError != null && <p className="text-xs text-danger" role="alert">{errorText(t, list.moreError)}</p>}
+          <button
+            type="button"
+            data-testid="load-more-conversations"
+            aria-label={list.loadingMore ? t.dash.dialogs.loadingMore : list.moreError != null ? t.common.retry : t.dash.dialogs.loadMore}
+            aria-busy={list.loadingMore}
+            disabled={list.loadingMore}
+            className="btn-secondary btn-sm w-full"
+            onClick={() => list.loadMore()}
+          >
+            {list.loadingMore ? t.dash.dialogs.loadingMore : list.moreError != null ? t.common.retry : t.dash.dialogs.loadMore}
+          </button>
+        </div>
+      )}
+      {list.data && list.data.length > 0 && !list.nextCursor && (
+        <p className="px-3 pb-3 text-center text-xs text-muted" role="status" aria-live="polite">{t.dash.dialogs.endOfList}</p>
+      )}
     </div>
   );
 }
@@ -99,7 +118,7 @@ export function DialogsTab({ initial }: { initial?: string }) {
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [selected, setSelected] = useState<string | null>(initial || null);
-  const list = useLoad<ConvRow[]>(`conversations?filter=${filter}&q=${encodeURIComponent(debouncedQ)}`, []);
+  const list = useCursorLoad<ConvRow>(`conversations?filter=${filter}&q=${encodeURIComponent(debouncedQ)}`, 200);
   const detail = useLoad<ConvDetail>(selected ? `conversations/${selected}` : null, []);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);

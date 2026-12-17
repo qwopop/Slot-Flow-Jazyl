@@ -302,6 +302,91 @@ test.describe("owner dashboard", () => {
     await expect(caption).toBeVisible();
   });
 
+  test("conversation pages retry safely, preserve scroll, reset filters/search, and announce completion (#301, #316–#320, #322)", async ({ page }) => {
+    let cursorRequests = 0;
+    await page.route("**/api/admin/conversations?*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.has("cursor")) {
+        cursorRequests += 1;
+        if (cursorRequests === 1) {
+          await route.abort();
+          return;
+        }
+        if (cursorRequests === 2) await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+      if (url.searchParams.get("filter") === "test") await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue();
+    });
+
+    await page.goto(`/en/bot/${seed.token}#dialogs`);
+    const rows = page.getByTestId("conversation-row");
+    const list = page.getByTestId("conversation-list");
+    await expect(rows).toHaveCount(200, { timeout: 15_000 });
+    const loadMore = page.getByTestId("load-more-conversations");
+    await expect(loadMore).toHaveAccessibleName("Load more conversations");
+    await list.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    const scrollBefore = await list.evaluate((element) => element.scrollTop);
+
+    await loadMore.click();
+    await expect(page.getByText("Something went wrong. Please try again.")).toBeVisible();
+    await expect(loadMore).toBeEnabled();
+    await loadMore.click();
+    await expect(loadMore).toHaveAttribute("aria-busy", "true");
+    await expect(loadMore).toHaveAccessibleName("Loading conversations…");
+    await expect(loadMore).toBeDisabled();
+    await loadMore.evaluate((element) => (element as HTMLButtonElement).click());
+    await expect(rows).toHaveCount(400, { timeout: 15_000 });
+    expect(cursorRequests).toBe(2);
+    expect(await list.evaluate((element) => element.scrollTop)).toBe(scrollBefore);
+
+    await loadMore.click();
+    await expect(loadMore).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "end of the conversation list" })).toBeVisible();
+
+    // A delayed response for an old filter must not replace the newer All result set.
+    await page.getByRole("tab", { name: "Test" }).click();
+    await page.getByRole("tab", { name: "All" }).click();
+    await expect(rows).toHaveCount(200, { timeout: 15_000 });
+    await page.waitForTimeout(700);
+    await expect(rows).toHaveCount(200);
+
+    // A search with no matches is an empty result, not an error or another-page action.
+    await page.getByLabel("Search by name or phone").fill("no-matching-customer-123");
+    await expect(rows).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByText("No conversations yet.")).toBeVisible();
+    await expect(loadMore).toHaveCount(0);
+  });
+
+  test("lead pages retry failed requests and expose an accessible completion state (#301, #316, #319, #322)", async ({ page }) => {
+    let cursorRequests = 0;
+    await page.route("**/api/admin/leads?*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.has("cursor")) {
+        cursorRequests += 1;
+        if (cursorRequests === 1) {
+          await route.abort();
+          return;
+        }
+      }
+      await route.continue();
+    });
+    await page.goto(`/en/bot/${seed.token}#dialogs`);
+    await page.getByRole("link", { name: "Leads" }).click();
+    const rows = page.getByTestId("lead-row");
+    await expect(rows).toHaveCount(500, { timeout: 15_000 });
+    const loadMore = page.getByTestId("load-more-leads");
+    await expect(loadMore).toHaveAccessibleName("Load more leads");
+    await loadMore.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(loadMore).toHaveAccessibleName("Try again");
+    await loadMore.click();
+    await expect(rows).toHaveCount(501, { timeout: 15_000 });
+    expect(cursorRequests).toBe(2);
+    await expect(loadMore).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "end of the lead list" })).toBeVisible();
+  });
+
   test("a malformed token is a 404 and a wrong but well-formed token does not leak anything", async ({ page }) => {
     expect((await page.goto("/en/bot/short"))?.status()).toBe(404);
     await page.goto(`/en/bot/${"a".repeat(48)}`);
