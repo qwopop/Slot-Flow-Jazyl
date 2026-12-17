@@ -78,7 +78,16 @@ describe("owner booking notification and bookings table", () => {
     const second = await (await admin(p, "GET", `bookings/log?limit=2&cursor=${encodeURIComponent(first.next_cursor)}`)).json();
     expect(second.bookings).toHaveLength(2);
     expect(second.next_cursor).toBeNull();
-    expect(new Set([...first.bookings, ...second.bookings].map((b: { id: string }) => b.id)).size).toBe(4);
+    const allBookings = [...first.bookings, ...second.bookings] as { id: string; starts_at: string }[];
+    expect(new Set(allBookings.map((b) => b.id)).size).toBe(4);
+    for (let i = 1; i < allBookings.length; i++) {
+      const previous = allBookings[i - 1];
+      const current = allBookings[i];
+      const previousTime = new Date(previous.starts_at).getTime();
+      const currentTime = new Date(current.starts_at).getTime();
+      expect(previousTime).toBeGreaterThanOrEqual(currentTime);
+      if (previousTime === currentTime) expect(previous.id.localeCompare(current.id)).toBeGreaterThan(0);
+    }
     const invalid = await admin(p, "GET", "bookings/log?cursor=not-a-cursor");
     expect(invalid.status).toBe(400);
     const badLimit = await admin(p, "GET", "bookings/log?limit=2001");
