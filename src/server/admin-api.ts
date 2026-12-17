@@ -172,7 +172,7 @@ async function queryConversations(p: Project, query: ConversationQuery, before: 
       ? sql`AND c.last_message_at IS NULL AND c.id < ${before.id}::uuid`
       : sql`AND (c.last_message_at < ${before.lastMessageAt}::timestamptz OR c.last_message_at IS NULL OR (c.last_message_at = ${before.lastMessageAt}::timestamptz AND c.id < ${before.id}::uuid))`;
   return sql`
-    SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
+    SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, to_char(c.last_message_at, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') AS cursor_last_message_at, c.language,
       cu.name, cu.username, cu.phone, cu.external_id,
       (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
     FROM conversations c JOIN customers cu ON cu.id = c.customer_id
@@ -183,12 +183,12 @@ async function queryConversations(p: Project, query: ConversationQuery, before: 
     ORDER BY c.last_message_at DESC, c.id DESC LIMIT ${limit}`;
 }
 
-function pageConversations<T extends { id: string; last_message_at: Date | string | null }>(rows: T[], p: Project, query: ConversationQuery) {
+function pageConversations<T extends { id: string; cursor_last_message_at: string | null }>(rows: T[], p: Project, query: ConversationQuery) {
   const hasMore = rows.length > query.limit;
   const items = hasMore ? rows.slice(0, query.limit) : rows;
   const last = items[items.length - 1];
   const next_cursor = hasMore && last
-    ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "conversations", filter: query.filter, q: query.q, lastMessageAt: last.last_message_at ? new Date(last.last_message_at).toISOString() : null, id: last.id })).toString("base64url")
+    ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "conversations", filter: query.filter, q: query.q, lastMessageAt: last.last_message_at ? last.cursor_last_message_at : null, id: last.id })).toString("base64url")
     : null;
   return { items, next_cursor };
 }
@@ -199,7 +199,7 @@ async function listConversations(p: Project, url: URL) {
   const before = query.cursor ? decodeConversationCursor(query.cursor, p.id, query.filter, query.q) : null;
   const rows = await queryConversations(p, query, before, paginated ? query.limit + 1 : 200);
   return paginated
-    ? pageConversations(rows as unknown as Array<Record<string, unknown> & { id: string; last_message_at: Date | string | null }>, p, query)
+    ? pageConversations(rows as unknown as Array<Record<string, unknown> & { id: string; cursor_last_message_at: string | null }>, p, query)
     : rows;
 }
 
@@ -227,7 +227,7 @@ function decodeMessageCursor(cursor: string, projectId: string, conversationId: 
 
 async function loadConversationMessages(projectId: string, conversationId: string, query: MessageQuery, paginated: boolean) {
   if (!paginated) {
-    const messages = await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
+    const messages = await sql`SELECT id, direction, sender, type, content, is_followup, created_at, to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') AS cursor_created_at, (trace IS NOT NULL) AS has_trace
       FROM messages WHERE conversation_id = ${conversationId} ORDER BY created_at LIMIT 500`;
     return { messages, messages_next_cursor: null as string | null };
   }
@@ -243,7 +243,7 @@ async function loadConversationMessages(projectId: string, conversationId: strin
   const messages = (hasMore ? rows.slice(0, query.message_limit) : rows).reverse();
   const first = messages[0];
   const messages_next_cursor = hasMore && first
-    ? Buffer.from(JSON.stringify({ projectId, conversationId, createdAt: new Date(first.created_at).toISOString(), id: first.id })).toString("base64url")
+    ? Buffer.from(JSON.stringify({ projectId, conversationId, createdAt: first.cursor_created_at, id: first.id })).toString("base64url")
     : null;
   return { messages, messages_next_cursor };
 }
@@ -271,7 +271,7 @@ async function listLeads(p: Project, url: URL) {
   const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
   const before = query.cursor ? decodeLeadCursor(query.cursor, p.id) : null;
   const rows = before
-    ? await sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
+    ? await sql`SELECT l.*, to_char(l.created_at, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') AS cursor_created_at, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
         WHERE l.project_id = ${p.id} AND (l.created_at, l.id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
         ORDER BY l.created_at DESC, l.id DESC LIMIT ${query.limit + 1}`
     : await sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
@@ -281,7 +281,7 @@ async function listLeads(p: Project, url: URL) {
   const items = hasMore ? rows.slice(0, query.limit) : rows;
   const last = items[items.length - 1];
   const next_cursor = hasMore && last
-    ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "leads", createdAt: new Date(last.created_at).toISOString(), id: last.id })).toString("base64url")
+    ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "leads", createdAt: last.cursor_created_at, id: last.id })).toString("base64url")
     : null;
   return { items, next_cursor };
 }
@@ -537,7 +537,7 @@ const routes: Record<string, Handler> = {
       }
     }
     const rows = before
-      ? await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
+      ? await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, to_char(b.starts_at, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') AS cursor_starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
           FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
           WHERE b.project_id = ${p.id} AND (b.starts_at, b.id) < (${before.startsAt}::timestamptz, ${before.id}::uuid)
           ORDER BY b.starts_at DESC, b.id DESC LIMIT ${params.limit + 1}`
@@ -547,7 +547,7 @@ const routes: Record<string, Handler> = {
     const hasMore = rows.length > params.limit;
     const bookings = hasMore ? rows.slice(0, params.limit) : rows;
     const last = bookings[bookings.length - 1];
-    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ projectId: p.id, startsAt: new Date(last.starts_at).toISOString(), id: last.id })).toString("base64url") : null;
+    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ projectId: p.id, startsAt: last.cursor_starts_at, id: last.id })).toString("base64url") : null;
     return { bookings, timezone: p.timezone, next_cursor };
   },
   /** Excel file, one row per booking: real dates in the project's time zone, status and channel in words. */
