@@ -88,15 +88,18 @@ The suite is k6 with weighted personas plus real headless-Chromium users, config
 | 1K | 2,062 | 51.8 ms | 0 % | 742 ms | | AKS dev cluster, through ingress + TLS |
 | 5K | 10,927 | 55.1 ms | 0 % | 917 ms | | AKS dev cluster |
 | 10K | 22,072 | 55.9 ms | 0 % | 1,050 ms | | AKS dev cluster |
-| 25K | **no result** | | | | | AKS: the generator pod was evicted for memory (k6 about 3 GiB; nodes had 2.5-3.5 GiB free; 6 vCPU regional quota, no more nodes). REPORT.md, "Where the cluster run ends" |
-| 50K-100K | **not run** | | | | | |
+| 25K | 66,784 | **45.5 s** | **27.7 %** | 1,564 ms | | AKS, generator moved to 4 GitHub runners (#344): **breaking point** |
+| 50K | cancelled | | | | | AKS: the ingress (shared with prod) refused connections; prod failed 3 probes and the guard stopped the run |
+| 75K-100K | **not run** | | | | | on purpose: beyond the breaking point, and they would load prod through the shared ingress |
 
 **Findings so far:** the web and API barely slow down up to 25K, and the database peaked at 22 % of one core. **First bottleneck:** bot reply time, which grows with load because the worker ran jobs in batches, so one slow job held up the rest. **Fixed (#42, PR #236):** the worker refills each job slot as soon as its job ends (`WORKER_CONCURRENCY`, default 8). At 25K, on the same machine and the same input, bot reply p95 fell from 15.95 s to 3.91 s, while HTTP p95 and database load stayed flat. The worker HPA (1-3) is the next lever, for the cluster tiers.
+
+**On the cluster, 25K and above (#344, #354):** the in-cluster generator could not hold 25K (evicted for memory), so k6 now runs as four synchronized shards on GitHub-hosted runners, with exact percentiles merged from the raw samples. At 25K, 27.7 % of requests failed. A per-minute monitor found the cause: **the dev Postgres instance hits its 512 MiB limit from 10K on and restarts** (137 clients reconnect at once). From 25K it restarts every few minutes. Web pods could not scale past 3 because the nodes are full (3 Pending). **Fix 2 (PR #355):** dev's database sized like prod (1536 MiB); before/after re-run pending ([REPORT.md](../docs/load-testing/REPORT.md), "Root cause").
 
 **On the cluster (1K-10K):** p95 stays at 52-56 ms and p99 under 100 ms for 10x the load, with no failed request; browser LCP p95 is what moves first (742 ms to 1,050 ms, still "good").
 
 **Pending (#55, #42):**
-- 25K-100K on the cluster with the "Load test (dev)" workflow;
+- the 10K and 25K re-run after Fix 2 (PR #355), for the before/after;
 - Grafana screenshots per tier and the HPA replica counts;
 - before and after numbers for each fix.
 

@@ -1,6 +1,6 @@
 # Load test report
 
-Issue #55. Status: **in progress.** Three sets of runs; the newest, **25K on the cluster with a distributed generator, is the breaking point** (27.7 % errors, section "25K with the distributed generator"). **On the dev cluster (AKS):** 1K, 5K and 10K ran with the plan's ramp 300 s and hold 600 s on 15 December 2026 (section below); the 25K cluster run failed four times on 16-17 December and **ends at the generator's memory, not at the application** (section "Where the cluster run ends"). **On one local machine:** 1K-25K on 15 December 2026, from the run files in [`runs/2026-12-15-local/`](runs/2026-12-15-local/); [`extract.py`](runs/2026-12-15-local/extract.py) reads them back. Do not read the local rows as cluster capacity: the server, the database and the load generator shared 4 CPUs, and there was no network between them.
+Issue #55. Status: **in progress.** Three sets of runs. The newest, with a distributed generator, find the cluster's **breaking point at 25K** (27.7 % errors) and its **root cause: the dev database restarts at its 512 MiB memory limit from 10K on** (sections "25K with the distributed generator" and "Root cause"). 50K was cancelled when the ingress, shared with prod, refused connections. 75K and 100K were not run on this cluster. **On the dev cluster (AKS):** 1K, 5K and 10K ran with the plan's ramp 300 s and hold 600 s on 15 December 2026 (section below); the 25K cluster run failed four times on 16-17 December and **ends at the generator's memory, not at the application** (section "Where the cluster run ends"). **On one local machine:** 1K-25K on 15 December 2026, from the run files in [`runs/2026-12-15-local/`](runs/2026-12-15-local/); [`extract.py`](runs/2026-12-15-local/extract.py) reads them back. Do not read the local rows as cluster capacity: the server, the database and the load generator shared 4 CPUs, and there was no network between them.
 
 ## Cluster runs on dev (AKS)
 
@@ -13,7 +13,8 @@ Run with `.github/workflows/load-test.yml` from inside the AKS cluster against `
 | 10K | [49636742112](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49636742112) | 505 | 22,072 | 23.0 | 13.5 / 55.9 / 91.7 ms | 0.00 % | 1,050 / 1,050 ms | 567 ms | 5 |
 | 25K, in-cluster generator | [49736654882](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49736654882), [49996017511](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49996017511), [50005650117](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50005650117), [50008710062](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50008710062) | | | | | | | | **no result**: generator evicted for memory, see below |
 | **25K, distributed generator** | [50061518906](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50061518906) | 1,521 | 66,784 | 68.4 (hold 80.9) | 339 / 45,499 / 60,001 ms | **27.7 %** | 1,564 / 1,524 ms | 1,317 ms | 770 · **breaking point**, see "25K with the distributed generator" |
-| 50K · 75K · 100K | [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) | | | | | | | | **running** (17 Dec, 14:06-15:36 UTC), results follow in this PR |
+| 10K, 25K, 50K, distributed, second run | [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) | | | | | | | | **cancelled in 50K** by the prod guard; database restarts found, see "Root cause: the dev database restarts under load" |
+| 75K · 100K | | | | | | | | | **not run**: beyond the breaking point, and 50K already took the shared ingress down |
 
 **What the cluster rows show.** From 1K to 10K (10x the load) the API p95 stays at 52-56 ms and p99 under 100 ms, with no failed request. The cluster's p95 is higher than the local one (13-17 ms) because every request crosses the ingress, TLS and the network instead of loopback. The first thing that moves is the browser: LCP p95 rises from 742 ms to 1,050 ms, and the browser's own request p95 from 366 to 567 ms. That is still inside the "good" LCP band (2.5 s). Dropped iterations (1, 3, 5) grow with the tier, which the plan reads as the generator pod (1.5 CPU limit) starting to fall behind, so the 10K row is valid with a caveat.
 
@@ -43,6 +44,40 @@ Run [50061518906](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/5006151
 **Not in the 1K-10K rows:** DB CPU and connections, HPA replica counts and Grafana screenshots of the run windows. They are in Grafana (`obs.slotflow.kz`) for the run times above but were not exported before the deadline.
 
 **25K failures.** Run 49736654882 (16 Dec): the generator was running, but a transient `az aks command invoke` error ("Operation returned an invalid status 'OK'") ended the workflow and the rollback. Fixed by retrying every idempotent cluster call (#265, PR #266). Run 49996017511 (17 Dec): all workflow steps worked, including the rollback, but the generator Job failed about 75 s after it started, before k6 printed any metric. Its log was only in the artifact; #268 prints it in the run log so the cause can be read.
+
+## Root cause: the dev database restarts under load (second distributed run)
+
+Run [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) ran 10K, 25K and 50K with the fixed workflow (#344, PR #347), the same plan as above (4 shards, ramp 300 s, hold 600 s). This time the monitor sampled the dev namespace every minute. Its merge step stopped on the 50K shard files, which the cancel had cut off mid-write; the per-tier merged table needs the re-merge workflow from #354 (PR #355). The minute samples and the k6 warnings below are read from the job logs.
+
+**Monitor, dev namespace (UTC, 17 December):**
+
+| Time | Phase | Postgres memory (limit 512 MiB) | Postgres CPU | DB connections | Web replicas (Pending) |
+|---|---|---|---|---|---|
+| 14:05 | idle, seeded | 209 MiB | 13 m | 1 | 2 (0) |
+| 14:09 | 10K ramping | 461 MiB | 229 m | 6 | 2 (0) |
+| 14:12 | 10K | **519 MiB** | 495 m | 6 | 2 (0) |
+| 14:17 | 10K hold | 506 MiB | 337 m | 1 | 3 (0) |
+| 14:18 | 10K hold | **94 MiB: restarted** | 90 m | **137** (all clients reconnect) | 3 (0) |
+| 14:22 | 10K hold | 32 MiB | 1 m | 1 | 3 (0) |
+| 14:28 | 25K ramping | 504 MiB | 495 m | 14 | 3 (0) |
+| 14:30 | 25K | **32 MiB: restarted** | 1 m | no answer | 3 (0) |
+| 14:32-14:56 | 25K, 50K | 32 MiB most samples, brief climbs to 380-435 MiB | 1-563 m | mostly no answer | **6 (3 Pending)** |
+| 14:56 | 50K | | | | prod failed 3 probes in a row: run cancelled |
+
+**What k6 saw (per shard, four shards alike):**
+- **10K:** about 30 request timeouts, and about 45 Chromium navigations that timed out after 30 s.
+- **25K:** about 390 request timeouts per shard.
+- **50K:** thousands of `dial: i/o timeout`, `connection refused` on the load balancer IP, and `unexpected EOF`. The ingress stopped accepting connections.
+
+Each generator peaked at 2.7 GB of 16 GB. Its load average reached 4.0-4.3 on 4 vCPU, mostly from the two Chromium visitors per shard, so the browser numbers of the higher tiers carry that caveat.
+
+**Reading.**
+1. **The first bottleneck on the cluster is the dev database's memory limit.** From the start of 10K, Postgres climbs to its 512 MiB limit within five minutes and restarts. Every restart drops the pool and brings all clients back at once (137 connections). From 25K it restarts every few minutes and is down for most samples. The 500s and 60 s timeouts of the 25K rows follow from this. The application tier was not the limit: web never passed 3 replicas until the database was already failing.
+2. **Second: no room to scale.** After 14:32 the HPA asked for 6 web pods and 3 stayed Pending. The three nodes are fully requested, and the 6 vCPU quota allows no fourth node.
+3. **Third: the shared ingress.** At 50K the Traefik ingress, shared by dev and prod, refused connections. Prod failed three probes in a row, and the guard added in #344 stopped the run as designed. This is why 75K and 100K were not run: on this cluster they would load production, not measure dev.
+4. **Not explained: why the in-cluster 10K run passed (15 December).** Same plan and same database limit, but 0 errors. One difference is the data: on 17 December the database already held the seeded bots and dialogs of every earlier run. It was not measured further.
+
+The fix is "Fix 2" in the tuning log below.
 
 ## Where the cluster run ends (25K and above)
 
@@ -137,12 +172,22 @@ Column notes:
 
 **Caveats.** These are single runs on one 4-CPU machine, using the mock model (its replies are instant, so real LLM latency comes on top). A cluster run should confirm the gain with `queue_oldest_due_seconds` and worker replicas.
 
+### Fix 2: size the dev database like prod (#354)
+
+**Bottleneck.** The dev CloudNativePG instance restarts at its 512 MiB memory limit from 10K on (section "Root cause"). Dev was sized below prod: 128MB `shared_buffers`, 256Mi request, 512Mi limit. Prod runs 256MB, 768Mi and 1536Mi.
+
+**Change (PR #355).** `infra/k8s/platform/database/dev.yaml` gets prod's sizing. A dispatch-only workflow (`platform-db-dev.yml`) applies it, first printing the pod's restart count and last termination reason as evidence. Platform manifests had only been applied by hand through `install.sh`. Prod is untouched.
+
+**Before/after.** *Before* is run 50068725427 above: restarts at 10K and 25K, 27.7 % errors at 25K in run 50061518906. *After:* **not measured yet.** It needs PR #355 merged and applied, then 10K and 25K re-run with `load-test-external.yml`. Its cleanup prints the database restart count.
+
 ## Still to do (cluster)
 
 - [x] 1K, 5K and 10K on dev with `.github/workflows/load-test.yml`, ramp 300 s and hold 600 s (section "Cluster runs on dev").
 - [x] 25K on dev with the distributed generator (#344, run 50061518906): **breaking point**, 27.7 % failed requests.
-- [ ] 50K, 75K and 100K on dev: the first distributed run stopped after 25K (a workflow bug, fixed in #344). Re-run with the fix: [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427), tiers 10K, 25K, 50K, 75K and 100K, 4 generator shards, ramp 300 s, hold 600 s, `--concurrency 0.05`, 8 Chromium visitors; first tier at 14:06:32 UTC, one 18-minute slot per tier.
-- [ ] Root cause of the 25K errors from the cluster samples (HPA, DB connections, Pending pods), then a fix and a before/after.
+- [x] 50K on dev: started, and the run was cancelled by the prod guard when the shared ingress refused connections (run 50068725427).
+- [ ] 75K and 100K: not run on this cluster on purpose. They would load production through the shared ingress, and the cluster is already past its breaking point at 25K.
+- [x] Root cause of the 25K errors from the cluster samples: the dev database restarts at its 512 MiB memory limit (#354).
+- [ ] Fix 2 applied (PR #355), then 10K and 25K re-run for the before/after.
 - [ ] Grafana / OpenTelemetry screenshots for each run window (`obs.slotflow.kz`).
 - [ ] Pod replicas from the HPA and node-hours per tier for the cost column (`docs/infra/finops.md`).
 - [x] Before/after for fix 1 in #42 (worker job slots), locally at 25K.
