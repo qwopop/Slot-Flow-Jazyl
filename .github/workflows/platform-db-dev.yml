@@ -1,0 +1,65 @@
+name: Apply the dev database manifest
+
+# Applies infra/k8s/platform/database/dev.yaml (CloudNativePG cluster, PgBouncer pooler, backups, scrape targets) to the
+# slotflow-dev namespace through `az aks command invoke`, the same `kubectl apply` that infra/k8s/platform/install.sh runs
+# (#354). Dev only: prod.yaml is never applied here. Before the apply it prints why the database pod last restarted,
+# after it waits for CloudNativePG to roll the change out. Started by hand: Actions -> this workflow -> Run workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: rg-slotflow
+  AKS_NAME: aks-slotflow
+  AZURE_CLIENT_ID: fb01569e-f3a3-479e-a8d5-ea3eae63b518
+  AZURE_TENANT_ID: 347fd89f-696a-49ca-9f8b-9724f5750471
+  AZURE_SUBSCRIPTION_ID: 58678312-5f20-42da-bdd5-ea5c6f2b7da4
+  NS: slotflow-dev
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Why the database pod last restarted (evidence for #354)
+        run: |
+          set -euo pipefail
+          out=$(.github/scripts/aks-run.sh "kubectl -n $NS get pod slotflow-db-1 -o jsonpath='restarts={.status.containerStatuses[?(@.name==\"postgres\")].restartCount} last={.status.containerStatuses[?(@.name==\"postgres\")].lastState.terminated.reason} exit={.status.containerStatuses[?(@.name==\"postgres\")].lastState.terminated.exitCode} at={.status.containerStatuses[?(@.name==\"postgres\")].lastState.terminated.finishedAt}'; echo; \
+            kubectl -n $NS get cluster slotflow-db -o jsonpath='limits={.spec.resources.limits.memory} requests={.spec.resources.requests.memory} shared_buffers={.spec.postgresql.parameters.shared_buffers}'; echo; \
+            kubectl -n $NS get events --field-selector involvedObject.name=slotflow-db-1 --sort-by=.lastTimestamp | tail -n 15")
+          echo "$out" | jq -r '.logs'
+
+      - name: Apply dev.yaml
+        working-directory: infra/k8s/platform/database
+        run: |
+          set -euo pipefail
+          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" --file dev.yaml -o json --command "kubectl apply -f dev.yaml")
+          echo "$out" | jq -r '.logs'
+          test "$(echo "$out" | jq -r '.exitCode')" = "0"
+
+      - name: Wait for the rollout
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 30); do
+            sleep 20
+            out=$(.github/scripts/aks-run.sh "kubectl -n $NS get cluster slotflow-db -o jsonpath='{.status.phase} ready={.status.readyInstances} limits={.spec.resources.limits.memory}'; echo; kubectl -n $NS get pod slotflow-db-1 -o jsonpath='pod={.spec.containers[?(@.name==\"postgres\")].resources.limits.memory}'") || continue
+            state=$(echo "$out" | jq -r '.logs')
+            echo "$(date -u +%T) $state"
+            if echo "$state" | grep -q "Cluster in healthy state ready=1" && echo "$state" | grep -q "pod=1536Mi"; then exit 0; fi
+          done
+          echo "the database did not become healthy with the new limits in 10 minutes"; exit 1
