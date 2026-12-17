@@ -1,0 +1,332 @@
+{
+  "id": "run-mxr7srhd-a95eb4",
+  "input": {
+    "request": "Follow-up to #267, which the architect escalated: do not add a second after-hours figure. The owner dashboard analytics (src/server/analytics.ts) already counts 'night' inbound messages (20:00-09:00). Next to that existing night figure, add how many of those night conversations got a bot reply (and the share), so an agency can show its client that after-hours leads were answered (CusDev pain 1). Same test-conversation filter as analytics.ts (NOT c.is_test), same period as the existing analytics, no MCP or public stats changes, en/kk/ru strings, covered by a test.",
+    "source": "cli"
+  },
+  "status": "awaiting_approval",
+  "node": "promote",
+  "attempts": {
+    "pm": 2,
+    "dev": 4
+  },
+  "usage": {
+    "tokensIn": 3393316,
+    "tokensOut": 42269,
+    "costUsd": 3.4600790000000003
+  },
+  "steps": [
+    {
+      "node": "intake",
+      "startedAt": "2026-12-17T07:05:13.249Z",
+      "ms": 19898,
+      "next": "pm",
+      "note": "issue #270 [feature, ai-agent]",
+      "usage": {
+        "tokensIn": 140459,
+        "tokensOut": 1545,
+        "costUsd": 0.1704294
+      }
+    },
+    {
+      "node": "pm",
+      "startedAt": "2026-12-17T07:05:33.148Z",
+      "ms": 49050,
+      "next": "eng_review",
+      "usage": {
+        "tokensIn": 299454,
+        "tokensOut": 5046,
+        "costUsd": 0.35900699999999997
+      }
+    },
+    {
+      "node": "eng_review",
+      "startedAt": "2026-12-17T07:06:22.199Z",
+      "ms": 47587,
+      "next": "pm",
+      "note": "spec sent back to PM",
+      "usage": {
+        "tokensIn": 179983,
+        "tokensOut": 4566,
+        "costUsd": 0.3381964
+      }
+    },
+    {
+      "node": "pm",
+      "startedAt": "2026-12-17T07:07:09.787Z",
+      "ms": 42942,
+      "next": "eng_review",
+      "usage": {
+        "tokensIn": 281921,
+        "tokensOut": 4461,
+        "costUsd": 0.3311178
+      }
+    },
+    {
+      "node": "eng_review",
+      "startedAt": "2026-12-17T07:07:52.730Z",
+      "ms": 40738,
+      "next": "dev",
+      "usage": {
+        "tokensIn": 210628,
+        "tokensOut": 3804,
+        "costUsd": 0.309164
+      }
+    },
+    {
+      "node": "dev",
+      "startedAt": "2026-12-17T07:08:33.470Z",
+      "ms": 112668,
+      "next": "qa",
+      "note": "I implemented issue #270 on branch `ai/270-show-bot-answered-night-conversations-an` and left it uncommitted, but none of it has been run: this session wasn't allowed to run `vitest`, `npm test`, `npm",
+      "usage": {
+        "tokensIn": 1363550,
+        "tokensOut": 13232,
+        "costUsd": 0.9182652000000001
+      }
+    },
+    {
+      "node": "qa",
+      "startedAt": "2026-12-17T07:10:26.139Z",
+      "ms": 14847,
+      "next": "dev",
+      "note": "QA failed: typecheck",
+      "usage": {
+        "tokensIn": 0,
+        "tokensOut": 0,
+        "costUsd": 0
+      }
+    },
+    {
+      "node": "dev",
+      "startedAt": "2026-12-17T07:10:40.987Z",
+      "ms": 25154,
+      "next": "qa",
+      "note": "I fixed the one QA failure from attempt 2, but I couldn't confirm the fix: running typecheck and the tests needed permission, and the run was declined. The error was at `tests/night-replies.test.ts:69",
+      "usage": {
+        "tokensIn": 287268,
+        "tokensOut": 2318,
+        "costUsd": 0.2886642
+      }
+    },
+    {
+      "node": "qa",
+      "startedAt": "2026-12-17T07:11:06.144Z",
+      "ms": 82075,
+      "next": "dev",
+      "note": "QA failed: tests",
+      "usage": {
+        "tokensIn": 0,
+        "tokensOut": 0,
+        "costUsd": 0
+      }
+    },
+    {
+      "node": "dev",
+      "startedAt": "2026-12-17T07:12:28.221Z",
+      "ms": 25350,
+      "next": "qa",
+      "note": "I fixed the QA failure by bumping `info.version` in `docs/specs/openapi.yaml` from 1.4.0 to 1.5.0 and adding a row for it in `docs/specs/CHANGELOG.md`, but I couldn't run any tests to confirm it: ever",
+      "usage": {
+        "tokensIn": 282645,
+        "tokensOut": 2349,
+        "costUsd": 0.24325980000000003
+      }
+    },
+    {
+      "node": "qa",
+      "startedAt": "2026-12-17T07:12:53.574Z",
+      "ms": 68283,
+      "next": "dev",
+      "note": "QA failed: browser e2e",
+      "usage": {
+        "tokensIn": 0,
+        "tokensOut": 0,
+        "costUsd": 0
+      }
+    },
+    {
+      "node": "dev",
+      "startedAt": "2026-12-17T07:14:01.858Z",
+      "ms": 32088,
+      "next": "qa",
+      "note": "I changed `next.config.ts` to fix the \"build the app\" step of the e2e gate, but I couldn't run the build to check the fix: the session asked for approval on `npx next build` and `npm run typecheck`, s",
+      "usage": {
+        "tokensIn": 308712,
+        "tokensOut": 3164,
+        "costUsd": 0.265982
+      }
+    },
+    {
+      "node": "qa",
+      "startedAt": "2026-12-17T07:14:33.948Z",
+      "ms": 125964,
+      "next": "redteam",
+      "note": "8 checks passed",
+      "usage": {
+        "tokensIn": 0,
+        "tokensOut": 0,
+        "costUsd": 0
+      }
+    },
+    {
+      "node": "redteam",
+      "startedAt": "2026-12-17T07:16:39.915Z",
+      "ms": 24752,
+      "next": "deploy_dev",
+      "note": "red-team: 4 low/medium findings",
+      "usage": {
+        "tokensIn": 38696,
+        "tokensOut": 1784,
+        "costUsd": 0.23599320000000001
+      }
+    },
+    {
+      "node": "deploy_dev",
+      "startedAt": "2026-12-17T07:17:04.669Z",
+      "ms": 4040,
+      "next": "promote",
+      "note": "PR #271",
+      "usage": {
+        "tokensIn": 0,
+        "tokensOut": 0,
+        "costUsd": 0
+      }
+    },
+    {
+      "node": "promote",
+      "startedAt": "2026-12-17T07:17:08.710Z",
+      "ms": 1,
+      "next": null,
+      "note": "awaiting approval",
+      "usage": {
+        "tokensIn": 0,
+        "tokensOut": 0,
+        "costUsd": 0
+      }
+    }
+  ],
+  "createdAt": "2026-12-17T07:05:13.249Z",
+  "updatedAt": "2026-12-17T07:17:08.711Z",
+  "kind": "feature",
+  "title": "Show bot-answered night conversations and share next to the night figure in owner analytic",
+  "issue": {
+    "number": 270,
+    "url": "https://github.com/qwopop/Slot-Flow-Jazyl/issues/270",
+    "labels": [
+      "feature",
+      "ai-agent"
+    ]
+  },
+  "spec": "I've finished reading the analytics code, dashboard tile, OpenAPI schema and MCP `get_stats`. Here is the spec.\n\n# Spec: Night conversations answered by the bot (Issue #270)\n\nFollows up #267. Refs #270. Labels: `feature`, `product`.\n\n## Problem\nThe owner dashboard already shows **Night messages (20:00–09:00)**, which counts inbound customer messages. It doesn't show whether the bot answered those customers. An agency can't use it to prove to its client that after-hours leads got a reply (CusDev pain 1). We are **not** adding a second after-hours figure. We are adding a line under the existing night tile.\n\n## Definitions\n- **Night inbound:** `m.direction = 'in'` whose hour in the project's time zone (`p.timezone`, default `Asia/Almaty`) is `>= 20` or `< 9`. This is exactly the rule the current `night` total uses.\n- **Night conversation:** a non-test conversation (`NOT c.is_test`) of this project (`m.project_id = p.id`) that has at least one night inbound with `m.created_at >= since`. `since` is the same `now - days` window the existing analytics use.\n- **Answered:** the conversation has at least one message with `direction = 'out' AND sender = 'bot' AND NOT is_followup` created **after the conversation's earliest night inbound in the window**.\n  - Follow-up nudges (`is_followup = true`, `engine/reply.ts`, mode `followup`) do **not** count.\n  - Owner messages (`sender = 'owner'`) do **not** count.\n  - There is no time limit: a bot reply sent days later still counts. The wording says \"conversations answered by the bot\", not \"answered that night\" (see Out of scope).\n- **Share:** `round(100 * answered / conversations)`. It is `null` when `conversations = 0`.\n\n## Scope\n1. **`src/server/engine/analytics.ts` → `projectAnalytics`.** This is the file to change. The issue names `src/server/analytics.ts`, which doesn't exist. Add one query, written as a single CTE:\n   - The CTE takes `min(m.created_at)` per conversation over night inbounds, filtered by `m.project_id = p.id AND NOT c.is_test AND m.created_at >= since`.\n   - An `EXISTS` subquery then looks for a qualifying bot reply, using the `messages (conversation_id, created_at)` index.\n   - No per-message `LATERAL`.\n   - Return it as a new **top-level** field `nightReplies: { conversations: number; answered: number; share: number | null }`.\n   - It must not go inside `totals`, because MCP `get_stats` returns `r.totals` as-is (`src/server/mcp.ts:113-116`). Keeping it out of `totals` means MCP output doesn't change.\n2. **`docs/specs/openapi.yaml`, `Analytics` schema.**\n   - Add `nightReplies` to `required`.\n   - Define it as `type: object`, `required: [conversations, answered, share]`.\n   - `conversations` and `answered` are `integer`. `share` is `[integer, \"null\"]`.\n   - Regenerate `src/lib/api-types.ts` with `npm run api:types`.\n   - This is an additive change: the schema has no `additionalProperties: false`. It reaches `GET /api/admin/analytics` and the public, owner-token-scoped `GET /api/v1/analytics`.\n3. **`src/components/dashboard/AnalyticsTab.tsx`.**\n   - Add `nightReplies` to the local `Data` interface.\n   - Replace the `[label, value]` 2-tuple with a tile that has an optional `sub` line, for example `{ label, value, sub? }`.\n   - The night tile keeps its message count as the main value. Its sub-line shows `dash.analytics.nightAnswered`.\n   - If `share` is `null`, no sub-line is rendered.\n   - There are still 9 tiles, and keys stay unique (`key={label}`).\n4. **i18n: new key `dash.analytics.nightAnswered`** in en, kk and ru.\n   - The wording says **conversations** explicitly, so owners don't compare it with the message count above it.\n   - It uses a plural-neutral pattern, because `f()` has no plural rules:\n     - en: `\"Conversations answered by the bot: {answered} of {total} ({share}%)\"`\n     - ru: `\"Диалогов с ответом бота: {answered} из {total} ({share}%)\"`\n     - kk: `\"Бот жауап берген диалогтар: {total} ішінен {answered} ({share}%)\"`\n   - The existing `night` label stays as it is.\n\n## Out of scope\n- Response-time SLA, or an \"answered that night / within N minutes\" figure.\n- MCP `get_stats` output, public landing stats (`src/server/engine/stats.ts`) and `src/content/docs.ts`.\n- Per-day breakdown of night conversations, and changes to the chart or table.\n- Changing the existing `night` message count or how it is defined.\n- New migrations or indexes.\n\n## Acceptance criteria\nEvery DB fixture is built at fixed **Asia/Almaty wall-clock times** on calendar dates 2–3 days ago (10 days ago for F), and called with `days = 7`. Fixtures are not built as offsets from `Date.now()`, so a run near midnight can't move a fixture across the window edge or across the 20:00/09:00 boundary.\n\n| # | Criterion | How it's tested |\n|---|-----------|-----------------|\n| AC1 | Conversation A has a night inbound at 23:00 and a non-follow-up bot reply at 23:01. It is counted in `conversations` and in `answered`. | new `tests/night-replies.test.ts` |\n| AC2 | Conversation B has a night inbound at 02:00 and no outbound message. It is counted in `conversations` but not in `answered`. | same |\n| AC3 | Conversation C has a night inbound at 21:00 and only a bot follow-up (`is_followup = true`) afterwards. It is not answered. Conversation D has a night inbound at 22:00 and only an owner reply afterwards. It is not answered either. | same |\n| AC4 | Conversation E has only day inbounds (12:00), plus a bot reply. It is not counted in `conversations`. | same |\n| AC5 | Conversation F has a night inbound 10 days ago (outside `days = 7`) and a bot reply. It is not counted. | same |\n| AC6 | A test conversation (`is_test = true`) with an answered night inbound is not counted. A second project with answered night conversations does not change project 1's numbers (tenancy). | same |\n| AC7 | Conversation G has a bot reply at 20:30, then a night inbound at 21:00, and nothing after that. It is not answered: the reply has to come after the earliest night inbound. | same |\n| AC8 | With fixtures A–G, `nightReplies` equals `{ conversations: 5, answered: 1, share: 20 }`. A project with no night inbounds returns `{ conversations: 0, answered: 0, share: null }`. | same |\n| AC9 | The existing `totals` keys and values don't change, and `totals` has no `nightReplies` key. That means MCP `get_stats` output is unchanged. | same, plus existing `tests/mcp-api.test.ts` passes |\n| AC10 | The OpenAPI `Analytics` schema includes `nightReplies` with the types above, and `src/lib/api-types.ts` matches it. | `npm run api:check`, `tests/openapi.test.ts` |\n| AC11 | `dash.analytics.nightAnswered` exists in en, kk and ru and contains the placeholders `{answered}`, `{total}` and `{share}`. | `npm run i18n:check`, plus a placeholder assertion in the new test |\n| AC12 | The dashboard Analytics tab shows the night tile with the sub-line (for example \"… 1 of 5 (20%)\") and still renders 9 tiles. | `e2e/app.spec.ts`: extend the analytics check (seed one answered night conversation in `e2e/seed.mts`) |\n| AC13 | Typecheck, lint, knip and build pass. | `npm run typecheck`, `npm run lint`, `npm run knip`, `npx next build` (`ship-check` skill) |\n\n## Notes for dev\n- Open the `access-reviewer` skill. The response of the public `/api/v1/analytics` route changes, even though the route itself doesn't.\n- The night-hour test inside the CTE must use the same `extract(hour … AT TIME ZONE ${tz})` expression as the existing `night` total, so the two figures always agree on what \"night\" means.",
+  "review": {
+    "risks": [
+      "share (and possibly the counts) will come back as a string, not a number, unless the SQL casts it. postgres.js returns count() and round() as bigint/numeric strings. tests/openapi.test.ts already checks GET /api/v1/analytics against the Analytics schema, so it would fail on `share: [integer, null]`. The existing totals avoid this with ::int casts.",
+      "'Answered' is measured against the earliest night inbound only. If a conversation's first night message got a bot reply and a later night message in the window did not, it still counts as answered. This fits the 'conversations answered' wording, but agency users may read it as 'all night messages answered'.",
+      "The CTE keys on `m.project_id = p.id` and joins conversations for `is_test`, but the EXISTS subquery only filters on conversation_id. That is safe because a conversation belongs to one project, but the subquery should not add a project_id filter that skips the messages_conv_idx index.",
+      "Rounding can differ depending on where share is computed. Postgres round(numeric) rounds half away from zero, while round(double) and JS Math.round round differently at .5. Tests at exact .5 values could break if the implementation moves between SQL and JS.",
+      "projectAnalytics already runs 8 sequential queries, and this adds a 9th on every dashboard load and every MCP get_stats call. MCP fetches the whole admin analytics payload and then throws nightReplies away. The cost is acceptable at current scale, but it grows with days=90.",
+      "GET /api/v1/analytics is public and scoped by owner token, so its response contract grows. The change only adds aggregate counts from the same tenant-scoped data, so there is no new data exposure. Strict external clients that reject unknown fields could still break. The spec also leaves the docs.ts API description unchanged.",
+      "The AC12 e2e check depends on time. If e2e/seed.mts builds the night conversation as an offset from Date.now(), or in UTC instead of the project time zone, it can land in day hours or outside the window. The tile text depends on whatever the seed holds, not necessarily '1 of 5'.",
+      "Bot replies are stored only after a successful send (reply.ts step 9), so 'answered' does not count failed deliveries. This holds as long as no channel adapter stores before sending. Worth keeping in mind for future channels.",
+      "Cast in SQL: `count(*)::int` for conversations and answered. Either compute share in TS as `conversations ? Math.round(100*answered/conversations) : null`, or use `round(...)::int`. State which in the spec, and assert `typeof share === 'number'` in tests/night-replies.test.ts.",
+      "Make the e2e seed (AC12) build its night inbound and bot reply at fixed Asia/Almaty wall-clock times, the same as the unit fixtures. Assert the exact sub-line computed from what the seed contains (including any existing seeded night conversations), not the example '1 of 5'.",
+      "In the definitions, say explicitly that 'answered' means a reply after the earliest night inbound in the window, not every night message. Put the same text in a code comment in analytics.ts so nobody 'fixes' it later and makes it disagree with the tests.",
+      "For the access-reviewer pass, confirm that both GET /api/admin/analytics and GET /api/v1/[...path] analytics reach projectAnalytics(p) only with the authenticated project, and that no query parameter other than `days` gets into the new query."
+    ]
+  },
+  "branch": "ai/270-show-bot-answered-night-conversations-an",
+  "worktree": "/home/user/Slot-Flow-Jazyl/.worktrees/run-mxr7srhd-a95eb4",
+  "qa": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "typecheck",
+        "command": "npm run typecheck",
+        "ok": true,
+        "ms": 3050,
+        "tail": "Generating route types...\n✓ Types generated successfully"
+      },
+      {
+        "name": "lint",
+        "command": "npm run lint",
+        "ok": true,
+        "ms": 10399,
+        "tail": ""
+      },
+      {
+        "name": "dead code",
+        "command": "npm run knip",
+        "ok": true,
+        "ms": 1389,
+        "tail": "Configuration hints (1)\n.css  Compiled extension excluded by knip.json → project (imports not followed)"
+      },
+      {
+        "name": "api contract",
+        "command": "npm run api:check",
+        "ok": true,
+        "ms": 1353,
+        "tail": "api types are up to date"
+      },
+      {
+        "name": "i18n",
+        "command": "npm run i18n:check",
+        "ok": true,
+        "ms": 278,
+        "tail": "i18n check passed for en, kk, ru"
+      },
+      {
+        "name": "security scan",
+        "command": "npm run security:scan",
+        "ok": true,
+        "ms": 790,
+        "tail": "npm audit (production dependencies): critical 0, high 0, moderate 3, low 0\ngitleaks: not installed on this machine, skipped (CI runs it on the full history)"
+      },
+      {
+        "name": "tests",
+        "command": "npm test",
+        "ok": true,
+        "ms": 44015,
+        "tail": "RUN  v5.1.2 /home/user/Slot-Flow-Jazyl/.worktrees/run-mxr7srhd-a95eb4\n\n\n Test Files  46 passed (46)\n      Tests  462 passed (462)\n   Start at  07:14:51\n   Duration  43.59s (tests 75%, import 21%, transform 3%, setup 1%)\n\n    Isolate  46 workers spawned · ~85ms startup each (spawn + environment, per file)\n             at least ~3.81s faster with isolate: false — reuses workers across files instead of one per file"
+      },
+      {
+        "name": "browser e2e",
+        "command": "npm run e2e:gate",
+        "ok": true,
+        "ms": 64690,
+        "tail": "  ✓  25 e2e/app.spec.ts:246:3 › loading indicator (#116) › the status page shows the turning logo until the checks answer (2.1s)\n  ✓  26 e2e/app.spec.ts:258:3 › owner dashboard › opens by the secret link and shows the business and the visitor's conversation (708ms)\n  ✓  27 e2e/app.spec.ts:269:3 › owner dashboard › the logo spins while the bot loads, then the business replaces it (#114) (2.3s)\n  ✓  28 e2e/app.spec.ts:282:3 › owner dashboard › analytics shows the night tile with the bot-answered night conversations (#270) (1.2s)\n  ✓  29 e2e/app.spec.ts:291:3 › owner dashboard › a malformed token is a 404 and a wrong but well-formed token does not leak anything (582ms)\n\n  29 passed (38.6s)\n\ne2e gate passed\nTurbopack build encountered 1 warning:\n./.worktrees/run-mxr7srhd-a95eb4/src/instrumentation.ts:17:5\nWarning: A Node.js API is used (process.once at line: 17) which is not supported in the Edge Runtime.\n    Learn more: https://nextjs.org/docs/api-reference/edge-runtime\n  \u001b[90m15 |\u001b[0m   \u001b[36mconst\u001b[0m { startDraining } = \u001b[36mawait\u001b[0m \u001b[36mimport\u001b[0m(\u001b[32m\"./server/lifecycle\"\u001b[0m);\n  \u001b[90m16 |\u001b[0m   \u001b[36mfor\u001b[0m (\u001b[36mconst\u001b[0m sig \u001b[36mof\u001b[0m [\u001b[32m\"SIGTERM\"\u001b[0m, \u001b[32m\"SIGINT\"\u001b[0m] \u001b[36mas\u001b[0m \u001b[36mconst\u001b[0m)\n\u001b[33m\u001b[1m>\u001b[0m \u001b[90m17 |\u001b[0m     process.once(sig, () => {\n  \u001b[90m   |\u001b[0m     \u001b[33m\u001b[1m^^^^^^^^^^^^\u001b[0m\n  \u001b[90m18 |\u001b[0m       startDraining();\n  \u001b[90m19 |\u001b[0m       \u001b[90m// Next exits as soon as in-flight requests finish; flush buffered spans on the way ...\u001b[0m\n  \u001b[90m20 |\u001b[0m       \u001b[36mvoid\u001b[0m telemetry?.shutdown();\n\nEcmascript file had an error\n\n\n[WebServer] ⚠ \"next start\" does not work with \"output: standalone\" configuration. Use \"node .next/standalone/server.js\" instead."
+      },
+      {
+        "name": "red-team suite",
+        "command": "npx vitest run tests/redteam.test.ts",
+        "ok": true,
+        "ms": 3517,
+        "tail": "RUN  v5.1.2 /home/user/Slot-Flow-Jazyl/.worktrees/run-mxr7srhd-a95eb4\n\n\n Test Files  1 passed (1)\n      Tests  17 passed (17)\n   Start at  07:16:40\n   Duration  2.90s (tests 83%, import 11%, transform 6%)"
+      }
+    ],
+    "findings": [
+      {
+        "severity": "low",
+        "text": "next.config.ts: `turbopack.root` and `outputFileTracingRoot` are now set from `fs.realpathSync(node_modules)`. That path comes from the filesystem at build time and nothing checks it. Attack: in a worktree or CI checkout, `node_modules` is a symlink to a directory high in the tree (for example `/node_modules`, which makes the root `/`, or a shared home directory). Turbopack and the standalone file tracer then use a much wider root, and the trace can pull files from outside the project into `.next/standalone`, such as a sibling checkout's `.env.local`. In a normal checkout or Docker build nothing changes, because `node_modules` is a real directory. Fix: apply the override only when an explicit env flag is set (for example `SLOTFLOW_WORKTREE=1`), or refuse a root that is not an ancestor of `projectDir`. Never apply it in production builds."
+      },
+      {
+        "severity": "low",
+        "text": "Cost of the public `/api/v1/analytics` endpoint (owner-token scoped). The new CTE adds one more scan over all of a project's inbound messages in the window, filtered by `extract(hour … AT TIME ZONE tz)`, which no index can serve. It also runs one EXISTS probe per night conversation. Attack: someone holding a leaked or legitimate owner token calls `GET /api/v1/analytics?days=<max>` in a tight loop on a large project, and every call costs one more full window scan than before. This needs no cross-tenant access and only makes an existing cost worse. Fix: confirm that the v1 route has a per-token rate limit and that `days` is clamped (the diff doesn't show either), or cache the analytics response briefly."
+      },
+      {
+        "severity": "low",
+        "text": "Invariant consistency: the new CTE uses `NOT c.is_test` and `NOT o.is_followup` without `COALESCE`, but the leads query next to it uses `NOT COALESCE(c.is_test, false)`. If either column is ever NULL (legacy rows, or an insert path that omits the column when the column has no NOT NULL default), the conversation silently drops out of `conversations`, or a real bot reply is not counted as `answered`. The figure then under-reports or disagrees with `totals.night`. This is not exploitable across tenants, but it breaks the promise that the 'answered share' metric matches the night total. Fix: use `COALESCE(..., false)`, or confirm that both columns are NOT NULL with defaults."
+      },
+      {
+        "severity": "low",
+        "text": "Tenancy defence in depth: the CTE filters on `m.project_id = p.id` but never checks `c.project_id = p.id`, and the EXISTS subquery matches only on `o.conversation_id`. Isolation depends entirely on `messages.project_id` always matching its conversation's project. No path in this diff lets project B write a message with project A's `conversation_id`, so this was not exploitable in the review. If any ingestion path ever writes a mismatched pair, though, project A's analytics would count B's conversation and B's bot replies. Fix: add `AND c.project_id = ${p.id}` in the CTE and `AND o.project_id = ${p.id}` in the EXISTS subquery, at negligible cost."
+      }
+    ]
+  },
+  "preview": null,
+  "pr": {
+    "number": 271,
+    "url": "https://github.com/qwopop/Slot-Flow-Jazyl/pull/271"
+  },
+  "message": "Waiting for a human to approve."
+}

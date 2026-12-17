@@ -1,0 +1,5 @@
+{"node":"intake","startedAt":"2026-12-17T06:59:23.337Z","ms":19264,"next":"pm","note":"issue #267 [feature, ai-agent]","usage":{"tokensIn":114003,"tokensOut":1548,"costUsd":0.1827406}}
+{"node":"pm","startedAt":"2026-12-17T06:59:42.601Z","ms":52147,"next":"eng_review","usage":{"tokensIn":259002,"tokensOut":5404,"costUsd":0.3993}}
+{"node":"eng_review","startedAt":"2026-12-17T07:00:34.749Z","ms":54183,"next":"pm","note":"spec sent back to PM","usage":{"tokensIn":242688,"tokensOut":5239,"costUsd":0.42113720000000004}}
+{"node":"pm","startedAt":"2026-12-17T07:01:28.934Z","ms":51322,"next":"eng_review","usage":{"tokensIn":123852,"tokensOut":5487,"costUsd":0.2777176}}
+{"node":"eng_review","startedAt":"2026-12-17T07:02:20.259Z","ms":52403,"next":null,"note":"Escalated to a human: the architect still rejects the spec after two rewrites","usage":{"tokensIn":245128,"tokensOut":5142,"costUsd":0.4209799999999999}}

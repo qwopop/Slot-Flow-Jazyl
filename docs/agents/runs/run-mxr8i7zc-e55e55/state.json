@@ -1,0 +1,109 @@
+{
+  "id": "run-mxr8i7zc-e55e55",
+  "input": {
+    "request": "Agencies have to explain the dashboard numbers to their clients (CusDev pain 3: the agency takes the blame). In the owner dashboard analytics tab (src/components/dashboard/AnalyticsTab.tsx), give every existing figure tile a one-sentence help text that says exactly what it counts and over which period, shown as an accessible tooltip (title plus aria-describedby). UI and i18n only: no API, query or schema change. New strings in en, kk and ru. Covered by a test.",
+    "source": "cli"
+  },
+  "status": "escalated",
+  "node": "eng_review",
+  "attempts": {
+    "pm": 2
+  },
+  "usage": {
+    "tokensIn": 864316,
+    "tokensOut": 23987,
+    "costUsd": 1.6495788
+  },
+  "steps": [
+    {
+      "node": "intake",
+      "startedAt": "2026-12-17T07:25:01.033Z",
+      "ms": 13824,
+      "next": "pm",
+      "note": "issue #274 [feature, ai-agent]",
+      "usage": {
+        "tokensIn": 86945,
+        "tokensOut": 936,
+        "costUsd": 0.1664308
+      }
+    },
+    {
+      "node": "pm",
+      "startedAt": "2026-12-17T07:25:14.858Z",
+      "ms": 47144,
+      "next": "eng_review",
+      "usage": {
+        "tokensIn": 155745,
+        "tokensOut": 4644,
+        "costUsd": 0.293483
+      }
+    },
+    {
+      "node": "eng_review",
+      "startedAt": "2026-12-17T07:26:02.004Z",
+      "ms": 47935,
+      "next": "pm",
+      "note": "spec sent back to PM",
+      "usage": {
+        "tokensIn": 146861,
+        "tokensOut": 4474,
+        "costUsd": 0.3361204
+      }
+    },
+    {
+      "node": "pm",
+      "startedAt": "2026-12-17T07:26:49.940Z",
+      "ms": 72362,
+      "next": "eng_review",
+      "usage": {
+        "tokensIn": 219114,
+        "tokensOut": 7603,
+        "costUsd": 0.39973460000000005
+      }
+    },
+    {
+      "node": "eng_review",
+      "startedAt": "2026-12-17T07:28:02.303Z",
+      "ms": 63187,
+      "next": null,
+      "note": "Escalated to a human: the architect still rejects the spec after two rewrites",
+      "usage": {
+        "tokensIn": 255651,
+        "tokensOut": 6330,
+        "costUsd": 0.45380999999999994
+      }
+    }
+  ],
+  "createdAt": "2026-12-17T07:25:01.032Z",
+  "updatedAt": "2026-12-17T07:29:05.490Z",
+  "kind": "feature",
+  "title": "Add accessible help text to every analytics tile",
+  "issue": {
+    "number": 274,
+    "url": "https://github.com/qwopop/Slot-Flow-Jazyl/issues/274",
+    "labels": [
+      "feature",
+      "ai-agent"
+    ]
+  },
+  "spec": "# Spec: help text on every analytics tile (#274)\n\n**Kind:** feature · **Labels:** `feature`, `product` · **Branch:** `feat/274-analytics-tile-help` · PR says `Closes #274`\n\n## Problem\n\nAgencies have to explain the numbers on the owner dashboard to their clients (CusDev pain 3: the agency takes the blame). The nine tiles in `src/components/dashboard/AnalyticsTab.tsx` show only a short label. They don't say what is counted, over which period, or what is left out (the test chat, unanswered messages, follow-ups that are also counted as bot replies). When an agency's numbers don't match the client's own count, the agency loses the client's trust.\n\n## Scope\n\n1. **Help text.** Each of the nine tiles gets one sentence of help text that says exactly what it counts and over which period. The text sits in a new dictionary object `dash.analytics.help.<key>` in `en`, `kk` and `ru`.\n2. **Accessible tooltip.** Each tile is a focusable `role=\"group\"` element with:\n   - `tabIndex={0}`\n   - `title` set to the help text\n   - `aria-labelledby` pointing at the tile's label element and value element\n   - `aria-describedby` pointing at an `sr-only` element holding the help text\n\n   Ids are built as `${useId()}-${key}`. `useId()` is called once, at the top of the component, never inside `map`.\n3. **Tile records.** Replace the `[label, value]` tuples with records `{ key, label, value }`. `key` is one of `messages | botReplies | night | leads | bookings | handoffs | followups | response | cost`. That stable key is used for the React `key`, the ids and the `a.help[key]` lookup.\n4. **Period always matches the numbers.** `{n}` is filled with `f()` from `d.data.days`, the period the API returns with the data on screen. It is never taken from the `days` state.\n5. **Complexity.** If the tile markup pushes `AnalyticsTab` over the lint ceiling of 15, move it into a small `StatTile` component in the same file that is not exported. Do not raise the baseline.\n\n## Out of scope\n\n- Any change to the API, queries, schema or contract: `src/server/engine/analytics.ts`, `src/server/admin-api.ts`, `docs/specs/openapi.yaml`, `src/lib/api-types.ts`, `db/migrations/`.\n- Fixing how a metric is counted. The help text describes what the code does today. Two counting gaps found while writing this spec become follow-up issues: `bookings` includes the test chat, and `handoffs` is keyed on `last_message_at`.\n- Help on touch devices. A native `title` gives no tooltip on mobile, so mobile owners get no help text from this issue. That is an **accepted gap**, and a follow-up issue (tap-to-reveal popover) will be filed.\n- Changing tile labels. The night label \"20:00–09:00\" stays; the help text gives the exact range.\n- Help on the per-day chart and table. They also use the `days` state, so the same period drift exists there; that goes to a separate issue.\n- Playwright coverage.\n\n## Tile definitions (source of truth for the help text)\n\nThese definitions were checked against `src/server/engine/analytics.ts` and the follow-up insert in `src/server/engine/reply.ts:217`. Follow-ups are stored with `sender = 'bot'`, so they are counted in both `botReplies` and `followups`.\n\nUnless a row says otherwise:\n- the window is the last `{n}` days up to now, by creation time;\n- the test chat is excluded (`NOT c.is_test`).\n\n| Key | What is counted | Test chat | Reference en text (≤ 200 chars) |\n|---|---|---|---|\n| `messages` | Incoming messages (`direction='in'`), all channels | excluded | Messages customers sent in the last {n} days across all channels, excluding the test chat. |\n| `botReplies` | Outgoing messages with `sender='bot'`; includes follow-ups, excludes owner replies | excluded | Messages the bot sent in the last {n} days, including automatic follow-ups but not your own replies, excluding the test chat. |\n| `night` | Incoming messages with a local hour of 20:00–08:59, in the project's time zone (Settings → Time zone, default Asia/Almaty) | excluded | Customer messages received from 20:00 to 08:59 in the last {n} days, in the time zone set in Settings (Asia/Almaty by default), excluding the test chat. |\n| `leads` | Leads created in the window, including leads with no conversation | excluded | Leads created in the last {n} days, excluding leads from the test chat. |\n| `bookings` | Bookings created in the window whose status is now `confirmed` | **not excluded** | Bookings created in the last {n} days that are currently confirmed, including any made from the test chat. |\n| `handoffs` | Conversations with a handoff reason whose **last message** is in the window | excluded | Conversations handed over to a person whose latest message falls in the last {n} days, excluding the test chat. |\n| `followups` | Outgoing messages with `is_followup` set; these are also counted in Bot replies | excluded | Automatic follow-up messages the bot sent in the last {n} days, excluding the test chat; they are also counted in Bot replies. |\n| `response` | Median time from a customer message in the window to the next outgoing message (bot or owner, which can arrive after the window). Messages that got no reply are left out. | excluded | Median time from a customer message in the last {n} days to the next reply from the bot or you, excluding the test chat and messages that got no reply. |\n| `cost` | Sum of `cost_usd` of messages in the window; an estimate for monitoring | excluded | Estimated AI cost of messages in the last {n} days, excluding the test chat; for monitoring only, not an invoice. |\n\nThe `kk` and `ru` texts must say the same thing. Each one is reviewed by a native speaker (see AC8).\n\n## Acceptance criteria\n\n1. **Dictionary keys.** `dash.analytics.help` exists in `en`, `kk` and `ru` with exactly the nine keys above, and `npm run i18n:check` passes.\n2. **Every tile is wired.** With a fixture that has every total filled in, the rendered markup has nine tiles. Each tile has:\n   - `role=\"group\"`\n   - `tabindex=\"0\"`\n   - a `title` equal to `f(t.dash.analytics.help[key], { n: data.days })`\n   - an `aria-describedby` id that resolves to an element whose text is that same string\n3. **No unresolved placeholders.** For `en`, `kk` and `ru`, no rendered `title` or help text contains `{` or `}`.\n4. **Accessible name.** Each tile's `aria-labelledby` lists ids that resolve to its label element and its value element. Their combined text contains the tile's translated label.\n5. **Period follows the data.** If the `useLoad` fixture returns `days: 7` while the component state is still the default 30, every help text contains \"7\" and none contains \"30\". This is tested only by changing the fixture: no `initialDays` prop and no extra export.\n6. **One readable sentence.** In each language, each help value:\n   - ends in `.`, `!` or `?`;\n   - contains no `. `, `! ` or `? ` before the end;\n   - contains `{n}` exactly once;\n   - is at most 200 characters after `{n}` is filled in.\n7. **Unique ids, stable keys.** All `id` attributes in the tile grid are unique, and tiles are keyed by their stable key, not by the translated label (checked in the code at review).\n8. **Content is correct.** The PR reviewer checks the `en` text against the corrected table above, including all of these:\n   - \"excluding the test chat\" on every row marked excluded, and no such claim on `bookings`;\n   - unanswered messages left out of `response`;\n   - the follow-up overlap stated on `followups` (and on `botReplies`);\n   - 20:00–08:59 and the Settings time zone with its Asia/Almaty default on `night`.\n\n   A native speaker signs off on `kk` and `ru` in the PR.\n9. **Scope guard.** `git diff main --stat` touches none of the files listed under \"Out of scope\". `npm run api:check`, `tests/openapi.test.ts` and `tests/data-model.test.ts` pass unchanged.\n10. **Gates pass.** All of these pass, with no new entry in `eslint-complexity-baseline.json` and no new unused exports:\n    - `npm run typecheck`\n    - `npm run lint` (complexity ≤ 15 for `AnalyticsTab.tsx`, no `any`)\n    - `npm run knip`\n    - `npm test`\n    - `npx next build`\n11. **Safe rendering.** Help text is rendered as React text only: there is no `dangerouslySetInnerHTML` in `AnalyticsTab.tsx`.\n\n## Tests that prove it\n\n| AC | Proof |\n|---|---|\n| 1 | `npm run i18n:check` (existing) plus `npm run typecheck`. `kk` and `ru` are typed against the `en` dictionary shape. |\n| 2–7, 11 | **New** `tests/analytics-help.test.ts` (see below). |\n| 8 | Manual review checklist in the PR description; it cannot be automated. |\n| 9 | Existing `npm run api:check`, `tests/openapi.test.ts` and `tests/data-model.test.ts`, plus the diff check in CI or review. |\n| 10 | The existing `ship-check` gate (`.agents/skills/ship-check`). |\n\n**Design of `tests/analytics-help.test.ts`** (vitest, node environment, same pattern as `tests/landing-hero.test.ts`):\n\n- Mock the hooks but keep the real `f` and `Panel`:\n  ```ts\n  vi.mock(\"@/components/dashboard/shared\", async (orig) => ({ ...(await orig()), useDash, useLoad }))\n  ```\n  The component imports `./shared`, which resolves to the same module through the `@` alias in `vitest.config.mts`. `useDash` returns `{ t: getDict(lang) }`. `useLoad` returns `{ data: fixture }`, where the fixture is a full `totals` object and its `days` is set per test.\n- Render with `renderToStaticMarkup(createElement(AnalyticsTab))`. `useId` works in SSR.\n- Use `it.each(locales)` for AC2–AC4 and AC6. Parse the tile `<div role=\"group\">` elements and resolve the `aria-describedby` and `aria-labelledby` ids against the rendered `id`s.\n- AC5: the fixture has `days: 7`. Assert that every help text contains \"7\" and that none contains \"30\".\n- AC6: iterate over the raw dictionary values for each locale, and also over the rendered values for the 200-character cap.\n- AC7: collect every `id=\"...\"` in the tile grid and assert that none repeats.\n- AC11: read the source file and assert that it does not contain `dangerouslySetInnerHTML`.\n- No database access is needed, but the file still runs under `tests/setup.ts` like the other tests.\n\nWrite the test first. It fails on `main` (no `role=\"group\"` and no `help` keys), and it must pass on the branch.",
+  "review": {
+    "risks": [
+      "Data flow is sound: GET analytics already returns `days` after clamping it to 1..90 (admin-api.ts:472). useLoad keeps the old data while it fetches the new period, so filling {n} from d.data.days keeps the help text in step with the numbers on screen. No API, openapi, schema or contract change is needed.",
+      "Every tile definition matches analytics.ts. bookings has no is_test filter; handoffs is keyed on last_message_at; night is hour >= 20 OR < 9 in p.timezone, default Asia/Almaty; leads uses LEFT JOIN with NOT COALESCE(c.is_test,false), so leads with no conversation are counted. Follow-ups are stored as direction='out', sender='bot', is_followup=true (reply.ts:217), so the overlap is real.",
+      "response pairs each customer message with the next direction='out' message from any sender. That includes automatic follow-ups, which can be hours later, and 'system' if a system message is ever stored as out. 'Next reply from the bot or you' is roughly right, but a follow-up can raise the median.",
+      "Accessibility: a native title shows on mouse hover but not on keyboard focus. Sighted keyboard users can tab to all 9 tiles but see no help text. Only screen-reader users get it, through aria-describedby. The spec accepts the gap on touch devices but does not mention keyboard users.",
+      "Adding tabIndex=0 to 9 non-interactive tiles adds 9 tab stops before the period buttons and chart. That is acceptable, but it is a UX cost.",
+      "f() in shared.tsx turns an unknown placeholder into an empty string. A typo such as {days} or {N} would leave 'in the last  days' and still pass AC3. AC6 ({n} exactly once in the raw value) is the only guard, so it must run on the raw dictionary strings.",
+      "The kk and ru texts for night and botReplies are close to the 200-character cap after {n} is filled, and Russian often uses abbreviations like 'т. е.' that break the 'no \". \"' rule. Translators need both limits up front.",
+      "The chart, the table and fillDays still use the days state, so they can disagree with the tiles while a new period loads. The spec already defers this to a separate issue.",
+      "React 19.3 useId values contain characters such as « » or _r_..._. Idref matching in the test must use a plain string comparison, not CSS selectors.",
+      "Fix the night help text and the table: the time zone field is in the tab labelled 'Bot settings' (t.dash.tabs.settings), not 'Settings'. Change the reference to 'Bot settings → Time zone', and make kk and ru use their own translated tab label.",
+      "Test design: vi.mock is hoisted above top-level consts, so the factory cannot use useDash and useLoad declared normally. Declare them, and a mutable fixture or lang holder, with vi.hoisted(). Type the original module as `await orig<typeof import(\"@/components/dashboard/shared\")>()` so the no-any lint rule passes.",
+      "Test design: Panel is kept real, and real code inside shared.tsx calls the unmocked useDash. That works today only because Panel does not call useDash and LoadingLogo is not rendered when data exists. State in the spec that the fixture must always return data. Also check that LoadingLogo's imports load in a node environment, or mock '@/components/site/LoadingLogo'.",
+      "Add the keyboard gap to Out of scope next to the touch gap ('title is not shown on keyboard focus; the follow-up popover covers both'), or give the tile a visible help affordance on focus such as a focus-visible caption.",
+      "AC6: say explicitly that the '{n} exactly once' check runs on the raw dictionary value before f() fills it. That is the only guard against a mistyped placeholder."
+    ]
+  },
+  "message": "Escalated to a human: the architect still rejects the spec after two rewrites"
+}
