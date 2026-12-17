@@ -190,6 +190,15 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     const invalid = await v1(token, "GET", "leads?limit=1&cursor=invalid");
     expect(invalid.status).toBe(400);
     expect(await invalid.json()).toMatchObject({ error: "invalid_cursor" });
+    const foreignProjectCursor = Buffer.from(JSON.stringify({
+      projectId: "00000000-0000-4000-8000-000000000000",
+      resource: "leads",
+      createdAt: first.items[0].created_at,
+      id: first.items[0].id,
+    })).toString("base64url");
+    const crossProject = await v1(token, "GET", `leads?limit=1&cursor=${encodeURIComponent(foreignProjectCursor)}`);
+    expect(crossProject.status).toBe(400);
+    expect(await crossProject.json()).toMatchObject({ error: "invalid_cursor" });
     const invalidLimit = await v1(token, "GET", "conversations?limit=201");
     expect(invalidLimit.status).toBe(400);
   });
