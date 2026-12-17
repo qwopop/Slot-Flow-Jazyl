@@ -35,6 +35,7 @@ export interface MonitorSample {
   ts: number;
   hpa?: Record<string, number>;
   dbConnections?: number;
+  pendingPods?: number;
   pods?: Array<{ name: string; cpuM: number; memMi: number }>;
   prod?: { code: string; seconds: number };
 }
@@ -43,6 +44,7 @@ export function clusterPeaks(samples: MonitorSample[], from: number, to: number)
   webReplicasPeak: number;
   workerReplicasPeak: number;
   dbConnectionsPeak: number;
+  pendingPodsPeak: number;
   dbCpuPeakM: number;
   webCpuPeakM: number;
   workerCpuPeakM: number;

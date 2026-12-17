@@ -131,6 +131,7 @@ export function clusterPeaks(samples, from, to) {
     webReplicasPeak: peak((s) => replicas(s, "web")),
     workerReplicasPeak: peak((s) => replicas(s, "worker")),
     dbConnectionsPeak: peak((s) => s.dbConnections),
+    pendingPodsPeak: peak((s) => s.pendingPods),
     dbCpuPeakM: peak((s) => podSum(s, /-db-\d+$/)), // the CloudNativePG instance, not the pooler
     webCpuPeakM: peak((s) => podSum(s, /-web-/)),
     workerCpuPeakM: peak((s) => podSum(s, /-worker-/)),

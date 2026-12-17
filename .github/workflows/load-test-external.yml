@@ -69,8 +69,8 @@ jobs:
     outputs:
       revision: ${{ steps.live.outputs.revision }}
       pod: ${{ steps.seed.outputs.pod }}
-      start_at: ${{ steps.plan.outputs.start_at }}
-      end_at: ${{ steps.plan.outputs.end_at }}
+      start_at: ${{ steps.seed.outputs.start_at }}
+      end_at: ${{ steps.seed.outputs.end_at }}
       shards: ${{ steps.plan.outputs.shards }}
       sequence: ${{ steps.plan.outputs.sequence }}
     steps:
@@ -238,7 +238,9 @@ jobs:
           K6_BROWSER_HEADLESS: "true"
           K6_BROWSER_ARGS: "no-sandbox"
         run: |
-          set -uo pipefail
+          # GitHub runs this with bash -e: switch it off, k6 exits 99 when a threshold fails and the next tiers must still run
+          set +e -uo pipefail
+          [[ "$START_AT" =~ ^[0-9]+$ ]] || { echo "no start time from prepare; the shards would not start together"; exit 1; }
           export K6_BROWSER_EXECUTABLE_PATH="$(command -v google-chrome || command -v chromium)"
           from=$(jq -rn --arg s "$SEQUENCE" --argjson i "$SHARD" '$s | split(",")[$i]')
           to=$(jq -rn --arg s "$SEQUENCE" --argjson i "$SHARD" '$s | split(",")[$i + 1]')
@@ -278,6 +280,11 @@ jobs:
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    permissions:
+      id-token: write
+      contents: read
+      actions: write # to cancel this run if prod stops answering
+
     steps:
       - uses: actions/checkout@v4
       - uses: azure/login@v2
@@ -287,14 +294,18 @@ jobs:
           subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
       - name: Sample every minute until the last slot ends
         env:
+          GH_TOKEN: ${{ github.token }}
           START_AT: ${{ needs.prepare.outputs.start_at }}
           END_AT: ${{ needs.prepare.outputs.end_at }}
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
+          [[ "$START_AT" =~ ^[0-9]+$ && "$END_AT" =~ ^[0-9]+$ ]] || { echo "no start or end time from prepare"; exit 1; }
+          prod_failures=0
           mkdir -p results
           # one round trip per sample; parsed here, the run-command pod has kubectl and helm but maybe not jq
           cmd="kubectl -n $NS get hpa -o jsonpath='{range .items[*]}{.metadata.name}={.status.currentReplicas} {end}'; echo; \
             kubectl -n $NS exec slotflow-db-1 -c postgres -- psql -U postgres -tAc \"select count(*) from pg_stat_activity where datname = 'slotflow'\"; \
+            kubectl -n $NS get pods --field-selector=status.phase=Pending --no-headers 2>/dev/null | wc -l; \
             kubectl -n $NS top pods --no-headers"
           AKS_RUN_ATTEMPTS=2
           export AKS_RUN_ATTEMPTS
@@ -306,13 +317,21 @@ jobs:
               logs=$(echo "$out" | jq -r '.logs')
               hpa=$(echo "$logs" | sed -n 1p | tr ' ' '\n' | awk -F= 'NF==2 && $2 ~ /^[0-9]+$/ { printf "{\"%s\":%d}\n", $1, $2 }' | jq -sc 'add // {}')
               db=$(echo "$logs" | sed -n 2p | tr -dc '0-9'); db=${db:-null}
-              pods=$(echo "$logs" | sed -n '3,$p' | awk 'NF>=3 { c=$2; m=$3; sub(/m$/,"",c); sub(/Mi$/,"",m); printf "{\"name\":\"%s\",\"cpuM\":%d,\"memMi\":%d}\n", $1, c, m }' | jq -sc '.')
+              pending=$(echo "$logs" | sed -n 3p | tr -dc '0-9'); pending=${pending:-null}
+              pods=$(echo "$logs" | sed -n '4,$p' | awk 'NF>=3 { c=$2; m=$3; sub(/m$/,"",c); sub(/Mi$/,"",m); printf "{\"name\":\"%s\",\"cpuM\":%d,\"memMi\":%d}\n", $1, c, m }' | jq -sc '.')
             else
-              hpa='{}'; db=null; pods='[]'
+              hpa='{}'; db=null; pending=null; pods='[]'
             fi
-            jq -cn --argjson ts "$ts" --argjson hpa "$hpa" --argjson db "$db" --argjson pods "$pods" \
+            jq -cn --argjson ts "$ts" --argjson hpa "$hpa" --argjson db "$db" --argjson pending "$pending" --argjson pods "$pods" \
               --arg code "${prod% *}" --argjson secs "${prod#* }" \
-              '{ts: $ts, hpa: $hpa, dbConnections: $db, pods: $pods, prod: {code: $code, seconds: $secs}}' | tee -a results/monitor.jsonl | cut -c1-200
+              '{ts: $ts, hpa: $hpa, dbConnections: $db, pendingPods: $pending, pods: $pods, prod: {code: $code, seconds: $secs}}' | tee -a results/monitor.jsonl | cut -c1-200
+            # dev and prod share the nodes: stop the load if prod fails three probes in a row (cleanup still rolls dev back)
+            if [ "${prod% *}" = "200" ]; then prod_failures=0; else prod_failures=$(( prod_failures + 1 )); fi
+            if (( prod_failures >= 3 )); then
+              echo "::error::prod failed 3 probes in a row; cancelling the load run"
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel" || true
+              break
+            fi
             sleep $(( 60 - ( $(date +%s) - ts ) % 60 ))
           done
       - uses: actions/upload-artifact@v4
@@ -354,6 +373,20 @@ jobs:
             --monitor monitor/monitor.jsonl --out aggregate.json | tee -a "$GITHUB_STEP_SUMMARY"
           { echo; echo '```json'; cat aggregate.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cat aggregate.json
+      - name: Errors and generator headroom per shard
+        if: always()
+        run: |
+          set +e
+          for d in results/*/; do
+            echo "== $d"
+            # peak memory (MiB) and 1-minute load average of this generator machine (4 vCPU, 16 GB)
+            [ -f "$d/runner.txt" ] && awk '{ if ($2 > m) m = $2; if ($3 > l) l = $3 } END { print "runner peak memory " m " MiB, peak load " l }' "$d/runner.txt"
+            for log in "$d"/k6-*.log; do
+              [ -f "$log" ] || continue
+              echo "-- $(basename "$log"): most frequent k6 warnings and errors"
+              grep -E 'level=(warning|error)' "$log" | sed -E 's/^time="[^"]*" //; s/(https?:\/\/[^/ ]+)[^ "]*/\1\/.../g' | sort | uniq -c | sort -rn | head -n 8
+            done
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: aggregate
