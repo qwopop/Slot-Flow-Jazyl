@@ -94,39 +94,51 @@ export function appendUniqueById<T extends { id: string }>(current: T[], incomin
 }
 
 /** Load an owner list in cursor pages; stale responses are ignored when filters/search change. */
+interface CursorLoadState<T> {
+  path: string;
+  data: T[] | null;
+  nextCursor: string | null;
+  error: unknown;
+  moreError: unknown;
+  loading: boolean;
+  loadingMore: boolean;
+}
+
+/** Load an owner list in cursor pages; stale responses are ignored when filters/search change. */
 export function useCursorLoad<T extends { id: string }>(path: string, pageSize: number) {
   const { api } = useDash();
-  const [data, setData] = useState<T[] | null>(null);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [moreError, setMoreError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [state, setState] = useState<CursorLoadState<T>>({
+    path,
+    data: null,
+    nextCursor: null,
+    error: null,
+    moreError: null,
+    loading: true,
+    loadingMore: false,
+  });
   const requestId = useRef(0);
   const pagesLoaded = useRef(1);
   const loadingMoreRef = useRef(false);
+  const active = state.path === path ? state : null;
+  const data = active?.data ?? null;
+  const nextCursor = active?.nextCursor ?? null;
+  const error = active?.error ?? null;
+  const moreError = active?.moreError ?? null;
+  const loading = active?.loading ?? true;
+  const loadingMore = active?.loadingMore ?? false;
 
   useEffect(() => {
     const id = ++requestId.current;
     pagesLoaded.current = 1;
     loadingMoreRef.current = false;
-    setData(null);
-    setNextCursor(null);
-    setError(null);
-    setMoreError(null);
-    setLoading(true);
-    setLoadingMore(false);
     api.get<CursorPage<T>>(cursorPagePath(path, pageSize)).then(
       (page) => {
         if (id !== requestId.current) return;
-        setData(page.items);
-        setNextCursor(page.next_cursor);
-        setLoading(false);
+        setState({ path, data: page.items, nextCursor: page.next_cursor, error: null, moreError: null, loading: false, loadingMore: false });
       },
       (e) => {
         if (id !== requestId.current) return;
-        setError(e);
-        setLoading(false);
+        setState({ path, data: null, nextCursor: null, error: e, moreError: null, loading: false, loadingMore: false });
       },
     );
     return () => {
@@ -136,24 +148,46 @@ export function useCursorLoad<T extends { id: string }>(path: string, pageSize: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, pageSize]);
 
+  function setData(updater: T[] | null | ((current: T[] | null) => T[] | null)) {
+    setState((current) => {
+      const base = current.path === path ? current : {
+        path, data: null, nextCursor: null, error: null, moreError: null, loading: true, loadingMore: false,
+      };
+      const nextData = typeof updater === "function" ? updater(base.data) : updater;
+      return { ...base, data: nextData };
+    });
+  }
+
   async function reload() {
     if (loadingMoreRef.current) return;
     const id = requestId.current;
-    if (data === null) setLoading(true);
+    if (data === null) {
+      setState((current) => current.path === path ? { ...current, loading: true } : {
+        path, data: null, nextCursor: null, error: null, moreError: null, loading: true, loadingMore: false,
+      });
+    }
     try {
       const page = await api.get<CursorPage<T>>(cursorPagePath(path, pageSize));
       if (id !== requestId.current) return;
-      setData((current) => {
-        if (!current) return page.items;
-        const firstPageIds = new Set(page.items.map((item) => item.id));
-        return [...page.items, ...current.filter((item) => !firstPageIds.has(item.id))];
+      setState((current) => {
+        const base = current.path === path ? current : {
+          path, data: null, nextCursor: null, error: null, moreError: null, loading: false, loadingMore: false,
+        };
+        const merged = base.data
+          ? [...page.items, ...base.data.filter((item) => !page.items.some((fresh) => fresh.id === item.id))]
+          : page.items;
+        return {
+          ...base,
+          data: merged,
+          nextCursor: pagesLoaded.current === 1 ? page.next_cursor : base.nextCursor,
+          error: null,
+          loading: false,
+        };
       });
-      if (pagesLoaded.current === 1) setNextCursor(page.next_cursor);
-      setError(null);
     } catch (e) {
-      if (id === requestId.current) setError(e);
+      if (id === requestId.current) setState((current) => current.path === path ? { ...current, error: e, loading: false } : current);
     } finally {
-      if (id === requestId.current) setLoading(false);
+      if (id === requestId.current) setState((current) => current.path === path ? { ...current, loading: false } : current);
     }
   }
 
@@ -162,20 +196,23 @@ export function useCursorLoad<T extends { id: string }>(path: string, pageSize: 
     if (!cursor || loadingMoreRef.current) return;
     const id = requestId.current;
     loadingMoreRef.current = true;
-    setLoadingMore(true);
-    setMoreError(null);
+    setState((current) => current.path === path ? { ...current, loadingMore: true, moreError: null } : current);
     try {
       const page = await api.get<CursorPage<T>>(cursorPagePath(path, pageSize, cursor));
       if (id !== requestId.current) return;
-      setData((current) => appendUniqueById(current ?? [], page.items));
-      setNextCursor(page.next_cursor);
+      setState((current) => {
+        const base = current.path === path ? current : {
+          path, data: null, nextCursor: null, error: null, moreError: null, loading: false, loadingMore: false,
+        };
+        return { ...base, data: appendUniqueById(base.data ?? [], page.items), nextCursor: page.next_cursor, moreError: null, loadingMore: false };
+      });
       pagesLoaded.current += 1;
     } catch (e) {
-      if (id === requestId.current) setMoreError(e);
+      if (id === requestId.current) setState((current) => current.path === path ? { ...current, moreError: e, loadingMore: false } : current);
     } finally {
       if (id === requestId.current) {
         loadingMoreRef.current = false;
-        setLoadingMore(false);
+        setState((current) => current.path === path ? { ...current, loadingMore: false } : current);
       }
     }
   }
