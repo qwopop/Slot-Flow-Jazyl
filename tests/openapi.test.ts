@@ -168,6 +168,27 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     conforms("Error", await unknown.json());
   });
 
+  it("dashboard analytics and conversation queries reject invalid parameters (#291)", async () => {
+    const { p } = await owner();
+    for (const days of ["abc", "0", "91", "1.5", "-1"]) {
+      const res = await dispatchAdmin(new Request(`http://x/api/admin/analytics?days=${days}`), p, ["analytics"]);
+      expect(res.status, days).toBe(400);
+      expect(await res.json()).toMatchObject({ error: "invalid_input" });
+    }
+    const analytics = await dispatchAdmin(new Request("http://x/api/admin/analytics"), p, ["analytics"]);
+    expect(analytics.status).toBe(200);
+    for (const filter of ["unknown", "HUMAN", "archived"]) {
+      const res = await dispatchAdmin(new Request(`http://x/api/admin/conversations?filter=${filter}`), p, ["conversations"]);
+      expect(res.status, filter).toBe(400);
+      expect(await res.json()).toMatchObject({ error: "invalid_input" });
+    }
+    const longSearch = "x".repeat(201);
+    const oversized = await dispatchAdmin(new Request(`http://x/api/admin/conversations?q=${longSearch}`), p, ["conversations"]);
+    expect(oversized.status).toBe(400);
+    const valid = await dispatchAdmin(new Request("http://x/api/admin/conversations?filter=human&q=ana"), p, ["conversations"]);
+    expect(valid.status).toBe(200);
+  });
+
   it("public endpoints return the documented shapes", async () => {
     conforms("Health", await (await healthGet()).json());
     conforms("Live", await (await liveGet()).json());
