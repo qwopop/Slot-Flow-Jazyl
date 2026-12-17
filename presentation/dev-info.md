@@ -87,7 +87,7 @@ Four real runs with headless Claude Code agents and the full QA gate (typecheck,
 
 - **Phone-to-dev (#62):** no phone-triggered run exists yet, so there is no chat screenshot, `phone-triggered` issue or merged PR to show. The bot and its tests are in the repository (#157); a live run needs the team's Telegram bot token.
 - **Production phone alert and On-Call packet (#52):** the alert rules exist; delivery to a phone is not wired in the cluster.
-- **Cluster load above 10K (#55):** the generator is evicted for memory at 25K and the regional quota allows no more nodes (see `docs/load-testing/REPORT.md`, "Where the cluster run ends").
+- **Cluster load above 10K (#55):** with the generator moved to GitHub runners, dev fails 16 % of requests at 10K and 42 % at 25K because the dev database restarts at its memory limit, and 50K was cancelled when prod went down; 75K-100K not run (see `docs/load-testing/REPORT.md`, "All 7 tiers at a glance" and "Root cause").
 
 ## Evidence still to add
 
