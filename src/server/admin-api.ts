@@ -262,35 +262,45 @@ const routes: Record<string, Handler> = {
     const [c] = await sql`SELECT c.*, cu.name, cu.username, cu.phone, cu.external_id, cu.tags FROM conversations c JOIN customers cu ON cu.id = c.customer_id
       WHERE c.id = ${params[0]} AND c.project_id = ${p.id}`;
     if (!c) throw new HttpError(404, "not_found");
-    let before: { createdAt: string; id: string } | null = null;
-    if (query.message_cursor) {
-      try {
-        const decoded = JSON.parse(Buffer.from(query.message_cursor, "base64url").toString("utf8"));
-        if (!decoded || typeof decoded.createdAt !== "string" || !Number.isFinite(Date.parse(decoded.createdAt)) || typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
-        before = { createdAt: decoded.createdAt, id: decoded.id };
-      } catch {
-        throw new HttpError(400, "invalid_cursor");
+    const paginationRequested = url.searchParams.has("message_limit") || url.searchParams.has("message_cursor");
+    let messages = await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
+      FROM messages WHERE conversation_id = ${c.id} ORDER BY created_at LIMIT 500`;
+    let messages_next_cursor: string | null = null;
+    if (paginationRequested) {
+      let before: { createdAt: string; id: string } | null = null;
+      if (query.message_cursor) {
+        try {
+          const decoded = JSON.parse(Buffer.from(query.message_cursor, "base64url").toString("utf8"));
+          if (!decoded || decoded.projectId !== p.id || decoded.conversationId !== c.id ||
+              typeof decoded.createdAt !== "string" || !Number.isFinite(Date.parse(decoded.createdAt)) ||
+              typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
+          before = { createdAt: decoded.createdAt, id: decoded.id };
+        } catch {
+          throw new HttpError(400, "invalid_cursor");
+        }
       }
+      const rows = before
+        ? await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
+            FROM messages WHERE conversation_id = ${c.id} AND (created_at, id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
+            ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`
+        : await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
+            FROM messages WHERE conversation_id = ${c.id}
+            ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`;
+      const hasMore = rows.length > query.message_limit;
+      messages = (hasMore ? rows.slice(0, query.message_limit) : rows).reverse();
+      const first = messages[0];
+      messages_next_cursor = hasMore && first
+        ? Buffer.from(JSON.stringify({ projectId: p.id, conversationId: c.id, createdAt: new Date(first.created_at).toISOString(), id: first.id })).toString("base64url")
+        : null;
     }
-    const rows = before
-      ? await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
-          FROM messages WHERE conversation_id = ${c.id} AND (created_at, id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
-          ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`
-      : await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
-          FROM messages WHERE conversation_id = ${c.id}
-          ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`;
-    const hasMore = rows.length > query.message_limit;
-    const messages = (hasMore ? rows.slice(0, query.message_limit) : rows).reverse();
-    const first = messages[0];
-    const messages_next_cursor = hasMore && first
-      ? Buffer.from(JSON.stringify({ createdAt: new Date(first.created_at).toISOString(), id: first.id })).toString("base64url")
-      : null;
     const leads = await sql`SELECT id, name, phone, request, status, created_at FROM leads WHERE conversation_id = ${c.id} ORDER BY created_at DESC`;
     const bookings = await sql`SELECT id, service, starts_at, status FROM bookings WHERE conversation_id = ${c.id} ORDER BY starts_at DESC`;
     const followups = await sql`SELECT id, step, run_at, status FROM followup_jobs WHERE conversation_id = ${c.id} AND status = 'scheduled'`;
     await sql`UPDATE conversations SET unread_count = 0 WHERE id = ${c.id}`;
     delete c.reply_lock_until;
-    return { conversation: c, messages, messages_next_cursor, leads, bookings, followups };
+    return paginationRequested
+      ? { conversation: c, messages, messages_next_cursor, leads, bookings, followups }
+      : { conversation: c, messages, leads, bookings, followups };
   },
   "POST conversations/:id/takeover": async ({ p, params }) => {
     const mine = await sql`UPDATE conversations SET mode = 'human', needs_human = false WHERE id = ${params[0]} AND project_id = ${p.id} RETURNING id`;
