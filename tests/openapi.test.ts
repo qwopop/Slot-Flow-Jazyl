@@ -64,6 +64,21 @@ describe("OpenAPI contract: the document itself", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("documents the owner-send idempotency contract (#292)", () => {
+    const operation = spec.paths["/api/admin/conversations/{id}/send"]?.post as {
+      parameters?: { name?: string; in?: string; required?: boolean; schema?: { maxLength?: number } }[];
+      requestBody?: { required?: boolean; content?: { "application/json"?: { schema?: { $ref?: string } } } };
+      responses?: Record<string, unknown>;
+    } | undefined;
+    expect(operation?.parameters).toContainEqual(expect.objectContaining({
+      name: "Idempotency-Key", in: "header", required: false,
+    }));
+    expect(operation?.requestBody?.required).toBe(true);
+    expect(operation?.requestBody?.content?.["application/json"]?.schema?.$ref).toBe("#/components/schemas/OwnerMessageSendRequest");
+    expect(operation?.responses?.["409"]).toBeTruthy();
+    expect(operation?.responses?.["502"]).toBeTruthy();
+  });
+
   it("documents dashboard validation failures with reusable 400 error responses", () => {
     const responses = (spec as unknown as { components: { responses: Record<string, unknown> } }).components.responses;
     expect(responses.InvalidInput).toBeTruthy();
