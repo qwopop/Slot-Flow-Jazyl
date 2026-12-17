@@ -1,7 +1,7 @@
 "use client";
 
 import { LoadingLogo } from "@/components/site/LoadingLogo";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { errorText, fmtDate, Panel, useDash, useLoad } from "./shared";
 
 interface Lead {
@@ -23,6 +23,8 @@ export function LeadsTab() {
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState({ name: "", phone: "", request: "" });
   const [err, setErr] = useState("");
+  const pendingStatusIds = useRef(new Set<string>());
+  const [statusErrors, setStatusErrors] = useState<Record<string, string>>({});
 
   function startEdit(l: Lead) {
     setErr("");
@@ -53,14 +55,29 @@ export function LeadsTab() {
   );
 
   async function setStatus(id: string, status: Lead["status"]) {
-    setData((d) => d?.map((l) => (l.id === id ? { ...l, status } : l)) ?? null);
-    await api.patch(`leads/${id}`, { status });
-    reload();
+    if (pendingStatusIds.current.has(id)) return;
+    const previous = data?.find((lead) => lead.id === id)?.status;
+    if (!previous || previous === status) return;
+    pendingStatusIds.current.add(id);
+    setStatusErrors((current) => ({ ...current, [id]: "" }));
+    setData((current) => current?.map((lead) => lead.id === id ? { ...lead, status } : lead) ?? null);
+    try {
+      await api.patch(`leads/${id}`, { status });
+      await reload();
+    } catch (e) {
+      setData((current) => current?.map((lead) => lead.id === id ? { ...lead, status: previous } : lead) ?? null);
+      setStatusErrors((current) => ({ ...current, [id]: errorText(t, e) }));
+    } finally {
+      pendingStatusIds.current.delete(id);
+    }
   }
   const statusSelect = (l: Lead) => (
-    <select aria-label={t.dash.leads.status} className="input py-1 text-xs" value={l.status} onChange={(e) => setStatus(l.id, e.target.value as Lead["status"])}>
-      {STATUSES.map((s) => <option key={s} value={s}>{t.dash.leads.statuses[s]}</option>)}
-    </select>
+    <div>
+      <select aria-label={t.dash.leads.status} className="input py-1 text-xs" value={l.status} disabled={pendingStatusIds.current.has(l.id)} onChange={(e) => setStatus(l.id, e.target.value as Lead["status"])}>
+        {STATUSES.map((s) => <option key={s} value={s}>{t.dash.leads.statuses[s]}</option>)}
+      </select>
+      {statusErrors[l.id] && <p className="mt-1 text-xs text-danger" role="alert">{statusErrors[l.id]}</p>}
+    </div>
   );
 
   return (
@@ -78,7 +95,10 @@ export function LeadsTab() {
         </div>
       }
     >
-      {!data ? <LoadingLogo label={t.common.loading} size={40} className="py-8" /> : !data.length ? <p className="text-sm text-muted">{t.dash.leads.empty}</p> : view === "table" ? (
+      {!data && !error ? <LoadingLogo label={t.common.loading} size={40} className="py-8" /> : !data && error ? <div className="space-y-2 text-sm" role="alert"><p>{errorText(t, error)}</p><button type="button" className="btn-secondary btn-sm" onClick={() => reload()}>{t.common.retry}</button></div> : !data?.length ? <p className="text-sm text-muted">{t.dash.leads.empty}</p> : (
+        <>
+          {error && <div className="mb-3 flex items-center gap-3 text-sm" role="alert"><span>{errorText(t, error)}</span><button type="button" className="btn-secondary btn-sm" onClick={() => reload()}>{t.common.retry}</button></div>}
+          {view === "table" ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-xs uppercase text-muted">
@@ -138,6 +158,8 @@ export function LeadsTab() {
             </div>
           ))}
         </div>
+          )}
+        </>
       )}
     </Panel>
   );
