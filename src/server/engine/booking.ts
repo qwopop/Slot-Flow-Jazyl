@@ -69,6 +69,8 @@ export async function createBooking(
   const start = zonedToUtc(+m[1], +m[2], +m[3], +m[4], +m[5], tz);
   const dur = args.durationMinutes || p.booking?.slot_minutes || 60;
   const end = new Date(start.getTime() + dur * 60000);
+  // The free-slot check below starts two days early, so it would not catch a time that has already passed.
+  if (start.getTime() < Date.now()) return { ok: false as const, error: "slot_not_available" };
   // Check and insert under one per-project lock, so two simultaneous requests for the same
   // slot cannot both pass the free-slot check (#5). The check reads through the same
   // transaction connection, so the pool never needs a second connection while the lock is held.
