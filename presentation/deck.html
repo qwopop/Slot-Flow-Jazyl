@@ -188,7 +188,7 @@
     <div class="arrow">→</div>
     <div class="node hl" style="flex:1.3"><b>Orchestrator graph</b>intake → PM → eng review → dev → QA → red-team → deploy dev → approval</div>
     <div class="arrow">→</div>
-    <div class="node" style="flex:1"><b>Proof</b>394 tests, E2E, evals, gitleaks, Semgrep, CodeQL, Trivy</div>
+    <div class="node" style="flex:1"><b>Proof</b>459 tests, E2E, evals, gitleaks, Semgrep, CodeQL, Trivy</div>
     <div class="arrow">→</div>
     <div class="node gate" style="flex:1"><b>Phone + CI/CD</b>Telegram voice/text in; merge → dev; prod needs approval</div>
   </div>
@@ -263,7 +263,7 @@
     <tr><td>25K</td><td class="num">27,864</td><td class="num">14.3 ms</td><td class="num">0 %</td><td class="num">272 ms</td><td class="num"><b>11.4 s</b></td><td class="num">22.5 %</td></tr>
     <tr><td colspan="7" style="padding-top:10px"><b>On the AKS dev cluster</b> (through ingress + TLS, ramp 300 s, hold 600 s)</td></tr>
     <tr><td>1K · 5K · 10K</td><td class="num">2,062 · 10,927 · 22,072</td><td class="num">52 · 55 · 56 ms</td><td class="num">0 %</td><td class="num">742 · 917 · 1,050 ms</td><td colspan="2">p99 under 100 ms at every tier</td></tr>
-    <tr class="pending"><td>25K → 100K</td><td colspan="6">25K failed twice on the cluster (workflow #265 fixed, generator #268); 50K-100K not run</td></tr>
+    <tr class="pending"><td>25K → 100K</td><td colspan="6">25K: no result, the load generator ran out of memory on the quota-limited cluster (see REPORT.md); 50K-100K not run</td></tr>
   </table>
   <div class="grid2" style="margin-top:22px; flex:0">
     <div class="card"><h2>What it shows</h2><p class="small">Web and API stay flat to 25K; the database is far from saturated. <b>Bot reply time grows first</b>: the worker ran jobs in batches. <b>Fixed (#42):</b> slots refill as jobs end, so the 25K bot reply p95 fell from 16 s to 3.9 s on the same load.</p></div>
