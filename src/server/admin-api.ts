@@ -367,12 +367,35 @@ const routes: Record<string, Handler> = {
     const slots = p.booking?.enabled ? await freeSlots(p, { days: 7, limit: 40 }) : [];
     return { bookings, slots, ical_url: p.calendar_feed_token ? `${env.appUrl}/api/ical/${p.calendar_feed_token}` : null };
   },
-  /** The bookings table: every booking with the customer's channel, newest first. */
-  "GET bookings/log": async ({ p }) => {
-    const rows = await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
-      FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
-      WHERE b.project_id = ${p.id} ORDER BY b.starts_at DESC LIMIT 2000`;
-    return { bookings: rows, timezone: p.timezone };
+  /** The bookings table: stable keyset pagination; the first page remains compatible with existing clients. */
+  "GET bookings/log": async ({ p, url }) => {
+    const params = z.strictObject({
+      limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(200)).default("100"),
+      cursor: z.string().max(512).optional(),
+    }).parse({ limit: url.searchParams.get("limit") ?? undefined, cursor: url.searchParams.get("cursor") ?? undefined });
+    let before: { startsAt: string; id: string } | null = null;
+    if (params.cursor) {
+      try {
+        const decoded = JSON.parse(Buffer.from(params.cursor, "base64url").toString("utf8"));
+        if (!decoded || typeof decoded.startsAt !== "string" || !Number.isFinite(Date.parse(decoded.startsAt)) || typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
+        before = { startsAt: decoded.startsAt, id: decoded.id };
+      } catch {
+        throw new HttpError(400, "invalid_cursor");
+      }
+    }
+    const rows = before
+      ? await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
+          FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
+          WHERE b.project_id = ${p.id} AND (b.starts_at, b.id) < (${before.startsAt}::timestamptz, ${before.id}::uuid)
+          ORDER BY b.starts_at DESC, b.id DESC LIMIT ${params.limit + 1}`
+      : await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
+          FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
+          WHERE b.project_id = ${p.id} ORDER BY b.starts_at DESC, b.id DESC LIMIT ${params.limit + 1}`;
+    const hasMore = rows.length > params.limit;
+    const bookings = hasMore ? rows.slice(0, params.limit) : rows;
+    const last = bookings[bookings.length - 1];
+    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ startsAt: new Date(last.starts_at).toISOString(), id: last.id })).toString("base64url") : null;
+    return { bookings, timezone: p.timezone, next_cursor };
   },
   /** Excel file, one row per booking: real dates in the project's time zone, status and channel in words. */
   "GET bookings/export": async ({ p }) => {
