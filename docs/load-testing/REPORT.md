@@ -1,6 +1,6 @@
 # Load test report
 
-Issue #55. Status: **in progress.** Two sets of runs. **On the dev cluster (AKS):** 1K, 5K and 10K ran with the plan's ramp 300 s and hold 600 s on 15 December 2026 (section below); the 25K cluster run failed four times on 16-17 December and **ends at the generator's memory, not at the application** (section "Where the cluster run ends"). **On one local machine:** 1K-25K on 15 December 2026, from the run files in [`runs/2026-12-15-local/`](runs/2026-12-15-local/); [`extract.py`](runs/2026-12-15-local/extract.py) reads them back. Do not read the local rows as cluster capacity: the server, the database and the load generator shared 4 CPUs, and there was no network between them.
+Issue #55. Status: **in progress.** Three sets of runs; the newest, **25K on the cluster with a distributed generator, is the breaking point** (27.7 % errors, section "25K with the distributed generator"). **On the dev cluster (AKS):** 1K, 5K and 10K ran with the plan's ramp 300 s and hold 600 s on 15 December 2026 (section below); the 25K cluster run failed four times on 16-17 December and **ends at the generator's memory, not at the application** (section "Where the cluster run ends"). **On one local machine:** 1K-25K on 15 December 2026, from the run files in [`runs/2026-12-15-local/`](runs/2026-12-15-local/); [`extract.py`](runs/2026-12-15-local/extract.py) reads them back. Do not read the local rows as cluster capacity: the server, the database and the load generator shared 4 CPUs, and there was no network between them.
 
 ## Cluster runs on dev (AKS)
 
@@ -11,12 +11,36 @@ Run with `.github/workflows/load-test.yml` from inside the AKS cluster against `
 | 1K | [49622129732](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49622129732) | 52 | 2,062 | 2.1 | 14.8 / 51.8 / 93.4 ms | 0.00 % | 742 / 742 ms | 366 ms | 1 |
 | 5K | [49631269047](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49631269047) | 254 | 10,927 | 11.5 | 13.8 / 55.1 / 99.9 ms | 0.00 % | 917 / 917 ms | 441 ms | 3 |
 | 10K | [49636742112](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49636742112) | 505 | 22,072 | 23.0 | 13.5 / 55.9 / 91.7 ms | 0.00 % | 1,050 / 1,050 ms | 567 ms | 5 |
-| 25K | [49736654882](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49736654882), [49996017511](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49996017511), [50005650117](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50005650117), [50008710062](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50008710062) | | | | | | | | **no result**: generator evicted for memory, see below |
-| 50K · 75K · 100K | | | | | | | | | **not run** |
+| 25K, in-cluster generator | [49736654882](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49736654882), [49996017511](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49996017511), [50005650117](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50005650117), [50008710062](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50008710062) | | | | | | | | **no result**: generator evicted for memory, see below |
+| **25K, distributed generator** | [50061518906](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50061518906) | 1,521 | 66,784 | 68.4 (hold 80.9) | 339 / 45,499 / 60,001 ms | **27.7 %** | 1,564 / 1,524 ms | 1,317 ms | 770 · **breaking point**, see "25K with the distributed generator" |
+| 50K · 75K · 100K | [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) | | | | | | | | **running** (17 Dec, 14:06-15:36 UTC), results follow in this PR |
 
 **What the cluster rows show.** From 1K to 10K (10x the load) the API p95 stays at 52-56 ms and p99 under 100 ms, with no failed request. The cluster's p95 is higher than the local one (13-17 ms) because every request crosses the ingress, TLS and the network instead of loopback. The first thing that moves is the browser: LCP p95 rises from 742 ms to 1,050 ms, and the browser's own request p95 from 366 to 567 ms. That is still inside the "good" LCP band (2.5 s). Dropped iterations (1, 3, 5) grow with the tier, which the plan reads as the generator pod (1.5 CPU limit) starting to fall behind, so the 10K row is valid with a caveat.
 
-**Not in these rows:** DB CPU and connections, HPA replica counts and Grafana screenshots of the run windows. They are in Grafana (`obs.slotflow.kz`) for the run times above but were not exported before the deadline.
+## 25K with the distributed generator (17 December)
+
+Run [50061518906](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50061518906) (#344) moved k6 off the cluster: dev seeded 200 test bots in load-test mode as before, and four GitHub-hosted runners (4 vCPU, 16 GB each) ran the 25K plan as four exact k6 execution segments, ramp 300 s, hold 600 s, `--concurrency 0.05`, 8 real Chromium visitors. The report job merged the raw samples of all four shards (`load-test/aggregate.mjs`), so the percentiles are over every request, not averages of shards.
+
+| 25K, all shards merged | Value |
+|---|---|
+| Online at once (plan) / target RPS | 1,250 / 84.9 |
+| VUs peak / max (4 shards) | 1,431 / 1,521; shards started within 15 s of each other |
+| Requests / RPS whole run / hold / peak 60 s | 66,784 / 68.4 / 80.9 / 148.4 |
+| API p50 / p75 / p95 / p99 | 339 / 708 / **45,499 / 60,001** ms |
+| p95 by persona: visitor / customer / owner / webhook | 43.8 / 35.8 / 42.9 / 60.0 s |
+| Failed requests | **27.7 %**: 16,015 HTTP 500 and 2,483 without any response (k6's 60 s timeout) |
+| Checks passed | 68.4 % |
+| Real Chromium: LCP p75 / p95, FCP p95, INP p95 | 1,356 / 1,564 ms, 1,524 ms, 24 ms (53 interactions) |
+| Chromium's own requests p95 / p99 | 1,317 / 19,789 ms |
+| Dropped iterations | 770 |
+
+**Reading.** This is the first cluster measurement above 10K, and **dev breaks at 25K**: about one request in four fails, a fifth of them by hanging until the 60 s timeout. Half the requests still answer in under 340 ms, so the service is not down: it is saturated, with a long tail of requests that wait for a resource and then fail. The pages themselves stay fast for the few Chromium users (LCP p95 1.6 s, inside the "good" band), because the static pages are cheap and the queueing is in the API and database paths. The 770 dropped iterations are consistent with this: VUs held for 60 s by hung requests run out, so k6 cannot start new sessions on time. Each generator had 4 vCPU and 16 GB for about 380 VUs; its sampled memory and load are in `runner.txt` in each shard's artifact (not read for this report), and the next run prints them in the log.
+
+**Not comparable one-to-one with the 1K-10K rows.** Those ran from inside the cluster; these requests cross the internet from GitHub's data centers to Sweden Central, which adds a round trip to every number. The p50 of 339 ms is mostly that path plus TLS, not load.
+
+**What is missing, and why.** The run should also have recorded HPA replicas, DB connections, Pending pods and a prod probe every minute. A workflow bug passed the start time from the wrong step, so the monitor job stopped at once and recorded nothing. The same bug started each shard's tiers immediately rather than at a shared time; the shards still started within 15 s of each other. A second bug ended every shard after 25K: GitHub runs scripts with `bash -e`, and k6's exit code 99 (a threshold failed) stopped the loop, so **50K, 75K and 100K did not run**. Both are fixed (#344). Without the cluster samples, the cause of the 500s is not proven. The likely candidates, from the configuration: PgBouncer's pool of 20 server connections (`default_pool_size`, `infra/k8s/platform/database/dev.yaml`) behind up to 6 web and 4 worker pods; Postgres at 100 `max_connections` and 512 MiB; and HPA pods that cannot be scheduled because the three nodes are fully requested (no node can be added under the quota). Grafana (`obs.slotflow.kz`) has the run window, 13:28-13:45 UTC on 17 December, for whoever exports the panels.
+
+**Not in the 1K-10K rows:** DB CPU and connections, HPA replica counts and Grafana screenshots of the run windows. They are in Grafana (`obs.slotflow.kz`) for the run times above but were not exported before the deadline.
 
 **25K failures.** Run 49736654882 (16 Dec): the generator was running, but a transient `az aks command invoke` error ("Operation returned an invalid status 'OK'") ended the workflow and the rollback. Fixed by retrying every idempotent cluster call (#265, PR #266). Run 49996017511 (17 Dec): all workflow steps worked, including the rollback, but the generator Job failed about 75 s after it started, before k6 printed any metric. Its log was only in the artifact; #268 prints it in the run log so the cause can be read.
 
@@ -41,9 +65,9 @@ Exit code 137, so k6 printed no summary and the run has no usable numbers. We do
 - Adding a node is not possible. Azure for Students allows 6 vCPU in swedencentral and the three nodes use all 6 (`docs/infra/finops.md`; the autoscaler reports "max node group size reached").
 - The generator memory grows with the tier (about 2.4 MiB per VU, from 10K at 505 VUs to 25K at 1,257 VUs), so 50K, 75K and 100K need roughly 6, 9 and 12 GiB: more than one of these nodes has.
 
-**Breaking point, stated plainly:** on this cluster the load generator, not the application, ends the run between 10K and 25K. Up to 10K the application showed no error and API p95 stayed at 52-56 ms. We have **no cluster measurement above 10K**, and nothing in this report claims capacity for 25K-100K on the cluster.
+**Breaking point, stated plainly:** with the in-cluster generator, the generator ended the run between 10K and 25K. With the generator moved off the cluster (section above), the **application** breaks at 25K: 27.7 % of requests failed and p95 rose to 45 s. Up to 10K it showed no error and API p95 stayed at 52-56 ms. Nothing in this report claims capacity above 10K on this cluster.
 
-**What it would take** (not done, no budget or quota left today): a separate generator machine outside the cluster quota, for example one 16 vCPU VM as `docs/infra/finops.md` estimates, or several generator pods spread over bigger nodes. The single-machine runs below (1K-25K) are the only numbers above 10K, and they are not cluster capacity.
+**What it takes:** a generator outside the cluster quota. #344 adds one at no cloud cost: `.github/workflows/load-test-external.yml` keeps the seeding and load-test mode in the cluster but runs k6 as synchronized shards on GitHub-hosted runners (16 GB each), each with its own k6 execution segment, and merges their raw samples into exact percentiles (`docs/load-testing/README.md`, "Running the high tiers with a distributed generator"). Until its run is recorded here, the single-machine runs below (1K-25K) are the only numbers above 10K, and they are not cluster capacity.
 
 ## How the local runs were made
 
@@ -116,7 +140,9 @@ Column notes:
 ## Still to do (cluster)
 
 - [x] 1K, 5K and 10K on dev with `.github/workflows/load-test.yml`, ramp 300 s and hold 600 s (section "Cluster runs on dev").
-- [ ] 25K, 50K, 75K and 100K on dev. **Blocked** by generator memory and the 6 vCPU regional quota (section "Where the cluster run ends"); 25K failed four times (#265 and #268 fixed the workflow, #283 added the diagnostics that show the eviction).
+- [x] 25K on dev with the distributed generator (#344, run 50061518906): **breaking point**, 27.7 % failed requests.
+- [ ] 50K, 75K and 100K on dev: the first distributed run stopped after 25K (a workflow bug, fixed in #344). Re-run with the fix: [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427), tiers 10K, 25K, 50K, 75K and 100K, 4 generator shards, ramp 300 s, hold 600 s, `--concurrency 0.05`, 8 Chromium visitors; first tier at 14:06:32 UTC, one 18-minute slot per tier.
+- [ ] Root cause of the 25K errors from the cluster samples (HPA, DB connections, Pending pods), then a fix and a before/after.
 - [ ] Grafana / OpenTelemetry screenshots for each run window (`obs.slotflow.kz`).
 - [ ] Pod replicas from the HPA and node-hours per tier for the cost column (`docs/infra/finops.md`).
 - [x] Before/after for fix 1 in #42 (worker job slots), locally at 25K.

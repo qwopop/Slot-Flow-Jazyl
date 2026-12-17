@@ -1,0 +1,417 @@
+name: Load test (dev, distributed generator)
+
+# Runs the high load tiers (#344) against dev.slotflow.kz with the k6 generator split over several GitHub-hosted runners,
+# because one in-cluster generator pod cannot hold 25K and above (evicted for memory; no node can be added under the
+# 6 vCPU quota: docs/load-testing/REPORT.md, "Where the cluster run ends"). Started by hand only:
+# Actions -> Load test (dev, distributed generator) -> Run workflow.
+#
+# 1. prepare: helm upgrade --reuse-values with values-loadtest.yaml and loadTest.seedOnly=true: dev switches to load-test
+#    mode (mock LLM, fake messengers and CRMs, raised edge limits) and the Job seeds labelled test bots, then waits.
+# 2. generate (matrix, one job per shard): reads the tenants file from the seed pod with `kubectl exec` through
+#    `az aks command invoke` (admin tokens of the dev test bots: never printed, never uploaded), then runs every tier
+#    in its own time slot, all shards starting together, each with its own k6 execution segment.
+# 3. monitor: every minute, HPA replicas, DB connections, pod CPU and memory in dev, and one request to prod.
+# 4. report: merges the raw k6 samples of all shards into exact percentiles (load-test/aggregate.mjs).
+# 5. cleanup, always: helm rollback to the release that was live before (load-test mode off, seed Job removed).
+# Shares the "deploy-dev" concurrency group with deploy.yml and load-test.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tiers:
+        description: "Tiers, run one after another (comma-separated)"
+        default: "25K,50K,75K,100K"
+      shards:
+        description: "Generator machines (1-8)"
+        default: "4"
+      ramp:
+        description: "Ramp-up seconds per tier"
+        default: "300"
+      hold:
+        description: "Hold seconds per tier"
+        default: "600"
+      concurrency:
+        description: "Share of the tier online at once (0.05 = quiet hour)"
+        default: "0.05"
+      max_browser_vus:
+        description: "Real Chromium visitors per tier, split over the shards"
+        default: "8"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  ACR: acrslotflow71a5d2
+  RESOURCE_GROUP: rg-slotflow
+  AKS_NAME: aks-slotflow
+  AZURE_CLIENT_ID: fb01569e-f3a3-479e-a8d5-ea3eae63b518
+  AZURE_TENANT_ID: 347fd89f-696a-49ca-9f8b-9724f5750471
+  AZURE_SUBSCRIPTION_ID: 58678312-5f20-42da-bdd5-ea5c6f2b7da4
+  DEV_HOST: dev.slotflow.kz
+  PROD_URL: https://app.slotflow.kz/ru
+  NS: slotflow-dev
+  K6_VERSION: "2.4.0"
+  # A slot is ramp + hold + 30 s ramp-down + k6's 30 s graceful stop + start-up and margin.
+  SLOT_EXTRA_SEC: "180"
+  # Time from the end of seeding to the first tier: runners start, install k6 and fetch the tenants.
+  LEAD_SEC: "420"
+
+jobs:
+  prepare:
+    name: Seed dev and plan the slots
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      revision: ${{ steps.live.outputs.revision }}
+      pod: ${{ steps.seed.outputs.pod }}
+      start_at: ${{ steps.seed.outputs.start_at }}
+      end_at: ${{ steps.seed.outputs.end_at }}
+      shards: ${{ steps.plan.outputs.shards }}
+      sequence: ${{ steps.plan.outputs.sequence }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Validate inputs and plan the time slots
+        id: plan
+        env:
+          TIERS: ${{ inputs.tiers }}
+          SHARDS: ${{ inputs.shards }}
+          RAMP: ${{ inputs.ramp }}
+          HOLD: ${{ inputs.hold }}
+          CONC: ${{ inputs.concurrency }}
+          BVUS: ${{ inputs.max_browser_vus }}
+        run: |
+          set -euo pipefail
+          [[ "$TIERS" =~ ^(1K|5K|10K|25K|50K|75K|100K)(,(1K|5K|10K|25K|50K|75K|100K))*$ ]] || { echo "tiers must be a comma-separated list of 1K 5K 10K 25K 50K 75K 100K"; exit 1; }
+          [[ "$SHARDS" =~ ^[1-8]$ ]] || { echo "shards must be 1-8"; exit 1; }
+          [[ "$RAMP" =~ ^[0-9]{1,4}$ && "$HOLD" =~ ^[0-9]{1,4}$ && "$BVUS" =~ ^[0-9]{1,2}$ ]] || { echo "ramp, hold and max_browser_vus must be whole numbers"; exit 1; }
+          (( RAMP >= 30 && RAMP <= 1800 && HOLD >= 30 && HOLD <= 1800 )) || { echo "ramp and hold must be 30-1800 seconds"; exit 1; }
+          (( BVUS <= 8 * SHARDS )) || { echo "at most 8 Chromium visitors per shard"; exit 1; }
+          [[ "$CONC" =~ ^0?\.[0-9]{1,3}$ ]] && awk -v c="$CONC" 'BEGIN { exit !(c > 0 && c <= 0.5) }' || { echo "concurrency must be above 0 and at most 0.5"; exit 1; }
+          n=$(echo "$TIERS" | tr ',' '\n' | wc -l)
+          slot=$(( RAMP + HOLD + SLOT_EXTRA_SEC ))
+          # the start is fixed after seeding (step "Wait for seeding"); here only the length of the run
+          echo "slot=$slot" >> "$GITHUB_OUTPUT"
+          echo "total=$(( n * slot ))" >> "$GITHUB_OUTPUT"
+          echo "shards=$(jq -cn --argjson n "$SHARDS" '[range(0; $n)]')" >> "$GITHUB_OUTPUT"
+          # k6 execution segment sequence 0,1/n,2/n,...,1
+          echo "sequence=$(jq -rn --argjson n "$SHARDS" '[0] + [range(1; $n) | "\(.)/\($n)"] + [1] | map(tostring) | join(",")')" >> "$GITHUB_OUTPUT"
+
+      - name: Find the release dev is running
+        id: live
+        run: |
+          set -euo pipefail
+          out=$(.github/scripts/aks-run.sh "helm status slotflow -n $NS -o json")
+          test "$(echo "$out" | jq -r '.exitCode')" = "0"
+          status=$(echo "$out" | jq -r '.logs')
+          revision=$(echo "$status" | jq -r '.version')
+          tag=$(echo "$status" | jq -r '.config.image.tag')
+          [[ "$revision" =~ ^[0-9]+$ && "$tag" =~ ^[0-9a-f]{7,40}$ ]] || { echo "unexpected release state: revision=$revision tag=$tag"; exit 1; }
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "dev runs release $revision, image tag $tag"
+
+      - name: Build the seeder image from the commit dev runs
+        env:
+          TAG: ${{ steps.live.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # The seeder runs the app's own bot-creation code, so it must match the deployed schema: build from that commit.
+          git worktree add --detach /tmp/live "$TAG"
+          grep -q " AS loadtest" /tmp/live/Dockerfile || { echo "commit $TAG has no loadtest Dockerfile target; deploy a newer main to dev first"; exit 1; }
+          az acr login --name "$ACR"
+          image="$ACR.azurecr.io/slotflow-loadtest:$TAG"
+          if docker manifest inspect "$image" >/dev/null 2>&1; then echo "$image already in the registry"; exit 0; fi
+          docker build --target loadtest -t "$image" /tmp/live
+          docker push "$image"
+
+      - name: Switch dev to load-test mode and seed (no in-cluster generator)
+        working-directory: infra
+        env:
+          TOTAL: ${{ steps.plan.outputs.total }}
+        run: |
+          set -euo pipefail
+          # The seed pod lives until the rollback; the deadline only matters if cleanup never runs.
+          deadline=$(( TOTAL + LEAD_SEC + 3600 ))
+          # Uses the chart of this commit (with seedOnly), the image of the commit dev runs (seeder matches the schema).
+          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" --file . -o json --command \
+            "helm upgrade slotflow ./helm/slotflow -n $NS --reuse-values -f ./k8s/kind/values-loadtest.yaml \
+              --set loadTest.enabled=true --set loadTest.seedOnly=true --set loadTest.baseUrl=https://$DEV_HOST \
+              --set loadTest.activeDeadlineSeconds=$deadline \
+              --set loadTest.resources.requests.memory=512Mi --set loadTest.resources.limits.memory=1536Mi \
+              --atomic --wait --timeout 10m")
+          echo "$out" | jq -r '.logs'
+          test "$(echo "$out" | jq -r '.exitCode')" = "0"
+
+      - name: Wait for seeding
+        id: seed
+        env:
+          LIVE_REVISION: ${{ steps.live.outputs.revision }}
+          TOTAL: ${{ steps.plan.outputs.total }}
+        run: |
+          set -euo pipefail
+          job="slotflow-loadtest-$(( LIVE_REVISION + 1 ))"
+          for _ in $(seq 1 30); do
+            sleep 30
+            out=$(.github/scripts/aks-run.sh "kubectl -n $NS get pods -l job-name=$job -o jsonpath='{.items[0].metadata.name} {.items[0].status.phase}'; echo; kubectl -n $NS logs job/$job --tail=5") || continue
+            logs=$(echo "$out" | jq -r '.logs')
+            pod=$(echo "$logs" | head -n 1 | cut -d' ' -f1)
+            phase=$(echo "$logs" | head -n 1 | cut -d' ' -f2)
+            echo "$(date -u +%T) $pod $phase"
+            if echo "$logs" | grep -q "=====SEED_DONE====="; then
+              [[ "$pod" =~ ^[a-z0-9.-]+$ ]] || { echo "unexpected pod name"; exit 1; }
+              start_at=$(( $(date +%s) + LEAD_SEC ))
+              echo "pod=$pod" >> "$GITHUB_OUTPUT"
+              echo "start_at=$start_at" >> "$GITHUB_OUTPUT"
+              echo "end_at=$(( start_at + TOTAL ))" >> "$GITHUB_OUTPUT"
+              echo "seeded; first tier starts at $(date -u -d "@$start_at" +%T) UTC"
+              exit 0
+            fi
+            case "$phase" in Failed|Succeeded) echo "the seed Job ended before seeding was done"; echo "$logs"; exit 1;; esac
+          done
+          echo "seeding did not finish in 15 minutes"; exit 1
+
+  generate:
+    name: Generator shard ${{ matrix.shard }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.prepare.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install k6
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/grafana/k6/releases/download/v${K6_VERSION}/k6-v${K6_VERSION}-linux-amd64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin --strip-components=1 "k6-v${K6_VERSION}-linux-amd64/k6"
+          k6 version
+          command -v google-chrome || command -v chromium || { echo "no Chromium on the runner"; exit 1; }
+
+      - name: Fetch the seeded tenants (not printed)
+        env:
+          POD: ${{ needs.prepare.outputs.pod }}
+        run: |
+          set -euo pipefail
+          umask 077
+          .github/scripts/aks-run.sh "kubectl -n $NS exec $POD -c k6 -- cat /tmp/tenants.json" > /tmp/invoke.json
+          jq -r '.logs' /tmp/invoke.json > load-test/.tenants.json
+          rm -f /tmp/invoke.json
+          echo "tenants: $(jq '.tenants | length' load-test/.tenants.json)"
+          test "$(jq '.tenants | length' load-test/.tenants.json)" -gt 0
+
+      - name: Run the tiers in their slots
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+          SEQUENCE: ${{ needs.prepare.outputs.sequence }}
+          START_AT: ${{ needs.prepare.outputs.start_at }}
+          TIERS: ${{ inputs.tiers }}
+          RAMP: ${{ inputs.ramp }}
+          HOLD: ${{ inputs.hold }}
+          CONC: ${{ inputs.concurrency }}
+          BVUS: ${{ inputs.max_browser_vus }}
+          K6_NO_USAGE_REPORT: "true"
+          K6_BROWSER_HEADLESS: "true"
+          K6_BROWSER_ARGS: "no-sandbox"
+        run: |
+          # GitHub runs this with bash -e: switch it off, k6 exits 99 when a threshold fails and the next tiers must still run
+          set +e -uo pipefail
+          [[ "$START_AT" =~ ^[0-9]+$ ]] || { echo "no start time from prepare; the shards would not start together"; exit 1; }
+          export K6_BROWSER_EXECUTABLE_PATH="$(command -v google-chrome || command -v chromium)"
+          from=$(jq -rn --arg s "$SEQUENCE" --argjson i "$SHARD" '$s | split(",")[$i]')
+          to=$(jq -rn --arg s "$SEQUENCE" --argjson i "$SHARD" '$s | split(",")[$i + 1]')
+          segment="$from:$to"
+          slot=$(( RAMP + HOLD + SLOT_EXTRA_SEC ))
+          mkdir -p results
+          # memory and CPU of this generator, to show it is not the bottleneck
+          ( while true; do echo "$(date +%s) $(free -m | awk '/Mem:/ {print $3}') $(cut -d' ' -f1 /proc/loadavg)"; sleep 15; done ) > results/runner.txt &
+          i=0; status=0
+          for tier in ${TIERS//,/ }; do
+            at=$(( START_AT + i * slot )); now=$(date +%s)
+            if (( at > now )); then echo "tier $tier starts in $(( at - now )) s"; sleep $(( at - now )); else echo "tier $tier is $(( now - at )) s late"; fi
+            echo "$(date +%s)" > "results/start-$tier.txt"
+            node load-test/run.mjs --tier "$tier" --base "https://$DEV_HOST" --ramp "$RAMP" --hold "$HOLD" --concurrency "$CONC" \
+              --max-browser-vus "$BVUS" --tenants load-test/.tenants.json --segment "$segment" --segment-sequence "$SEQUENCE" \
+              --summary "results/summary-$tier.json" --out "csv=results/raw-$tier.csv.gz" > "results/k6-$tier.log" 2>&1
+            rc=$?
+            echo "tier $tier, segment $segment: k6 exit $rc"
+            # 99 = a threshold failed: a result, not an error of the run
+            (( rc != 0 && rc != 99 )) && status=1
+            grep -v -E 'running \(|\[ *[0-9]+% *\]' "results/k6-$tier.log" | grep -E "http_req_duration|http_req_failed|http_reqs|dropped_iterations|vus_max|level=error" | head -n 20 || true
+            i=$(( i + 1 ))
+          done
+          rm -f load-test/.tenants.json
+          exit $status
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  monitor:
+    name: Watch dev and prod during the run
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      id-token: write
+      contents: read
+      actions: write # to cancel this run if prod stops answering
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+      - name: Sample every minute until the last slot ends
+        env:
+          GH_TOKEN: ${{ github.token }}
+          START_AT: ${{ needs.prepare.outputs.start_at }}
+          END_AT: ${{ needs.prepare.outputs.end_at }}
+        run: |
+          set +e -uo pipefail
+          [[ "$START_AT" =~ ^[0-9]+$ && "$END_AT" =~ ^[0-9]+$ ]] || { echo "no start or end time from prepare"; exit 1; }
+          prod_failures=0
+          mkdir -p results
+          # one round trip per sample; parsed here, the run-command pod has kubectl and helm but maybe not jq
+          cmd="kubectl -n $NS get hpa -o jsonpath='{range .items[*]}{.metadata.name}={.status.currentReplicas} {end}'; echo; \
+            kubectl -n $NS exec slotflow-db-1 -c postgres -- psql -U postgres -tAc \"select count(*) from pg_stat_activity where datname = 'slotflow'\"; \
+            kubectl -n $NS get pods --field-selector=status.phase=Pending --no-headers 2>/dev/null | wc -l; \
+            kubectl -n $NS top pods --no-headers"
+          AKS_RUN_ATTEMPTS=2
+          export AKS_RUN_ATTEMPTS
+          while (( $(date +%s) < END_AT + 120 )); do
+            ts=$(date +%s)
+            prod=$(curl -s -o /dev/null -m 15 -w '%{http_code} %{time_total}' "$PROD_URL" || true)
+            [[ "$prod" =~ ^[0-9]{3}\ [0-9.]+$ ]] || prod="000 15"
+            if out=$(.github/scripts/aks-run.sh "$cmd" 2>/dev/null); then
+              logs=$(echo "$out" | jq -r '.logs')
+              hpa=$(echo "$logs" | sed -n 1p | tr ' ' '\n' | awk -F= 'NF==2 && $2 ~ /^[0-9]+$/ { printf "{\"%s\":%d}\n", $1, $2 }' | jq -sc 'add // {}')
+              db=$(echo "$logs" | sed -n 2p | tr -dc '0-9'); db=${db:-null}
+              pending=$(echo "$logs" | sed -n 3p | tr -dc '0-9'); pending=${pending:-null}
+              pods=$(echo "$logs" | sed -n '4,$p' | awk 'NF>=3 { c=$2; m=$3; sub(/m$/,"",c); sub(/Mi$/,"",m); printf "{\"name\":\"%s\",\"cpuM\":%d,\"memMi\":%d}\n", $1, c, m }' | jq -sc '.')
+            else
+              hpa='{}'; db=null; pending=null; pods='[]'
+            fi
+            jq -cn --argjson ts "$ts" --argjson hpa "$hpa" --argjson db "$db" --argjson pending "$pending" --argjson pods "$pods" \
+              --arg code "${prod% *}" --argjson secs "${prod#* }" \
+              '{ts: $ts, hpa: $hpa, dbConnections: $db, pendingPods: $pending, pods: $pods, prod: {code: $code, seconds: $secs}}' | tee -a results/monitor.jsonl | cut -c1-200
+            # dev and prod share the nodes: stop the load if prod fails three probes in a row (cleanup still rolls dev back)
+            if [ "${prod% *}" = "200" ]; then prod_failures=0; else prod_failures=$(( prod_failures + 1 )); fi
+            if (( prod_failures >= 3 )); then
+              echo "::error::prod failed 3 probes in a row; cancelling the load run"
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel" || true
+              break
+            fi
+            sleep $(( 60 - ( $(date +%s) - ts ) % 60 ))
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monitor
+          path: results/monitor.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
+
+  report:
+    name: Merge the shards
+    needs: [prepare, generate, monitor]
+    if: always() && needs.prepare.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: results
+      - uses: actions/download-artifact@v4
+        with:
+          name: monitor
+          path: monitor
+        continue-on-error: true
+      - name: Aggregate
+        env:
+          TIERS: ${{ inputs.tiers }}
+          RAMP: ${{ inputs.ramp }}
+          HOLD: ${{ inputs.hold }}
+          CONC: ${{ inputs.concurrency }}
+        run: |
+          set -euo pipefail
+          node load-test/aggregate.mjs --dir results --tiers "$TIERS" --ramp "$RAMP" --hold "$HOLD" --concurrency "$CONC" \
+            --monitor monitor/monitor.jsonl --out aggregate.json | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo; echo '```json'; cat aggregate.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat aggregate.json
+      - name: Errors and generator headroom per shard
+        if: always()
+        run: |
+          set +e
+          for d in results/*/; do
+            echo "== $d"
+            # peak memory (MiB) and 1-minute load average of this generator machine (4 vCPU, 16 GB)
+            [ -f "$d/runner.txt" ] && awk '{ if ($2 > m) m = $2; if ($3 > l) l = $3 } END { print "runner peak memory " m " MiB, peak load " l }' "$d/runner.txt"
+            for log in "$d"/k6-*.log; do
+              [ -f "$log" ] || continue
+              echo "-- $(basename "$log"): most frequent k6 warnings and errors"
+              grep -E 'level=(warning|error)' "$log" | sed -E 's/^time="[^"]*" //; s/(https?:\/\/[^/ ]+)[^ "]*/\1\/.../g' | sort | uniq -c | sort -rn | head -n 8
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aggregate
+          path: aggregate.json
+          retention-days: 90
+
+  cleanup:
+    name: Put dev back as it was (load-test mode off)
+    needs: [prepare, generate, monitor]
+    if: always() && needs.prepare.outputs.revision != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+      - name: Roll back
+        env:
+          LIVE_REVISION: ${{ needs.prepare.outputs.revision }}
+        run: |
+          set -euo pipefail
+          current=$(.github/scripts/aks-run.sh "helm status slotflow -n $NS -o json" | jq -r '.logs' | jq -r '.version')
+          if [ "$current" = "$LIVE_REVISION" ]; then echo "dev is still on release $LIVE_REVISION; nothing to undo"; exit 0; fi
+          out=$(.github/scripts/aks-run.sh "helm rollback slotflow $LIVE_REVISION -n $NS --wait --timeout 10m")
+          echo "$out" | jq -r '.logs'
+          test "$(echo "$out" | jq -r '.exitCode')" = "0"
