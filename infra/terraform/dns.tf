@@ -2,7 +2,8 @@
 # Records are proxied, so the cluster's IP is not the public address. Created only once the domain and zone exist.
 locals {
   dns_enabled = var.cloudflare_zone_id != "" && var.domain != "" && var.ingress_ip != ""
-  dns_names   = ["@", "www", "api", "dev"]
+  # Every host the cluster serves: app (prod site), api, @ (redirects to app), dev, obs (Grafana). tests/edge-dns.test.ts checks this list.
+  dns_names = ["@", "www", "app", "api", "dev", "obs"]
 }
 
 resource "cloudflare_dns_record" "app" {
