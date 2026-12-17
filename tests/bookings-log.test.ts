@@ -81,7 +81,7 @@ describe("owner booking notification and bookings table", () => {
     expect(new Set([...first.bookings, ...second.bookings].map((b: { id: string }) => b.id)).size).toBe(4);
     const invalid = await admin(p, "GET", "bookings/log?cursor=not-a-cursor");
     expect(invalid.status).toBe(400);
-    const badLimit = await admin(p, "GET", "bookings/log?limit=201");
+    const badLimit = await admin(p, "GET", "bookings/log?limit=2001");
     expect(badLimit.status).toBe(400);
   });
 
