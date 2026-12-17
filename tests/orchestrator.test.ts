@@ -757,7 +757,8 @@ describe("phone pipeline", () => {
     expect(b.claim("42:1")).toBe(false);
     expect(b.pending("42")).toBe("add an export");
     expect(b.busy).toBe(false);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    // Windows has no POSIX permission bits (stat reports 0o666), so the 0o600 check only holds on POSIX.
+    if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
   });
 
   it("the Telegram transport refuses unsafe file paths and big files, and never puts the token in an error", async () => {
