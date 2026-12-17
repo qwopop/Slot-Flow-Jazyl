@@ -328,7 +328,7 @@ test.describe("owner dashboard", () => {
     const scrollBefore = await list.evaluate((element) => element.scrollTop);
 
     await loadMore.click();
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByText("Something went wrong. Please try again.")).toBeVisible();
     await expect(loadMore).toBeEnabled();
     await loadMore.click();
     await expect(loadMore).toHaveAttribute("aria-busy", "true");
@@ -370,7 +370,8 @@ test.describe("owner dashboard", () => {
       }
       await route.continue();
     });
-    await page.goto(`/en/bot/${seed.token}#leads`);
+    await page.goto(`/en/bot/${seed.token}#dialogs`);
+    await page.getByRole("link", { name: "Leads" }).click();
     const rows = page.getByTestId("lead-row");
     await expect(rows).toHaveCount(500, { timeout: 15_000 });
     const loadMore = page.getByTestId("load-more-leads");
