@@ -83,13 +83,25 @@ Four real runs with headless Claude Code agents and the full QA gate (typecheck,
 
 **$/feature: $8.30** (total spend / shipped). The QA loop retried three times with the exact failure each time and then passed, and no run exceeded its $4 cap.
 
-## Not done as of 17 December, 14:30
+## Phone-to-dev: runs that happened (17 December)
 
-- **Phone-to-dev (#62):** no phone-triggered run exists yet, so there is no chat screenshot, `phone-triggered` issue or merged PR to show. The bot and its tests are in the repository (#157); a live run needs the team's Telegram bot token.
+Feature requests sent from a phone became `phone-triggered` issues, accepted by the intake agent and run through the orchestrator:
+
+| Issue | Request | Result |
+|---|---|---|
+| [#287](https://github.com/qwopop/Slot-Flow-Jazyl/issues/287) (also #286, #294 for the same request) | localized "Back to top" link in the landing footer; orchestrator run `run-mxrdzb46-4a9f6d` | merged in PR [#342](https://github.com/qwopop/Slot-Flow-Jazyl/pull/342) |
+| [#299](https://github.com/qwopop/Slot-Flow-Jazyl/issues/299) | darker hero button for 4.5:1 contrast | merged in PR [#349](https://github.com/qwopop/Slot-Flow-Jazyl/pull/349) |
+| [#359](https://github.com/qwopop/Slot-Flow-Jazyl/issues/359), [#360](https://github.com/qwopop/Slot-Flow-Jazyl/issues/360) | green hero button | open |
+
+The bot itself came in with #157 and was hardened in #222; #329 moved speech-to-text to a faster model. The issue text of each request is the evidence of what was sent. Telegram chat screenshots are not in the repository.
+
+## Not done as of 17 December, 23:15
+
+- **Phone-to-dev chat screenshots (#62):** the phone-triggered issues and merged PRs above exist; screenshots of the Telegram chat itself are not committed.
 - **Production phone alert and On-Call packet (#52):** the alert rules exist; delivery to a phone is not wired in the cluster.
 - **Cluster load above 10K (#55):** with the generator moved to GitHub runners, dev fails 16 % of requests at 10K and 42 % at 25K because the dev database restarts at its memory limit, and 50K was cancelled when prod went down; 75K-100K not run (see `docs/load-testing/REPORT.md`, "All 7 tiers at a glance" and "Root cause").
 
 ## Evidence still to add
 
-- **Phone-to-dev** (#62): a voice or text request from Telegram that reaches `dev.slotflow.kz`, with chat screenshots, the `phone-triggered` issue and the merged PR. Needs the team's bot token and a phone.
+- **Phone-to-dev** (#62): chat screenshots of the requests above. The `phone-triggered` issues and merged PRs already exist (table above).
 - **Production phone alert** (#52): a live alert with the On-Call packet. Needs the Telegram alert secret in the cluster.
