@@ -201,6 +201,25 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     expect(await crossProject.json()).toMatchObject({ error: "invalid_cursor" });
     const invalidLimit = await v1(token, "GET", "conversations?limit=201");
     expect(invalidLimit.status).toBe(400);
+    for (const path of ["conversations?limit=0", "conversations?limit=201", "leads?limit=0", "leads?limit=501"]) {
+      const boundary = await v1(token, "GET", path);
+      expect(boundary.status, path).toBe(400);
+    }
+
+    const boundCursor = Buffer.from(JSON.stringify({
+      projectId: p.id,
+      resource: "conversations",
+      filter: "all",
+      q: "",
+      lastMessageAt: null,
+      id: conversationId,
+    })).toString("base64url");
+    const changedFilter = await v1(token, "GET", `conversations?limit=1&filter=human&cursor=${encodeURIComponent(boundCursor)}`);
+    expect(changedFilter.status).toBe(400);
+    expect(await changedFilter.json()).toMatchObject({ error: "invalid_cursor" });
+    const changedSearch = await v1(token, "GET", `conversations?limit=1&q=Dana&cursor=${encodeURIComponent(boundCursor)}`);
+    expect(changedSearch.status).toBe(400);
+    expect(await changedSearch.json()).toMatchObject({ error: "invalid_cursor" });
   });
 
   it("PATCH /api/v1/leads/{id} accepts the documented body and rejects an undocumented status", async () => {
