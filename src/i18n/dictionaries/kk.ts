@@ -457,6 +457,8 @@ export const kk: Dict = {
       cancel: "Бас тарту",
       saveFailed: "Сақтау мүмкін болмады",
       openDialog: "Диалогты ашу",
+      loadMore: "Тағы жазылуларды жүктеу",
+      loadingMore: "Жазылулар жүктелуде…",
       statuses: { new: "Жаңа", in_progress: "Жұмыста", won: "Сәтті", lost: "Бас тартты" },
       testBadge: "сынақ",
     },
