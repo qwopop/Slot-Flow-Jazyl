@@ -8,7 +8,7 @@ Requirement 1.4 asks for at least 3 AI-era methods that prove demand and willing
 | 6 | Pre-launch pricing and payment proof: at least 3 LOIs | **done**: 4 signed LOIs | [`cusdev-log.md`](cusdev-log.md) (#4, #8, #13, #18), #200 |
 | 2 | Fake-door pricing page with real friction | **live; numbers to be filled from production** | [`funnel.md`](funnel.md), #38, `npm run funnel:report` |
 
-Not used: concierge pilot (#72, 2 agreed pilots, not yet live), pain mining of 100+ reviews, and the 100-message outreach (#73, kit ready, nothing sent).
+Not used: concierge pilot (#72: 5 pilots agreed through 5 agencies on 17 Dec, none live yet; blockers per pilot in [`pilot-kit.md`](pilot-kit.md#evidence-table-fill-from-real-pilots)), pain mining of 100+ reviews, and the 100-message outreach (#73, kit ready, nothing sent).
 
 ## 1. Anti-wrapper test
 

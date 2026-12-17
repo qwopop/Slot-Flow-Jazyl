@@ -2,7 +2,7 @@
 
 Goal: 5 businesses (agency clients count) run a SlotFlow bot with their **real customers**, and the team watches what happens. #72 needs the 5 pilots and what broke or was valued; #75 needs 20 external users **or** 5 active pilots, plus funnel numbers from UTM to day-N activity.
 
-**Nothing below is filled yet.** Every row must come from a real business and a real conversation. No interviewee or customer names in this repository: use the interview number from [`cusdev-log.md`](cusdev-log.md) or a business type ("salon, Almaty").
+**Status on 17 Dec 2026: 5 pilots agreed through 5 agencies, none live yet** (0 bots connected, 0 real customer conversations). #72 stays open until the bots answer real customers and the day 1 / 3 / 7 columns are filled. Every row must come from a real business and a real conversation. No interviewee or customer names in this repository: use the interview number from [`cusdev-log.md`](cusdev-log.md) or a business type ("salon, Almaty").
 
 ## Who to ask first
 
@@ -22,6 +22,13 @@ The 4 agencies that signed letters of intent (interviews #4, #8, #13, #18, see [
 
 | # | Business type, city | From (interview / agency) | Channel | Connected at (UTC) | Real customer conversations day 1 / 3 / 7 | Leads or bookings | What broke | What they valued (quote) | Keep at LOI price? |
 |---|---|---|---|---|---|---|---|---|---|
+| 1 | Beauty salon, Almaty | Interview #1 (targeting agency, 6 staff) | Instagram Direct, WhatsApp | not yet; planned 2026-12-21 08:00 | - / - / - (not connected) | - | Setup blocked: the salon has not approved the final price list and promo wording | "Great idea: finally a bot that can answer price questions properly instead of looping people through menus" | Yes (stated 15,000 ₸ per client account; no LOI) |
+| 2 | Residential developer, Astana | Interview #2 (performance agency, 12 staff) | WhatsApp, Instagram | not yet; waiting for the developer's marketing and legal sign-off | - / - / - (not connected) | - | Setup blocked: the developer's internal copy and compliance approval took longer than expected | "Strong concept: if the bot picks up evening and weekend leads, inquiries won't go cold in the CRM" | Yes (stated 40,000 ₸ per client; no LOI) |
+| 3 | Banquet hall (toikhana), Shymkent | Interview #3 (SMM and targeting agency, 3 staff) | WhatsApp, Instagram | not yet; mixed Kazakh-Russian flows being configured | - / - / - (not connected) | - | Setup in progress: date rules and mixed-language handling not final | "Really like the idea: the main thing is that it understands Kazakh and Russian mixed together and doesn't confuse guests" | Yes (stated 10,000 ₸; no LOI) |
+| 4 | Custom cabinet maker, Ust-Kamenogorsk | Interview #8, LOI (marketing agency, 5 staff) | WhatsApp, Instagram | not yet; waiting for account access and sample quote rules from the measurer | - / - / - (not connected) | - | Setup blocked: account access and baseline pricing examples not handed over | "The product makes sense: a fast initial reply to a photo and inquiry beats waiting two days in Bitrix" | Yes (LOI 25,000 ₸) |
+| 5 | Bowling and entertainment centre, Karaganda | Interview #18, LOI (SMM agency, 5 staff) | Instagram, WhatsApp | not yet; white-label package terms being agreed with the client | - / - / - (not connected) | - | Setup blocked: the client has not confirmed the final birthday-booking flow | "Great idea: if it speeds up birthday-party inquiries, we'll gladly include it in our agency package" | Yes (LOI 20,000 ₸, white-label only) |
+
+What the 5 have in common so far: every blocker is on the business side before launch (price list, legal copy, access, booking rules), not a product failure. That matches premise 1 of [`office-hours.md`](office-hours.md): the business must sign off on prices and wording before a bot goes live. The quotes are first reactions to the idea, not to a bot in use. They do not count as "what users actually valued" until the bots run.
 
 A pilot is **active** when its bot answered a real customer on day 1, 3 or 7: the same rule as `active_d1/3/7` in the funnel report (test chat and demo excluded).
 
