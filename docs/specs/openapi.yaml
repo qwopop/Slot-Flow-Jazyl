@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SlotFlow API
-  version: 1.5.0
+  version: 1.6.0
   summary: HTTP API of the SlotFlow AI sales assistant
   description: |
     Single source of truth for the HTTP API (course requirement "OpenAPI contract").
@@ -2253,7 +2253,7 @@ components:
             share: { type: [integer, "null"] }
         totals:
           type: object
-          required: [incoming, bot, followups, night, cost, conversations, leads, bookings, handoffs, medianResponseSeconds, avgResponseSeconds]
+          required: [incoming, bot, followups, night, cost, conversations, leads, bookings, handoffs, medianResponseSeconds, avgResponseSeconds, botMedianResponseSeconds, botP90ResponseSeconds]
           properties:
             incoming: { type: integer }
             bot: { type: integer }
@@ -2266,6 +2266,8 @@ components:
             handoffs: { type: integer }
             medianResponseSeconds: { type: [number, "null"] }
             avgResponseSeconds: { type: [number, "null"] }
+            botMedianResponseSeconds: { type: [number, "null"], description: "Median seconds from a customer message to the bot's reply, when that reply is the next outbound message, not a follow-up, and within 24 hours" }
+            botP90ResponseSeconds: { type: [number, "null"], description: "90th percentile of the same samples as botMedianResponseSeconds" }
         perDay: { type: array, items: { type: object, additionalProperties: true } }
         leadsPerDay: { type: array, items: { type: object, additionalProperties: true } }
     UsageResponse:

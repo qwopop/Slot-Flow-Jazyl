@@ -1,6 +1,13 @@
 import { sql } from "../db";
 import type { Project } from "../projects";
 
+/**
+ * Longest gap that still counts as the bot answering a customer message (#280).
+ * Meta does not deliver the owner's own replies from the native app, so without a cap
+ * a customer message the owner answered there would pair with a bot reply hours later.
+ */
+const BOT_RESPONSE_WINDOW_SECONDS = 24 * 3600;
+
 /** Per-project analytics for the dashboard (excludes the test chat). */
 export async function projectAnalytics(p: Project, days = 30) {
   const tz = p.timezone || "Asia/Almaty";
@@ -32,6 +39,18 @@ export async function projectAnalytics(p: Project, days = 30) {
       JOIN LATERAL (SELECT created_at FROM messages o WHERE o.conversation_id = i.conversation_id AND o.direction = 'out' AND o.created_at > i.created_at ORDER BY o.created_at LIMIT 1) o ON true
       JOIN conversations c ON c.id = i.conversation_id
       WHERE i.project_id = ${p.id} AND i.direction = 'in' AND NOT c.is_test AND i.created_at >= ${since}
+    ) t`;
+  // Bot-only response time (#280): the next outbound message must be a non-follow-up bot reply within the window;
+  // a customer message answered first by someone else, or not answered in time, counts toward neither figure.
+  const [botResp] = await sql`
+    SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY w) AS median, percentile_cont(0.9) WITHIN GROUP (ORDER BY w) AS p90 FROM (
+      SELECT extract(epoch FROM (o.created_at - i.created_at)) AS w
+      FROM messages i
+      JOIN LATERAL (SELECT created_at, sender, is_followup FROM messages o WHERE o.conversation_id = i.conversation_id AND o.direction = 'out' AND o.created_at > i.created_at ORDER BY o.created_at LIMIT 1) o ON true
+      JOIN conversations c ON c.id = i.conversation_id
+      WHERE i.project_id = ${p.id} AND i.direction = 'in' AND NOT c.is_test AND i.created_at >= ${since}
+        AND o.sender = 'bot' AND NOT o.is_followup
+        AND o.created_at - i.created_at <= make_interval(secs => ${BOT_RESPONSE_WINDOW_SECONDS})
     ) t`;
   const [leads] = await sql`SELECT count(*)::int AS n FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
     WHERE l.project_id = ${p.id} AND l.created_at >= ${since} AND NOT COALESCE(c.is_test, false)`;
@@ -68,6 +87,8 @@ export async function projectAnalytics(p: Project, days = 30) {
       handoffs: handoffs.n,
       medianResponseSeconds: resp?.median != null ? Math.round(Number(resp.median)) : null,
       avgResponseSeconds: resp?.avg != null ? Math.round(Number(resp.avg)) : null,
+      botMedianResponseSeconds: botResp?.median != null ? Math.round(Number(botResp.median)) : null,
+      botP90ResponseSeconds: botResp?.p90 != null ? Math.round(Number(botResp.p90)) : null,
     },
     nightReplies,
     perDay,

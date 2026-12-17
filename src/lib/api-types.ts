@@ -2330,6 +2330,10 @@ export interface components {
                 handoffs: number;
                 medianResponseSeconds: number | null;
                 avgResponseSeconds: number | null;
+                /** @description Median seconds from a customer message to the bot's reply, when that reply is the next outbound message, not a follow-up, and within 24 hours */
+                botMedianResponseSeconds: number | null;
+                /** @description 90th percentile of the same samples as botMedianResponseSeconds */
+                botP90ResponseSeconds: number | null;
             };
             perDay: {
                 [key: string]: unknown;

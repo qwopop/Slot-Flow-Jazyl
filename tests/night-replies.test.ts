@@ -63,7 +63,7 @@ describe("night conversations answered by the bot (#270)", () => {
     expect(r.totals).toEqual(before.totals);
     expect(r.totals).not.toHaveProperty("nightReplies");
     expect(Object.keys(r.totals).sort()).toEqual(
-      ["avgResponseSeconds", "bookings", "bot", "conversations", "cost", "followups", "handoffs", "incoming", "leads", "medianResponseSeconds", "night"],
+      ["avgResponseSeconds", "bookings", "bot", "botMedianResponseSeconds", "botP90ResponseSeconds", "conversations", "cost", "followups", "handoffs", "incoming", "leads", "medianResponseSeconds", "night"],
     );
     // Night inbound messages: A, B, C, D, G = 5 (the night message figure is unchanged).
     expect(r.totals).toMatchObject({ night: 5 });
