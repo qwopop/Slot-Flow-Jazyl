@@ -156,7 +156,7 @@ export function LeadsTab() {
                   <td className="py-2" />
                 </tr>
               ) : (
-                <tr key={l.id}>
+                <tr key={l.id} data-testid="lead-row">
                   <td className="whitespace-nowrap py-2 pr-3 text-xs text-muted">{fmtDate(locale, l.created_at)}</td>
                   <td className="py-2 pr-3">{l.name || "—"} {l.is_test && <span className="chip ml-1 py-0">{t.dash.leads.testBadge}</span>}</td>
                   <td className="whitespace-nowrap py-2 pr-3">{l.phone ? <a href={`tel:${l.phone}`} className="text-brand">{l.phone}</a> : "—"}</td>
