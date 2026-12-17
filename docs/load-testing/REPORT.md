@@ -13,7 +13,7 @@ Run with `.github/workflows/load-test.yml` from inside the AKS cluster against `
 | 10K | [49636742112](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49636742112) | 505 | 22,072 | 23.0 | 13.5 / 55.9 / 91.7 ms | 0.00 % | 1,050 / 1,050 ms | 567 ms | 5 |
 | 25K, in-cluster generator | [49736654882](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49736654882), [49996017511](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49996017511), [50005650117](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50005650117), [50008710062](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50008710062) | | | | | | | | **no result**: generator evicted for memory, see below |
 | **25K, distributed generator** | [50061518906](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50061518906) | 1,521 | 66,784 | 68.4 (hold 80.9) | 339 / 45,499 / 60,001 ms | **27.7 %** | 1,564 / 1,524 ms | 1,317 ms | 770 · **breaking point**, see "25K with the distributed generator" |
-| 50K · 75K · 100K | | | | | | | | | **not run** |
+| 50K · 75K · 100K | [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) | | | | | | | | **running** (17 Dec, 14:06-15:36 UTC), results follow in this PR |
 
 **What the cluster rows show.** From 1K to 10K (10x the load) the API p95 stays at 52-56 ms and p99 under 100 ms, with no failed request. The cluster's p95 is higher than the local one (13-17 ms) because every request crosses the ingress, TLS and the network instead of loopback. The first thing that moves is the browser: LCP p95 rises from 742 ms to 1,050 ms, and the browser's own request p95 from 366 to 567 ms. That is still inside the "good" LCP band (2.5 s). Dropped iterations (1, 3, 5) grow with the tier, which the plan reads as the generator pod (1.5 CPU limit) starting to fall behind, so the 10K row is valid with a caveat.
 
@@ -141,7 +141,7 @@ Column notes:
 
 - [x] 1K, 5K and 10K on dev with `.github/workflows/load-test.yml`, ramp 300 s and hold 600 s (section "Cluster runs on dev").
 - [x] 25K on dev with the distributed generator (#344, run 50061518906): **breaking point**, 27.7 % failed requests.
-- [ ] 50K, 75K and 100K on dev: the first distributed run stopped after 25K (a workflow bug, fixed in #344).
+- [ ] 50K, 75K and 100K on dev: the first distributed run stopped after 25K (a workflow bug, fixed in #344). Re-run with the fix: [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427), tiers 10K, 25K, 50K, 75K and 100K, 4 generator shards, ramp 300 s, hold 600 s, `--concurrency 0.05`, 8 Chromium visitors; first tier at 14:06:32 UTC, one 18-minute slot per tier.
 - [ ] Root cause of the 25K errors from the cluster samples (HPA, DB connections, Pending pods), then a fix and a before/after.
 - [ ] Grafana / OpenTelemetry screenshots for each run window (`obs.slotflow.kz`).
 - [ ] Pod replicas from the HPA and node-hours per tier for the cost column (`docs/infra/finops.md`).
