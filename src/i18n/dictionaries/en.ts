@@ -81,6 +81,7 @@ export const en = {
     security: "Security",
     legalInfo: "Legal information",
     rights: "All rights reserved.",
+    backToTop: "Back to top",
     madeIn: "Free for every business. Fair use applies.",
     companyFallback: "SlotFlow is an independent project. Company details are published on the Legal information page.",
   },

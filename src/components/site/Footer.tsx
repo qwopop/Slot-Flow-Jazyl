@@ -74,6 +74,9 @@ export function Footer({ locale, t }: { locale: Locale; t: Dict }) {
         <div className="container-x flex flex-col gap-2 py-6 text-xs text-muted sm:flex-row sm:justify-between">
           <p>© {new Date().getFullYear()} {SITE.company}. {t.footer.rights}</p>
           <p>{SITE.companyDetails || t.footer.companyFallback}</p>
+          {/* "#top" scrolls to the start of the document without an element of that id (HTML spec);
+              globals.css makes the scroll smooth. No script, so it works before hydration (#294). */}
+          <a href="#top" className="font-medium text-ink hover:text-brand"><span aria-hidden="true">↑ </span>{t.footer.backToTop}</a>
         </div>
       </div>
     </footer>
