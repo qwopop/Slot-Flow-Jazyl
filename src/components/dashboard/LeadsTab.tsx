@@ -166,7 +166,7 @@ export function LeadsTab() {
               <button
                 type="button"
                 data-testid="load-more-leads"
-                aria-label={t.dash.leads.loadMore}
+                aria-label={loadingMore ? t.dash.leads.loadingMore : moreError != null ? t.common.retry : t.dash.leads.loadMore}
                 aria-busy={loadingMore}
                 disabled={loadingMore}
                 className="btn-secondary btn-sm"
