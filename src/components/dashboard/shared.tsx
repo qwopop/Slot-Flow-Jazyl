@@ -71,6 +71,116 @@ export function errorText(t: Dict, e: unknown): string {
   return t.common.error;
 }
 
+
+export interface CursorPage<T> {
+  items: T[];
+  next_cursor: string | null;
+}
+
+function cursorPagePath(path: string, limit: number, cursor?: string | null) {
+  const separator = path.includes("?") ? "&" : "?";
+  return `${path}${separator}limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+}
+
+/** Load an owner list in cursor pages; stale responses are ignored when filters/search change. */
+export function useCursorLoad<T extends { id: string }>(path: string, pageSize: number) {
+  const { api } = useDash();
+  const [data, setData] = useState<T[] | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [moreError, setMoreError] = useState<unknown>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestId = useRef(0);
+  const pagesLoaded = useRef(1);
+  const loadingMoreRef = useRef(false);
+
+  useEffect(() => {
+    const id = ++requestId.current;
+    pagesLoaded.current = 1;
+    loadingMoreRef.current = false;
+    setData(null);
+    setNextCursor(null);
+    setError(null);
+    setMoreError(null);
+    setLoading(true);
+    setLoadingMore(false);
+    api.get<CursorPage<T>>(cursorPagePath(path, pageSize)).then(
+      (page) => {
+        if (id !== requestId.current) return;
+        setData(page.items);
+        setNextCursor(page.next_cursor);
+        setLoading(false);
+      },
+      (e) => {
+        if (id !== requestId.current) return;
+        setError(e);
+        setLoading(false);
+      },
+    );
+    return () => {
+      if (requestId.current === id) requestId.current += 1;
+    };
+    // api is stable for the lifetime of the dashboard context.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, pageSize]);
+
+  async function reload() {
+    if (loadingMoreRef.current) return;
+    const id = requestId.current;
+    if (data === null) setLoading(true);
+    try {
+      const page = await api.get<CursorPage<T>>(cursorPagePath(path, pageSize));
+      if (id !== requestId.current) return;
+      setData((current) => {
+        if (!current) return page.items;
+        const firstPageIds = new Set(page.items.map((item) => item.id));
+        return [...page.items, ...current.filter((item) => !firstPageIds.has(item.id))];
+      });
+      if (pagesLoaded.current === 1) setNextCursor(page.next_cursor);
+      setError(null);
+    } catch (e) {
+      if (id === requestId.current) setError(e);
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  }
+
+  async function loadMore() {
+    const cursor = nextCursor;
+    if (!cursor || loadingMoreRef.current) return;
+    const id = requestId.current;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const page = await api.get<CursorPage<T>>(cursorPagePath(path, pageSize, cursor));
+      if (id !== requestId.current) return;
+      setData((current) => {
+        const next = [...(current ?? [])];
+        const seen = new Set(next.map((item) => item.id));
+        for (const item of page.items) {
+          if (seen.has(item.id)) continue;
+          seen.add(item.id);
+          next.push(item);
+        }
+        return next;
+      });
+      setNextCursor(page.next_cursor);
+      pagesLoaded.current += 1;
+    } catch (e) {
+      if (id === requestId.current) setMoreError(e);
+    } finally {
+      if (id === requestId.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }
+
+  return { data, setData, error, loading, reload, nextCursor, loadingMore, moreError, loadMore };
+}
+
 /** Load data from the admin API with loading / error state. */
 export function useLoad<T>(path: string | null, deps: unknown[] = []) {
   const { api } = useDash();
