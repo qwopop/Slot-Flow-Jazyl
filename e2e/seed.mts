@@ -16,5 +16,12 @@ const { project, token } = await createProject({
 });
 await sql`INSERT INTO price_items (project_id, name, price, sort) VALUES (${project.id}, 'Teeth cleaning', '25 000 ₸', 0)`;
 const channel = await enableWebChannel(project.id);
+// One night conversation answered by the bot (23:00 / 23:01 Almaty, two days ago) for the analytics night tile (#270).
+const [cu] = await sql`INSERT INTO customers (project_id, channel, external_id) VALUES (${project.id}, 'telegram', 'e2e-night') RETURNING id`;
+const [cv] = await sql`INSERT INTO conversations (project_id, customer_id, channel) VALUES (${project.id}, ${cu.id}, 'telegram') RETURNING id`;
+for (const [direction, sender, at] of [["in", "customer", "23:00"], ["out", "bot", "23:01"]]) {
+  await sql`INSERT INTO messages (project_id, conversation_id, direction, sender, content, created_at)
+    VALUES (${project.id}, ${cv.id}, ${direction}, ${sender}, 'night', (((now() AT TIME ZONE 'Asia/Almaty')::date - 2) + ${at}::time) AT TIME ZONE 'Asia/Almaty')`;
+}
 await closeSql();
 writeFileSync(join(import.meta.dirname, ".seed.json"), JSON.stringify({ token, widgetKey: channel.public_key }));

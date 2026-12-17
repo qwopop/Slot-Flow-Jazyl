@@ -814,6 +814,7 @@ export const kk: Dict = {
       messages: "Клиент хабарламалары",
       botReplies: "Бот жауаптары",
       night: "Түнгі хабарламалар (20:00–09:00)",
+      nightAnswered: "Бот жауап берген диалогтар: {total} ішінен {answered} ({share}%)",
       leads: "Өтінімдер",
       bookings: "Жазылулар",
       handoffs: "Адамға берулер",

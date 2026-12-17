@@ -37,6 +37,26 @@ export async function projectAnalytics(p: Project, days = 30) {
     WHERE l.project_id = ${p.id} AND l.created_at >= ${since} AND NOT COALESCE(c.is_test, false)`;
   const [bookings] = await sql`SELECT count(*)::int AS n FROM bookings WHERE project_id = ${p.id} AND created_at >= ${since} AND status = 'confirmed'`;
   const [handoffs] = await sql`SELECT count(*)::int AS n FROM conversations WHERE project_id = ${p.id} AND NOT is_test AND handoff_reason IS NOT NULL AND last_message_at >= ${since}`;
+  // Night conversations (same night-hour rule as totals.night) and how many got a non-follow-up bot reply after the first night inbound.
+  const [nr] = await sql`
+    WITH night AS (
+      SELECT m.conversation_id, min(m.created_at) AS first_at
+      FROM messages m JOIN conversations c ON c.id = m.conversation_id
+      WHERE m.project_id = ${p.id} AND NOT c.is_test AND m.created_at >= ${since} AND m.direction = 'in'
+        AND (extract(hour FROM m.created_at AT TIME ZONE ${tz}) >= 20 OR extract(hour FROM m.created_at AT TIME ZONE ${tz}) < 9)
+      GROUP BY m.conversation_id
+    )
+    SELECT count(*)::int AS conversations,
+      count(*) FILTER (WHERE EXISTS (
+        SELECT 1 FROM messages o WHERE o.conversation_id = n.conversation_id AND o.created_at > n.first_at
+          AND o.direction = 'out' AND o.sender = 'bot' AND NOT o.is_followup
+      ))::int AS answered
+    FROM night n`;
+  const nightReplies = {
+    conversations: nr.conversations as number,
+    answered: nr.answered as number,
+    share: nr.conversations > 0 ? Math.round((100 * nr.answered) / nr.conversations) : null,
+  };
   const leadsPerDay = await sql`SELECT to_char(date_trunc('day', created_at AT TIME ZONE ${tz}), 'YYYY-MM-DD') AS day, count(*)::int AS n
     FROM leads WHERE project_id = ${p.id} AND created_at >= ${since} GROUP BY 1 ORDER BY 1`;
   return {
@@ -49,6 +69,7 @@ export async function projectAnalytics(p: Project, days = 30) {
       medianResponseSeconds: resp?.median != null ? Math.round(Number(resp.median)) : null,
       avgResponseSeconds: resp?.avg != null ? Math.round(Number(resp.avg)) : null,
     },
+    nightReplies,
     perDay,
     leadsPerDay,
   };

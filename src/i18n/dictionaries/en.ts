@@ -817,6 +817,7 @@ export const en = {
       messages: "Customer messages",
       botReplies: "Bot replies",
       night: "Night messages (20:00–09:00)",
+      nightAnswered: "Conversations answered by the bot: {answered} of {total} ({share}%)",
       leads: "Leads",
       bookings: "Bookings",
       handoffs: "Handoffs",

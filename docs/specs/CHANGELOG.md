@@ -29,3 +29,4 @@ Rules: **patch** for a clarification that changes no promise, **minor** for a ne
 | OpenAPI | 1.2.0 | 2026-12-15 | #216 | Agency white-label: optional `agencyCode` on POST /api/projects, `branding` on the widget config | `5204672f3a8237d4` |
 | OpenAPI | 1.3.0 | 2026-12-16 | #237 | `agency` plan accepted by `POST /api/events` (pricing click) and `POST /api/pilot` | `30fb092d762d9a41` |
 | OpenAPI | 1.4.0 | 2026-12-16 | #232 | New `GET /api/admin/leads/export.csv` and `GET /api/v1/leads/export.csv`: all leads of a bot as CSV | `4cc7bad93b6c5fd7` |
+| OpenAPI | 1.5.0 | 2026-12-17 | #270 | `nightReplies` (night conversations, bot-answered, share) on the owner `Analytics` response | `e99ac4f4f3b7684e` |

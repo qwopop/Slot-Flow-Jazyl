@@ -279,6 +279,15 @@ test.describe("owner dashboard", () => {
     await expect(loader).toHaveCount(0);
   });
 
+  test("analytics shows the night tile with the bot-answered night conversations (#270)", async ({ page }) => {
+    await page.goto(`/en/bot/${seed.token}#analytics`);
+    const tiles = page.getByTestId("analytics-tile");
+    await expect(tiles).toHaveCount(9, { timeout: 15_000 });
+    const night = tiles.filter({ hasText: "Night messages (20:00–09:00)" });
+    // The seed has one answered night conversation; the widget test may add another depending on the hour it runs.
+    await expect(night).toContainText(/Conversations answered by the bot: [1-9]\d* of [1-9]\d* \(\d+%\)/);
+  });
+
   test("a malformed token is a 404 and a wrong but well-formed token does not leak anything", async ({ page }) => {
     expect((await page.goto("/en/bot/short"))?.status()).toBe(404);
     await page.goto(`/en/bot/${"a".repeat(48)}`);

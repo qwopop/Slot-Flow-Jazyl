@@ -814,6 +814,7 @@ export const ru: Dict = {
       messages: "Сообщения клиентов",
       botReplies: "Ответы бота",
       night: "Ночные сообщения (20:00–09:00)",
+      nightAnswered: "Диалогов с ответом бота: {answered} из {total} ({share}%)",
       leads: "Заявки",
       bookings: "Записи",
       handoffs: "Передачи человеку",

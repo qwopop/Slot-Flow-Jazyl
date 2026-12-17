@@ -2313,6 +2313,11 @@ export interface components {
         };
         Analytics: {
             days: number;
+            nightReplies: {
+                conversations: number;
+                answered: number;
+                share: number | null;
+            };
             totals: {
                 incoming: number;
                 bot: number;

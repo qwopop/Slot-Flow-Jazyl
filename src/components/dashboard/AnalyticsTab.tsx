@@ -10,6 +10,7 @@ interface Data {
     incoming: number; bot: number; followups: number; night: number; cost: number; conversations: number;
     leads: number; bookings: number; handoffs: number; medianResponseSeconds: number | null;
   };
+  nightReplies: { conversations: number; answered: number; share: number | null };
   perDay: { day: string; incoming: number; bot: number; owner: number; night: number; cost: number }[];
 }
 
@@ -88,11 +89,15 @@ export function AnalyticsTab() {
   const tot = d.data?.totals;
   const rows = d.data ? fillDays(d.data.perDay, days) : [];
   const fmtS = (s: number | null) => (s == null ? "—" : s < 60 ? `${s} ${t.common.seconds}` : `${Math.round(s / 60)} ${t.common.minutes}`);
-  const tiles: [string, string | number][] = tot
+  const nr = d.data?.nightReplies;
+  const nightSub = nr && nr.share != null ? f(a.nightAnswered, { answered: nr.answered, total: nr.conversations, share: nr.share }) : undefined;
+  const tiles: { label: string; value: string | number; sub?: string }[] = tot
     ? [
-        [a.messages, tot.incoming], [a.botReplies, tot.bot], [a.night, tot.night], [a.leads, tot.leads],
-        [a.bookings, tot.bookings], [a.handoffs, tot.handoffs], [a.followups, tot.followups], [a.response, fmtS(tot.medianResponseSeconds)],
-        [a.cost, `$${tot.cost.toFixed(2)}`],
+        { label: a.messages, value: tot.incoming }, { label: a.botReplies, value: tot.bot },
+        { label: a.night, value: tot.night, sub: nightSub }, { label: a.leads, value: tot.leads },
+        { label: a.bookings, value: tot.bookings }, { label: a.handoffs, value: tot.handoffs },
+        { label: a.followups, value: tot.followups }, { label: a.response, value: fmtS(tot.medianResponseSeconds) },
+        { label: a.cost, value: `$${tot.cost.toFixed(2)}` },
       ]
     : [];
   return (
@@ -103,10 +108,11 @@ export function AnalyticsTab() {
         ))}
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-        {tiles.map(([l, v]) => (
-          <div key={l} className="card p-4">
-            <div className="text-xs text-muted">{l}</div>
-            <div className="mt-1 text-2xl font-bold tabular-nums">{v}</div>
+        {tiles.map(({ label, value, sub }) => (
+          <div key={label} className="card p-4" data-testid="analytics-tile">
+            <div className="text-xs text-muted">{label}</div>
+            <div className="mt-1 text-2xl font-bold tabular-nums">{value}</div>
+            {sub && <div className="mt-1 text-xs text-muted">{sub}</div>}
           </div>
         ))}
       </div>

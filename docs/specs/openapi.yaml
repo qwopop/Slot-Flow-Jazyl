@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SlotFlow API
-  version: 1.4.0
+  version: 1.5.0
   summary: HTTP API of the SlotFlow AI sales assistant
   description: |
     Single source of truth for the HTTP API (course requirement "OpenAPI contract").
@@ -2241,9 +2241,16 @@ components:
         ical_url: { type: [string, "null"] }
     Analytics:
       type: object
-      required: [days, totals, perDay, leadsPerDay]
+      required: [days, totals, nightReplies, perDay, leadsPerDay]
       properties:
         days: { type: integer }
+        nightReplies:
+          type: object
+          required: [conversations, answered, share]
+          properties:
+            conversations: { type: integer }
+            answered: { type: integer }
+            share: { type: [integer, "null"] }
         totals:
           type: object
           required: [incoming, bot, followups, night, cost, conversations, leads, bookings, handoffs, medianResponseSeconds, avgResponseSeconds]
