@@ -357,14 +357,30 @@ test.describe("owner dashboard", () => {
     await expect(loadMore).toHaveCount(0);
   });
 
-  test("lead pages load to the final page and expose an accessible completion state (#301, #319, #322)", async ({ page }) => {
+  test("lead pages retry failed requests and expose an accessible completion state (#301, #316, #319, #322)", async ({ page }) => {
+    let cursorRequests = 0;
+    await page.route("**/api/admin/leads?*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.has("cursor")) {
+        cursorRequests += 1;
+        if (cursorRequests === 1) {
+          await route.abort();
+          return;
+        }
+      }
+      await route.continue();
+    });
     await page.goto(`/en/bot/${seed.token}#leads`);
     const rows = page.getByTestId("lead-row");
     await expect(rows).toHaveCount(500, { timeout: 15_000 });
     const loadMore = page.getByTestId("load-more-leads");
     await expect(loadMore).toHaveAccessibleName("Load more leads");
     await loadMore.click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(loadMore).toHaveAccessibleName("Retry");
+    await loadMore.click();
     await expect(rows).toHaveCount(501, { timeout: 15_000 });
+    expect(cursorRequests).toBe(2);
     await expect(loadMore).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: "end of the lead list" })).toBeVisible();
   });
