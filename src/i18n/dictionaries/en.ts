@@ -474,6 +474,8 @@ export const en = {
       timezone: "Time zone",
       model: "AI model",
       modelOwnKeyOnly: "requires your own API key",
+      unsaved: "You have unsaved changes",
+      saveAll: "Save all",
       tone: "Tone of voice",
       tonePlaceholder: "friendly, short, uses “you”",
       prompt: "Bot instruction",
