@@ -140,6 +140,15 @@ jobs:
           done
           echo "the run did not finish in time"; exit 1
 
+      - name: Show why the generator pod ended (#276)
+        if: always() && steps.run.outputs.result == 'failed'
+        env:
+          JOB: ${{ steps.run.outputs.job }}
+        run: |
+          set -euo pipefail
+          out=$(.github/scripts/aks-run.sh "kubectl -n $NS get pods -l job-name=$JOB -o jsonpath='{range .items[*]}{.metadata.name} phase={.status.phase} reason={.status.reason} {range .status.containerStatuses[*]}exit={.state.terminated.exitCode} terminated={.state.terminated.reason} {end}{end}' ; echo; kubectl -n $NS get events --field-selector involvedObject.kind=Pod --sort-by=.lastTimestamp | grep $JOB | tail -n 15") || true
+          echo "$out" | jq -r '.logs' || true
+
       - name: Save the k6 summary and the generator log
         if: always() && steps.run.outputs.job != ''
         env:
