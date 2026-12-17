@@ -69,8 +69,8 @@ jobs:
     outputs:
       revision: ${{ steps.live.outputs.revision }}
       pod: ${{ steps.seed.outputs.pod }}
-      start_at: ${{ steps.plan.outputs.start_at }}
-      end_at: ${{ steps.plan.outputs.end_at }}
+      start_at: ${{ steps.seed.outputs.start_at }}
+      end_at: ${{ steps.seed.outputs.end_at }}
       shards: ${{ steps.plan.outputs.shards }}
       sequence: ${{ steps.plan.outputs.sequence }}
     steps:
@@ -239,6 +239,7 @@ jobs:
           K6_BROWSER_ARGS: "no-sandbox"
         run: |
           set -uo pipefail
+          [[ "$START_AT" =~ ^[0-9]+$ ]] || { echo "no start time from prepare; the shards would not start together"; exit 1; }
           export K6_BROWSER_EXECUTABLE_PATH="$(command -v google-chrome || command -v chromium)"
           from=$(jq -rn --arg s "$SEQUENCE" --argjson i "$SHARD" '$s | split(",")[$i]')
           to=$(jq -rn --arg s "$SEQUENCE" --argjson i "$SHARD" '$s | split(",")[$i + 1]')
@@ -291,6 +292,7 @@ jobs:
           END_AT: ${{ needs.prepare.outputs.end_at }}
         run: |
           set -uo pipefail
+          [[ "$START_AT" =~ ^[0-9]+$ && "$END_AT" =~ ^[0-9]+$ ]] || { echo "no start or end time from prepare"; exit 1; }
           mkdir -p results
           # one round trip per sample; parsed here, the run-command pod has kubectl and helm but maybe not jq
           cmd="kubectl -n $NS get hpa -o jsonpath='{range .items[*]}{.metadata.name}={.status.currentReplicas} {end}'; echo; \
