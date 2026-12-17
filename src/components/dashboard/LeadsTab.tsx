@@ -16,6 +16,41 @@ interface Lead {
 }
 const STATUSES = ["new", "in_progress", "won", "lost"] as const;
 
+function LeadPaginationFooter({
+  data, nextCursor, loadingMore, moreError, loadMore, t,
+}: {
+  data: Lead[] | null;
+  nextCursor: string | null;
+  loadingMore: boolean;
+  moreError: unknown;
+  loadMore: () => Promise<void>;
+  t: ReturnType<typeof useDash>["t"];
+}) {
+  return (
+    <>
+      {nextCursor && (
+        <div className="mt-4 flex flex-col items-center gap-2">
+          {moreError != null && <p className="text-xs text-danger" role="alert">{errorText(t, moreError)}</p>}
+          <button
+            type="button"
+            data-testid="load-more-leads"
+            aria-label={loadingMore ? t.dash.leads.loadingMore : moreError != null ? t.common.retry : t.dash.leads.loadMore}
+            aria-busy={loadingMore}
+            disabled={loadingMore}
+            className="btn-secondary btn-sm"
+            onClick={() => loadMore()}
+          >
+            {loadingMore ? t.dash.leads.loadingMore : moreError != null ? t.common.retry : t.dash.leads.loadMore}
+          </button>
+        </div>
+      )}
+      {data && data.length > 0 && !nextCursor && (
+        <p className="mt-4 text-center text-xs text-muted" role="status" aria-live="polite">{t.dash.leads.endOfList}</p>
+      )}
+    </>
+  );
+}
+
 export function LeadsTab() {
   const { api, t, locale, go, reload } = useDash();
   const { data, setData, error, reload: reloadLeads, nextCursor, loadingMore, moreError, loadMore } = useCursorLoad<Lead>("leads", 500);
@@ -160,25 +195,7 @@ export function LeadsTab() {
           ))}
         </div>
           )}
-          {nextCursor && (
-            <div className="mt-4 flex flex-col items-center gap-2">
-              {moreError != null && <p className="text-xs text-danger" role="alert">{errorText(t, moreError)}</p>}
-              <button
-                type="button"
-                data-testid="load-more-leads"
-                aria-label={loadingMore ? t.dash.leads.loadingMore : moreError != null ? t.common.retry : t.dash.leads.loadMore}
-                aria-busy={loadingMore}
-                disabled={loadingMore}
-                className="btn-secondary btn-sm"
-                onClick={() => loadMore()}
-              >
-                {loadingMore ? t.dash.leads.loadingMore : moreError != null ? t.common.retry : t.dash.leads.loadMore}
-              </button>
-            </div>
-          )}
-          {data && data.length > 0 && !nextCursor && (
-            <p className="mt-4 text-center text-xs text-muted" role="status" aria-live="polite">{t.dash.leads.endOfList}</p>
-          )}
+          <LeadPaginationFooter data={data} nextCursor={nextCursor} loadingMore={loadingMore} moreError={moreError} loadMore={loadMore} t={t} />
         </>
       )}
     </Panel>
