@@ -1,6 +1,24 @@
 # Load test report
 
-Issue #55. Status: **in progress.** Four of the seven tiers were run on **one local machine** on 15 December 2026. None has been run on the dev cluster yet. Every number below comes from the run files in [`runs/2026-12-15-local/`](runs/2026-12-15-local/); [`extract.py`](runs/2026-12-15-local/extract.py) reads them back. Do not read these rows as cluster capacity: the server, the database and the load generator shared 4 CPUs, and there was no network between them.
+Issue #55. Status: **in progress.** Two sets of runs. **On the dev cluster (AKS):** 1K, 5K and 10K ran with the plan's ramp 300 s and hold 600 s on 15 December 2026 (section below); the 25K cluster run failed twice on 16-17 December (workflow fix #265, diagnosis #268). **On one local machine:** 1K-25K on 15 December 2026, from the run files in [`runs/2026-12-15-local/`](runs/2026-12-15-local/); [`extract.py`](runs/2026-12-15-local/extract.py) reads them back. Do not read the local rows as cluster capacity: the server, the database and the load generator shared 4 CPUs, and there was no network between them.
+
+## Cluster runs on dev (AKS)
+
+Run with `.github/workflows/load-test.yml` from inside the AKS cluster against `https://dev.slotflow.kz` (through the Traefik ingress and TLS), in load-test mode (mock LLM, fake messengers and CRMs). Ramp 300 s, hold 600 s, `--concurrency 0.05`, 4 real Chromium visitors per tier. The numbers are k6's end-of-run summary, copied from each run's log (`Save the k6 summary` step); the full k6 log and JSON summary are the run's artifact.
+
+| Tier | Actions run | Max VUs (k6) | Requests | Measured RPS (whole run) | API p50 / p95 / p99 | Error rate | LCP p95 / FCP p95 (Chromium) | Browser request p95 | Dropped iterations |
+|---|---|---|---|---|---|---|---|---|---|
+| 1K | [49622129732](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49622129732) | 52 | 2,062 | 2.1 | 14.8 / 51.8 / 93.4 ms | 0.00 % | 742 / 742 ms | 366 ms | 1 |
+| 5K | [49631269047](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49631269047) | 254 | 10,927 | 11.5 | 13.8 / 55.1 / 99.9 ms | 0.00 % | 917 / 917 ms | 441 ms | 3 |
+| 10K | [49636742112](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49636742112) | 505 | 22,072 | 23.0 | 13.5 / 55.9 / 91.7 ms | 0.00 % | 1,050 / 1,050 ms | 567 ms | 5 |
+| 25K | [49736654882](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49736654882), [49996017511](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49996017511) | | | | | | | | **failed**, see below |
+| 50K · 75K · 100K | | | | | | | | | **not run** |
+
+**What the cluster rows show.** From 1K to 10K (10x the load) the API p95 stays at 52-56 ms and p99 under 100 ms, with no failed request. The cluster's p95 is higher than the local one (13-17 ms) because every request crosses the ingress, TLS and the network instead of loopback. The first thing that moves is the browser: LCP p95 rises from 742 ms to 1,050 ms, and the browser's own request p95 from 366 to 567 ms. That is still inside the "good" LCP band (2.5 s). Dropped iterations (1, 3, 5) grow with the tier, which the plan reads as the generator pod (1.5 CPU limit) starting to fall behind, so the 10K row is valid with a caveat.
+
+**Not in these rows:** DB CPU and connections, HPA replica counts and Grafana screenshots of the run windows. They are in Grafana (`obs.slotflow.kz`) for the run times above but were not exported before the deadline.
+
+**25K failures.** Run 49736654882 (16 Dec): the generator was running, but a transient `az aks command invoke` error ("Operation returned an invalid status 'OK'") ended the workflow and the rollback. Fixed by retrying every idempotent cluster call (#265, PR #266). Run 49996017511 (17 Dec): all workflow steps worked, including the rollback, but the generator Job failed about 75 s after it started, before k6 printed any metric. Its log was only in the artifact; #268 prints it in the run log so the cause can be read.
 
 ## How the local runs were made
 
@@ -72,7 +90,8 @@ Column notes:
 
 ## Still to do (cluster)
 
-- [ ] All 7 tiers on dev with `.github/workflows/load-test.yml` (README, "Running a tier on dev"), using the plan's ramp 300 s and hold 600 s.
+- [x] 1K, 5K and 10K on dev with `.github/workflows/load-test.yml`, ramp 300 s and hold 600 s (section "Cluster runs on dev").
+- [ ] 25K, 50K, 75K and 100K on dev (25K failed twice: #265 fixed, #268 diagnosing).
 - [ ] Grafana / OpenTelemetry screenshots for each run window (`obs.slotflow.kz`).
 - [ ] Pod replicas from the HPA and node-hours per tier for the cost column (`docs/infra/finops.md`).
 - [x] Before/after for fix 1 in #42 (worker job slots), locally at 25K.

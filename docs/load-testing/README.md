@@ -4,7 +4,7 @@ Deliverables for the 1K -> 100K user simulation (`load-test` label). `GET /healt
 
 - Configurable simulator (user tier, ramp-up, arrival rate, weighted personas) combining real browser flows with protocol traffic — done (#54), see [User-interaction simulator](#user-interaction-simulator)
 - [`REPORT.md`](REPORT.md): all 7 tiers (1K, 5K, 10K, 25K, 50K, 75K, 100K) with VUs, RPS, p50/p95/p99, Web Vitals, error rate, DB load, replicas, cost, plus the bottleneck and tuning log — in progress: the low tiers on one local machine are measured; the cluster runs on dev are not done yet
-- [Running a tier on dev](#running-a-tier-on-dev) from GitHub Actions — ready, not yet run
+- [Running a tier on dev](#running-a-tier-on-dev) from GitHub Actions — 1K, 5K and 10K run (see REPORT.md)
 
 ## Load-test mode (#37)
 
