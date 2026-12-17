@@ -184,6 +184,38 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     conforms("Error", await unknown.json());
   });
 
+  it("paginates dashboard conversation messages and rejects invalid cursors (#290)", async () => {
+    const { p, conversationId } = await owner();
+    const first = await dispatchAdmin(
+      new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=1`),
+      p,
+      ["conversations", conversationId],
+    );
+    expect(first.status).toBe(200);
+    const firstBody = await first.json();
+    expect(firstBody.messages.length).toBeLessThanOrEqual(1);
+    expect(firstBody).toHaveProperty("messages_next_cursor");
+    if (firstBody.messages_next_cursor) {
+      const second = await dispatchAdmin(
+        new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=1&message_cursor=${encodeURIComponent(firstBody.messages_next_cursor)}`),
+        p,
+        ["conversations", conversationId],
+      );
+      expect(second.status).toBe(200);
+      const secondBody = await second.json();
+      expect(secondBody.messages.length).toBeLessThanOrEqual(1);
+      const firstIds = new Set(firstBody.messages.map((m: { id: string }) => m.id));
+      expect(secondBody.messages.every((m: { id: string }) => !firstIds.has(m.id))).toBe(true);
+    }
+    const invalid = await dispatchAdmin(
+      new Request(`http://x/api/admin/conversations/${conversationId}?message_cursor=not-a-valid-cursor`),
+      p,
+      ["conversations", conversationId],
+    );
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ error: "invalid_cursor" });
+  });
+
   it("dashboard analytics and conversation queries reject invalid parameters (#291)", async () => {
     const { p } = await owner();
     for (const days of ["abc", "0", "91", "1.5", "-1"]) {
