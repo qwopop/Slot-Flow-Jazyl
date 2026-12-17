@@ -86,6 +86,8 @@ async function main() {
   process.env.LOAD_TEST_FAKE_LATENCY_MS ??= "0";
   installOutboundFakes();
   const bots = Math.max(1, Number(args.bots));
+  if (bots > 999) throw new Error("at most 999 bots per run (the bot id range of one run is 1000 wide)");
+  const runBase = Math.floor(Date.now() / 1000) * 1000;
   const history = Math.max(0, Number(args.history));
   const out = args.out ?? "load-test/.tenants.json";
   const tenants = [];
@@ -105,8 +107,10 @@ async function main() {
     for (const [s, it] of gen.priceItems.entries())
       await sql`INSERT INTO price_items (project_id, name, price, duration_minutes, sort) VALUES (${project.id}, ${it.name}, ${it.price}, 60, ${s})`;
     const web = await enableWebChannel(project.id);
-    // A fake bot token whose numeric part is unique per tenant (the fake getMe returns it as the bot id).
-    const botId = 900_000_000 + i;
+    // A fake bot token whose numeric part is unique per tenant AND per run (the fake getMe returns it as the bot id).
+    // A fixed range (900000000 + i) collided with the tenants an earlier run left in the database, and connectTelegram
+    // refused the first bot with 409 bot_already_connected_elsewhere (#276). Start second x 1000 + i: 13 digits.
+    const botId = runBase + i;
     await connectTelegram(project.id, `${botId}:${randomBytes(27).toString("base64url").slice(0, 35)}`);
     const [tg] = await sql`SELECT id, webhook_secret FROM channels WHERE project_id = ${project.id} AND type = 'telegram'`;
     await connectBitrix(project.id, `https://loadtest${i}.bitrix24.kz/rest/1/${randomBytes(8).toString("hex")}/`, "lead");
