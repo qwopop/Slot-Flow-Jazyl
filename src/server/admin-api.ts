@@ -311,7 +311,7 @@ const routes: Record<string, Handler> = {
         name: z.string().trim().max(120).optional(),
         phone: z.string().trim().max(40).optional(),
         request: z.string().trim().max(1000).optional(),
-      }),
+      }).refine((data) => Object.keys(data).length > 0, "at least one field is required"),
     );
     const [lead] = await sql`SELECT id, customer_id FROM leads WHERE id = ${params[0]} AND project_id = ${p.id}`;
     if (!lead) throw new HttpError(404, "not_found");
