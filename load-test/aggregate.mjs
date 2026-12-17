@@ -7,7 +7,7 @@ import { createReadStream, existsSync, readdirSync, readFileSync, writeFileSync 
 import { createGunzip } from "node:zlib";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
-import { clusterPeaks, createTierAccumulator, splitCsv } from "./lib/aggregate.mjs";
+import { clusterPeaks, createTierAccumulator, isTruncatedGzip, splitCsv } from "./lib/aggregate.mjs";
 import { buildPlan } from "./lib/plan.js";
 
 const { values: a } = parseArgs({
@@ -24,15 +24,25 @@ const { values: a } = parseArgs({
 const rampSec = Number(a.ramp);
 const holdSec = Number(a.hold);
 
+/** Reads one shard's raw samples. Returns true if the file ends early (k6 was killed, e.g. a cancelled run, #55). */
 async function readShard(acc, file) {
-  const lines = createInterface({ input: createReadStream(file).pipe(createGunzip()), crlfDelay: Infinity });
+  const input = createReadStream(file).pipe(createGunzip());
+  const lines = createInterface({ input, crlfDelay: Infinity });
   let idx = null;
-  for await (const line of lines) {
-    if (!line) continue;
-    const f = splitCsv(line);
-    if (!idx) { idx = Object.fromEntries(f.map((name, i) => [name, i])); continue; }
-    acc.row({ metric: f[idx.metric_name], ts: Number(f[idx.timestamp]), value: Number(f[idx.metric_value]), scenario: f[idx.scenario], status: f[idx.status], expected: f[idx.expected_response] });
+  try {
+    for await (const line of lines) {
+      if (!line) continue;
+      const f = splitCsv(line);
+      if (!idx) { idx = Object.fromEntries(f.map((name, i) => [name, i])); continue; }
+      // the last line of a cut-short file can be partial: skip a row whose columns are missing
+      if (f.length < Object.keys(idx).length) continue;
+      acc.row({ metric: f[idx.metric_name], ts: Number(f[idx.timestamp]), value: Number(f[idx.metric_value]), scenario: f[idx.scenario], status: f[idx.status], expected: f[idx.expected_response] });
+    }
+  } catch (err) {
+    if (!isTruncatedGzip(err)) throw err;
+    return true;
   }
+  return false;
 }
 
 const monitor = a.monitor && existsSync(a.monitor)
@@ -43,17 +53,18 @@ const results = {};
 for (const tier of a.tiers.split(",").map((t) => t.trim()).filter(Boolean)) {
   const acc = createTierAccumulator();
   let found = 0;
+  const cutShort = [];
   for (const shard of shardDirs) {
     const file = join(a.dir, shard, `raw-${tier}.csv.gz`);
     if (!existsSync(file)) continue;
     acc.shard(shard);
-    await readShard(acc, file);
+    if (await readShard(acc, file)) cutShort.push(shard);
     found++;
   }
   if (!found) { results[tier] = { missing: true }; continue; }
   const r = acc.result({ rampSec, holdSec });
   const plan = buildPlan(tier, { rampUpSec: rampSec, holdSec, concurrency: Number(a.concurrency) });
-  results[tier] = { plan: { concurrent: plan.concurrent, targetRps: plan.targetRps, protocolVus: plan.protocolVus }, ...r, cluster: clusterPeaks(monitor, r.holdFrom - rampSec, r.holdTo) };
+  results[tier] = { plan: { concurrent: plan.concurrent, targetRps: plan.targetRps, protocolVus: plan.protocolVus }, ...r, cutShort, cluster: clusterPeaks(monitor, r.holdFrom - rampSec, r.holdTo) };
 }
 
 const ms = (v) => (v === null || v === undefined ? "-" : `${Math.round(v).toLocaleString("en-US")}`);
@@ -62,6 +73,6 @@ console.log("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 for (const [tier, r] of Object.entries(results)) {
   if (r.missing) { console.log(`| ${tier} | | | | | | | | | | | | | | | no shard result |`); continue; }
   const c = r.cluster;
-  console.log(`| ${tier} | ${r.plan.concurrent} | ${r.shards} (skew ${r.startSkewSec} s) | ${r.vusPeak} / ${r.vusMax} | ${r.plan.targetRps} | ${r.rpsHold} / ${r.rpsPeak60s} | ${r.requests.toLocaleString("en-US")} | ${ms(r.http.p50)} / ${ms(r.http.p95)} / ${ms(r.http.p99)} | ${r.errorRate} % | ${ms(r.lcp.p75)} / ${ms(r.lcp.p95)} | ${ms(r.fcp.p95)} | ${r.droppedIterations} | ${c.webReplicasPeak} / ${c.workerReplicasPeak} (${c.pendingPodsPeak} pending) | ${c.dbConnectionsPeak} | ${c.dbCpuPeakM} | ${c.prodProbeWorstSec} s, ${c.prodProbeFailures} failed |`);
+  console.log(`| ${tier} | ${r.plan.concurrent} | ${r.shards} (skew ${r.startSkewSec} s) | ${r.vusPeak} / ${r.vusMax} | ${r.plan.targetRps} | ${r.rpsHold} / ${r.rpsPeak60s} | ${r.requests.toLocaleString("en-US")} | ${ms(r.http.p50)} / ${ms(r.http.p95)} / ${ms(r.http.p99)} | ${r.errorRate} % | ${ms(r.lcp.p75)} / ${ms(r.lcp.p95)} | ${ms(r.fcp.p95)} | ${r.droppedIterations} | ${c.webReplicasPeak} / ${c.workerReplicasPeak} (${c.pendingPodsPeak} pending) | ${c.dbConnectionsPeak} | ${c.dbCpuPeakM} | ${c.prodProbeWorstSec} s, ${c.prodProbeFailures} failed${r.cutShort.length ? ` · **partial**: ${r.cutShort.length} shard file(s) cut short` : ""} |`);
 }
 if (a.out) writeFileSync(a.out, JSON.stringify(results, null, 2));

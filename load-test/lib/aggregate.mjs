@@ -10,6 +10,11 @@ export function percentile(sorted, p) {
   return sorted[Math.min(sorted.length, Math.max(1, rank)) - 1];
 }
 
+/** True for the zlib error a gzip file gives when it ends early (k6 killed before it closed its csv output). */
+export function isTruncatedGzip(err) {
+  return err instanceof Error && (/** @type {{code?: string}} */ (err).code === "Z_BUF_ERROR" || err.message === "unexpected end of file");
+}
+
 /** Splits one CSV line as Go's encoding/csv writes it (k6's csv output): quoted fields may hold commas and "". */
 export function splitCsv(line) {
   const out = [];

@@ -1,5 +1,6 @@
 export function percentile(sorted: ArrayLike<number>, p: number): number | null;
 export function splitCsv(line: string): string[];
+export function isTruncatedGzip(err: unknown): boolean;
 export interface TrendStats { count: number; p50: number | null; p75: number | null; p95: number | null; p99: number | null; max: number | null }
 export interface Sample { metric: string; ts: number; value: number; scenario?: string; status?: string; expected?: string }
 export interface TierResult {
