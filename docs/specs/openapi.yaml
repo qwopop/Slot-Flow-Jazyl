@@ -844,6 +844,8 @@ paths:
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: message_limit, in: query, description: "Maximum messages per page (1–500, default 500)", schema: { type: integer, minimum: 1, maximum: 500, default: 500 } }
+        - { name: message_cursor, in: query, description: "Opaque cursor returned by the previous page to load older messages", schema: { type: string, maxLength: 512 } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ConversationDetail" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -2173,10 +2175,11 @@ components:
         created_at: { type: string, format: date-time }
     ConversationDetail:
       type: object
-      required: [conversation, messages, leads, bookings, followups]
+      required: [conversation, messages, messages_next_cursor, leads, bookings, followups]
       properties:
         conversation: { $ref: "#/components/schemas/ConversationRecord" }
         messages: { type: array, items: { $ref: "#/components/schemas/Message" } }
+        messages_next_cursor: { type: [string, "null"], description: "Cursor for loading older messages, or null when the oldest message is reached" }
         leads: { type: array, items: { $ref: "#/components/schemas/LeadSummary" } }
         bookings:
           type: array
