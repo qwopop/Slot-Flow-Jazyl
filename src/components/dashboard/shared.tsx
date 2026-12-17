@@ -82,6 +82,17 @@ function cursorPagePath(path: string, limit: number, cursor?: string | null) {
   return `${path}${separator}limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
 }
 
+export function appendUniqueById<T extends { id: string }>(current: T[], incoming: T[]): T[] {
+  const next = [...current];
+  const seen = new Set(current.map((item) => item.id));
+  for (const item of incoming) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    next.push(item);
+  }
+  return next;
+}
+
 /** Load an owner list in cursor pages; stale responses are ignored when filters/search change. */
 export function useCursorLoad<T extends { id: string }>(path: string, pageSize: number) {
   const { api } = useDash();
@@ -156,16 +167,7 @@ export function useCursorLoad<T extends { id: string }>(path: string, pageSize: 
     try {
       const page = await api.get<CursorPage<T>>(cursorPagePath(path, pageSize, cursor));
       if (id !== requestId.current) return;
-      setData((current) => {
-        const next = [...(current ?? [])];
-        const seen = new Set(next.map((item) => item.id));
-        for (const item of page.items) {
-          if (seen.has(item.id)) continue;
-          seen.add(item.id);
-          next.push(item);
-        }
-        return next;
-      });
+      setData((current) => appendUniqueById(current ?? [], page.items));
       setNextCursor(page.next_cursor);
       pagesLoaded.current += 1;
     } catch (e) {
