@@ -235,21 +235,52 @@ const routes: Record<string, Handler> = {
     const query = z.strictObject({
       filter: z.enum(["all", "human", "leads", "unread", "test"]).default("all"),
       q: z.string().trim().max(200).default(""),
-    }).strict().parse({
+      limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(200)).default("200"),
+      cursor: z.string().max(512).optional(),
+    }).parse({
       filter: url.searchParams.get("filter") ?? undefined,
       q: url.searchParams.get("q") ?? undefined,
+      limit: url.searchParams.get("limit") ?? undefined,
+      cursor: url.searchParams.get("cursor") ?? undefined,
     });
     const { filter, q } = query;
-    const rows = await sql`
-      SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
-        cu.name, cu.username, cu.phone, cu.external_id,
-        (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
-      FROM conversations c JOIN customers cu ON cu.id = c.customer_id
-      WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
-        ${filter === "human" ? sql`AND c.needs_human` : filter === "leads" ? sql`AND c.has_lead` : filter === "unread" ? sql`AND c.unread_count > 0` : filter === "test" ? sql`AND c.is_test` : sql`AND NOT c.is_test`}
-        ${q ? sql`AND (cu.name ILIKE ${"%" + q + "%"} OR cu.phone ILIKE ${"%" + q + "%"} OR cu.username ILIKE ${"%" + q + "%"})` : sql``}
-      ORDER BY c.last_message_at DESC LIMIT 200`;
-    return rows;
+    const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
+    let before: { lastMessageAt: string; id: string } | null = null;
+    if (query.cursor) {
+      try {
+        const d = JSON.parse(Buffer.from(query.cursor, "base64url").toString("utf8"));
+        if (d.projectId !== p.id || d.resource !== "conversations" || d.filter !== filter || d.q !== q ||
+            typeof d.lastMessageAt !== "string" || !Number.isFinite(Date.parse(d.lastMessageAt)) ||
+            typeof d.id !== "string" || !/^[0-9a-f-]{36}$/i.test(d.id)) throw new Error("invalid");
+        before = { lastMessageAt: d.lastMessageAt, id: d.id };
+      } catch { throw new HttpError(400, "invalid_cursor"); }
+    }
+    const rows = before
+      ? await sql`
+        SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
+          cu.name, cu.username, cu.phone, cu.external_id,
+          (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
+        FROM conversations c JOIN customers cu ON cu.id = c.customer_id
+        WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
+          AND (c.last_message_at, c.id) < (${before.lastMessageAt}::timestamptz, ${before.id}::uuid)
+          ${filter === "human" ? sql`AND c.needs_human` : filter === "leads" ? sql`AND c.has_lead` : filter === "unread" ? sql`AND c.unread_count > 0` : filter === "test" ? sql`AND c.is_test` : sql`AND NOT c.is_test`}
+          ${q ? sql`AND (cu.name ILIKE ${"%" + q + "%"} OR cu.phone ILIKE ${"%" + q + "%"} OR cu.username ILIKE ${"%" + q + "%"})` : sql``}
+        ORDER BY c.last_message_at DESC, c.id DESC LIMIT ${query.limit + 1}`
+      : await sql`
+        SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
+          cu.name, cu.username, cu.phone, cu.external_id,
+          (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
+        FROM conversations c JOIN customers cu ON cu.id = c.customer_id
+        WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
+          ${filter === "human" ? sql`AND c.needs_human` : filter === "leads" ? sql`AND c.has_lead` : filter === "unread" ? sql`AND c.unread_count > 0` : filter === "test" ? sql`AND c.is_test` : sql`AND NOT c.is_test`}
+          ${q ? sql`AND (cu.name ILIKE ${"%" + q + "%"} OR cu.phone ILIKE ${"%" + q + "%"} OR cu.username ILIKE ${"%" + q + "%"})` : sql``}
+        ORDER BY c.last_message_at DESC, c.id DESC LIMIT ${paginated ? query.limit + 1 : 200}`;
+    if (!paginated) return rows;
+    const hasMore = rows.length > query.limit;
+    const items = hasMore ? rows.slice(0, query.limit) : rows;
+    const last = items[items.length - 1];
+    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "conversations", filter, q, lastMessageAt: new Date(last.last_message_at).toISOString(), id: last.id })).toString("base64url") : null;
+    return { items, next_cursor };
   },
   "GET conversations/:id": async ({ p, params, url }) => {
     const query = z.strictObject({
@@ -339,8 +370,34 @@ const routes: Record<string, Handler> = {
   },
 
   // ---------- leads ----------
-  "GET leads": async ({ p }) =>
-    sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC LIMIT 1000`,
+  "GET leads": async ({ p, url }) => {
+    const query = z.strictObject({
+      limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default("500"),
+      cursor: z.string().max(512).optional(),
+    }).parse({ limit: url.searchParams.get("limit") ?? undefined, cursor: url.searchParams.get("cursor") ?? undefined });
+    const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
+    let before: { createdAt: string; id: string } | null = null;
+    if (query.cursor) {
+      try {
+        const d = JSON.parse(Buffer.from(query.cursor, "base64url").toString("utf8"));
+        if (d.projectId !== p.id || d.resource !== "leads" || typeof d.createdAt !== "string" ||
+            !Number.isFinite(Date.parse(d.createdAt)) || typeof d.id !== "string" || !/^[0-9a-f-]{36}$/i.test(d.id)) throw new Error("invalid");
+        before = { createdAt: d.createdAt, id: d.id };
+      } catch { throw new HttpError(400, "invalid_cursor"); }
+    }
+    const rows = before
+      ? await sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
+          WHERE l.project_id = ${p.id} AND (l.created_at, l.id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
+          ORDER BY l.created_at DESC, l.id DESC LIMIT ${query.limit + 1}`
+      : await sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
+          WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC, l.id DESC LIMIT ${paginated ? query.limit + 1 : 1000}`;
+    if (!paginated) return rows;
+    const hasMore = rows.length > query.limit;
+    const items = hasMore ? rows.slice(0, query.limit) : rows;
+    const last = items[items.length - 1];
+    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "leads", createdAt: new Date(last.created_at).toISOString(), id: last.id })).toString("base64url") : null;
+    return { items, next_cursor };
+  },
   "PATCH leads/:id": async ({ req, p, params }) => {
     const data = await body(
       req,
