@@ -79,8 +79,7 @@ jobs:
         id: live
         run: |
           set -euo pipefail
-          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" -o json --command \
-            "helm status slotflow -n $NS -o json")
+          out=$(.github/scripts/aks-run.sh "helm status slotflow -n $NS -o json")
           test "$(echo "$out" | jq -r '.exitCode')" = "0"
           status=$(echo "$out" | jq -r '.logs')
           revision=$(echo "$status" | jq -r '.version')
@@ -133,8 +132,8 @@ jobs:
           echo "job=$job" >> "$GITHUB_OUTPUT"
           for _ in $(seq 1 140); do
             sleep 60
-            out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" -o json --command \
-              "kubectl -n $NS get job $job -o jsonpath='{.status.succeeded}/{.status.failed}'")
+            # A poll that still fails after its retries is skipped, not fatal: the Job keeps running in the cluster (#265).
+            out=$(.github/scripts/aks-run.sh "kubectl -n $NS get job $job -o jsonpath='{.status.succeeded}/{.status.failed}'") || continue
             state=$(echo "$out" | jq -r '.logs')
             echo "$(date -u +%T) $job succeeded/failed: $state"
             case "$state" in 1/*) echo "result=passed" >> "$GITHUB_OUTPUT"; exit 0;; */1) echo "result=failed" >> "$GITHUB_OUTPUT"; exit 0;; esac
@@ -149,7 +148,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p results
-          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" -o json --command "kubectl -n $NS logs job/$JOB --tail=-1")
+          out=$(.github/scripts/aks-run.sh "kubectl -n $NS logs job/$JOB --tail=-1")
           echo "$out" | jq -r '.logs' > "results/k6-$TIER.log"
           sed -n '/=====K6_SUMMARY_BEGIN=====/,/=====K6_SUMMARY_END=====/p' "results/k6-$TIER.log" | sed '1d;$d' > "results/summary-$TIER.json"
           grep -E "http_req_duration|http_req_failed|http_reqs|dropped_iterations|browser_web_vital_(lcp|fcp|inp)|vus_max" "results/k6-$TIER.log" | tee "$GITHUB_STEP_SUMMARY" || true
@@ -167,11 +166,9 @@ jobs:
           LIVE_REVISION: ${{ steps.live.outputs.revision }}
         run: |
           set -euo pipefail
-          current=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" -o json --command \
-            "helm status slotflow -n $NS -o json" | jq -r '.logs' | jq -r '.version')
+          current=$(.github/scripts/aks-run.sh "helm status slotflow -n $NS -o json" | jq -r '.logs' | jq -r '.version')
           if [ "$current" = "$LIVE_REVISION" ]; then echo "dev is still on release $LIVE_REVISION; nothing to undo"; exit 0; fi
-          out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" -o json --command \
-            "helm rollback slotflow $LIVE_REVISION -n $NS --wait --timeout 10m")
+          out=$(.github/scripts/aks-run.sh "helm rollback slotflow $LIVE_REVISION -n $NS --wait --timeout 10m")
           echo "$out" | jq -r '.logs'
           test "$(echo "$out" | jq -r '.exitCode')" = "0"
 
