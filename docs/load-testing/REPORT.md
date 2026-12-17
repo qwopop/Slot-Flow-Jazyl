@@ -80,7 +80,7 @@ Errors rise with the tier, and this time **10K fails too** (16.45 %), where the 
 Each generator peaked at 2.7 GB of 16 GB. Its load average reached 4.0-4.3 on 4 vCPU, mostly from the two Chromium visitors per shard, so the browser numbers of the higher tiers carry that caveat.
 
 **Reading.**
-1. **The first bottleneck on the cluster is the dev database's memory limit.** From the start of 10K, Postgres climbs to its 512 MiB limit within five minutes and restarts. Every restart drops the pool and brings all clients back at once (137 connections). From 25K it restarts every few minutes and is down for most samples. The 500s and 60 s timeouts of the 25K rows follow from this. The application tier was not the limit: web never passed 3 replicas until the database was already failing.
+1. **The first bottleneck on the cluster is the dev database's memory limit.** From the start of 10K, Postgres climbs to its 512 MiB limit within five minutes and is killed. **Proven from the cluster:** before the fix was applied, the `postgres` container of `slotflow-db-1` showed `restarts=20 last=OOMKilled exit=137 at=2026-12-17T14:51:54Z`, printed by `platform-db-dev.yml` (run [50111133607](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50111133607)). Every restart drops the pool and brings all clients back at once (137 connections). From 25K it restarts every few minutes and is down for most samples. The 500s and 60 s timeouts of the 25K rows follow from this. The application tier was not the limit: web never passed 3 replicas until the database was already failing.
 2. **Second: no room to scale.** After 14:32 the HPA asked for 6 web pods and 3 stayed Pending. The three nodes are fully requested, and the 6 vCPU quota allows no fourth node.
 3. **Third: the shared ingress.** At 50K the Traefik ingress, shared by dev and prod, refused connections. Prod failed three probes in a row, and the guard added in #344 stopped the run as designed. This is why 75K and 100K were not run: on this cluster they would load production, not measure dev.
 4. **Not explained: why the in-cluster 10K run passed (15 December).** Same plan and same database limit, but 0 errors. One difference is the data: on 17 December the database already held the seeded bots and dialogs of every earlier run. It was not measured further.
@@ -184,7 +184,9 @@ Column notes:
 
 **Bottleneck.** The dev CloudNativePG instance restarts at its 512 MiB memory limit from 10K on (section "Root cause"). Dev was sized below prod: 128MB `shared_buffers`, 256Mi request, 512Mi limit. Prod runs 256MB, 768Mi and 1536Mi.
 
-**Change (PR #355).** `infra/k8s/platform/database/dev.yaml` gets prod's sizing. A dispatch-only workflow (`platform-db-dev.yml`) applies it, first printing the pod's restart count and last termination reason as evidence. Platform manifests had only been applied by hand through `install.sh`. Prod is untouched.
+**Evidence.** 20 restarts, the last one `OOMKilled` (exit 137) during the cancelled run, with limit 512Mi and `shared_buffers` 128MB (run [50111133607](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50111133607), first step).
+
+**Change (PR #355, applied 17 December 17:15 UTC).** `infra/k8s/platform/database/dev.yaml` gets prod's sizing. CloudNativePG rolled it out in about 30 s, and the cluster reported healthy with the 1536Mi limit. A dispatch-only workflow (`platform-db-dev.yml`) applies it, first printing the pod's restart count and last termination reason as evidence. Platform manifests had only been applied by hand through `install.sh`. Prod is untouched.
 
 **Before/after.** *Before* is run 50068725427 above: restarts at 10K and 25K, 27.7 % errors at 25K in run 50061518906. *After:* **not measured yet.** It needs PR #355 merged and applied, then 10K and 25K re-run with `load-test-external.yml`. Its cleanup prints the database restart count.
 
