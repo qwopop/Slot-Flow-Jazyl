@@ -150,6 +150,7 @@ jobs:
           mkdir -p results
           out=$(.github/scripts/aks-run.sh "kubectl -n $NS logs job/$JOB --tail=-1")
           echo "$out" | jq -r '.logs' > "results/k6-$TIER.log"
+          echo "--- last 80 lines of the generator log (#268) ---"; tail -n 80 "results/k6-$TIER.log"
           sed -n '/=====K6_SUMMARY_BEGIN=====/,/=====K6_SUMMARY_END=====/p' "results/k6-$TIER.log" | sed '1d;$d' > "results/summary-$TIER.json"
           grep -E "http_req_duration|http_req_failed|http_reqs|dropped_iterations|browser_web_vital_(lcp|fcp|inp)|vus_max" "results/k6-$TIER.log" | tee "$GITHUB_STEP_SUMMARY" || true
 

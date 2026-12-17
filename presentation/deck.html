@@ -256,15 +256,18 @@
   <h1>Real browsers plus protocol users, 1K → 100K</h1>
   <table>
     <tr><th>Tier</th><th class="num">Requests</th><th class="num">API p95</th><th class="num">Errors</th><th class="num">LCP p95</th><th class="num">Bot reply p95</th><th class="num">DB CPU peak</th></tr>
+    <tr><td colspan="7"><b>On one 4-vCPU machine</b> (loopback, ramp 120 s, hold 300 s)</td></tr>
     <tr><td>1K</td><td class="num">995</td><td class="num">17.1 ms</td><td class="num">0 %</td><td class="num">277 ms</td><td class="num">6.9 s</td><td class="num">6.8 %</td></tr>
     <tr><td>5K</td><td class="num">5,339</td><td class="num">13.2 ms</td><td class="num">0 %</td><td class="num">242 ms</td><td class="num">7.6 s</td><td class="num">7.5 %</td></tr>
     <tr><td>10K</td><td class="num">10,799</td><td class="num">13.1 ms</td><td class="num">0 %</td><td class="num">253 ms</td><td class="num">7.9 s</td><td class="num">12.8 %</td></tr>
     <tr><td>25K</td><td class="num">27,864</td><td class="num">14.3 ms</td><td class="num">0 %</td><td class="num">272 ms</td><td class="num"><b>11.4 s</b></td><td class="num">22.5 %</td></tr>
-    <tr class="pending"><td>50K · 75K · 100K</td><td colspan="6">cluster runs pending (Load test (dev) workflow)</td></tr>
+    <tr><td colspan="7" style="padding-top:10px"><b>On the AKS dev cluster</b> (through ingress + TLS, ramp 300 s, hold 600 s)</td></tr>
+    <tr><td>1K · 5K · 10K</td><td class="num">2,062 · 10,927 · 22,072</td><td class="num">52 · 55 · 56 ms</td><td class="num">0 %</td><td class="num">742 · 917 · 1,050 ms</td><td colspan="2">p99 under 100 ms at every tier</td></tr>
+    <tr class="pending"><td>25K → 100K</td><td colspan="6">25K failed twice on the cluster (workflow #265 fixed, generator #268); 50K-100K not run</td></tr>
   </table>
   <div class="grid2" style="margin-top:22px; flex:0">
     <div class="card"><h2>What it shows</h2><p class="small">Web and API stay flat to 25K; the database is far from saturated. <b>Bot reply time grows first</b>: the worker ran jobs in batches. <b>Fixed (#42):</b> slots refill as jobs end, so the 25K bot reply p95 fell from 16 s to 3.9 s on the same load.</p></div>
-    <div class="card"><h2>Method</h2><p class="small">k6 personas + headless Chromium users, mock LLM so no provider is billed. Tiers 1K-25K measured on one 4-vCPU machine.</p></div>
+    <div class="card"><h2>Method</h2><p class="small">k6 personas + headless Chromium users, mock LLM so no provider is billed. 1K-25K on one 4-vCPU machine; 1K-10K also on AKS, where the first thing to move is browser LCP.</p></div>
   </div>
   <div class="foot"><span>docs/load-testing/REPORT.md</span><span>9</span></div>
 </section>
@@ -276,7 +279,7 @@
   <div class="grid3">
     <div class="card accent"><h2>Product</h2><p class="small">2 pilot agencies live by 18 Dec; count after-hours leads; ask all 6 committed agencies to pay.</p></div>
     <div class="card"><h2>Engineering</h2><p class="small">Ship agency mode lite: white-label and the owner's one-time price sign-off.</p></div>
-    <div class="card"><h2>Platform</h2><p class="small">Cluster load tiers to 100K, worker scaling as the first fix, game-day postmortem.</p></div>
+    <div class="card"><h2>Platform</h2><p class="small">Cluster load tiers 25K-100K, phone-alert drill on dev, Cloudflare WAF.</p></div>
   </div>
   <p style="margin-top:40px; font-size:24px"><b>Success:</b> 3 agencies paying. <b>Kill the wedge:</b> fewer than 2.</p>
   <div class="foot"><span>Thank you · questions to each of us</span><span>10</span></div>

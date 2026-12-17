@@ -70,10 +70,20 @@ Webhooks are idempotent. CI tests run only against injected fakes (`setSheetsFet
 
 Every change starts from a labeled issue. Commits say `Refs #n`, and PRs say `Closes #n` and carry an "Engineer: implemented" and a "QA: PASS" comment with evidence. Recent examples: #193 (gstack and interviews), #194 (load tests), #203 (gstack install, plus a rate-limit test bug fixed test-first under #204).
 
+## Real orchestrator runs (#61, 17 December 2026)
+
+Four real runs with headless Claude Code agents and the full QA gate (typecheck, lint, knip, API drift, i18n, security scan, 459 unit/integration tests, 28 Playwright e2e tests). Traces: [`docs/agents/runs/`](../docs/agents/runs/); table: [`FINOPS.generated.md`](../docs/agents/FINOPS.generated.md).
+
+| Run | Issue (created by intake) | Path through the graph | Result | Cost |
+|---|---|---|---|---|
+| run-mxr7srhd-a95eb4 | #270 night conversations answered by the bot | intake → pm → eng_review (sent back) → pm → eng_review → dev → qa ✗ typecheck → dev → qa ✗ tests → dev → qa ✗ e2e → dev → qa ✓ → redteam (4 low/medium) → deploy_dev → promote | **PR [#271](https://github.com/qwopop/Slot-Flow-Jazyl/pull/271)**, awaiting human approval | $3.46 |
+| run-mxr7l9hj-73d7ab | #267 after-hours stat | intake → pm → eng_review ✗ → pm → eng_review ✗ | escalated: would duplicate the `night` figure | $1.70 |
+| run-mxr8ay9e-4df5e5 | #272 reply-time median / p90 | same | escalated: wrong p90 in an acceptance criterion | $1.49 |
+| run-mxr8i7zc-e55e55 | #274 help text on analytics tiles | same | escalated after two rewrites | $1.65 |
+
+**$/feature: $8.30** (total spend / shipped). The QA loop retried three times with the exact failure each time and then passed, and no run exceeded its $4 cap.
+
 ## Evidence still to add
 
-These need real runs, so nothing is filled in here yet:
-
-- **Real orchestrator runs on at least 3 features** (#61): the `trace.jsonl` of each run, its PR link and the `$/feature` from `npm run orchestrator -- finops`. So far no real run has happened; the graph is proven only by tests against fakes.
-- **Phone-to-dev** (#62): a voice or text request from Telegram that reaches `dev.slotflow.kz`, with chat screenshots, the `phone-triggered` issue and the merged PR.
-- **Production phone alert** (#52): a live alert with the On-Call packet, shown at the game day (#56).
+- **Phone-to-dev** (#62): a voice or text request from Telegram that reaches `dev.slotflow.kz`, with chat screenshots, the `phone-triggered` issue and the merged PR. Needs the team's bot token and a phone.
+- **Production phone alert** (#52): a live alert with the On-Call packet. Needs the Telegram alert secret in the cluster.

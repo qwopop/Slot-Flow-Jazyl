@@ -1,0 +1,116 @@
+{
+  "id": "run-mxr7l9hj-73d7ab",
+  "input": {
+    "request": "Agencies lose clients because leads that arrive in the evening and at weekends go unanswered (CusDev pain 1, interviews #2 #4 #9 #14 #17). In the owner dashboard overview, show how many customer conversations in the last 7 days started outside the bot's working hours (evening, night or weekend) and how many of those the bot answered, so the agency can prove the after-hours value to its client. Read-only stat, en/kk/ru strings, covered by a test.",
+    "source": "cli"
+  },
+  "status": "escalated",
+  "node": "eng_review",
+  "attempts": {
+    "pm": 2
+  },
+  "usage": {
+    "tokensIn": 984673,
+    "tokensOut": 22820,
+    "costUsd": 1.7018753999999998
+  },
+  "steps": [
+    {
+      "node": "intake",
+      "startedAt": "2026-12-17T06:59:23.337Z",
+      "ms": 19264,
+      "next": "pm",
+      "note": "issue #267 [feature, ai-agent]",
+      "usage": {
+        "tokensIn": 114003,
+        "tokensOut": 1548,
+        "costUsd": 0.1827406
+      }
+    },
+    {
+      "node": "pm",
+      "startedAt": "2026-12-17T06:59:42.601Z",
+      "ms": 52147,
+      "next": "eng_review",
+      "usage": {
+        "tokensIn": 259002,
+        "tokensOut": 5404,
+        "costUsd": 0.3993
+      }
+    },
+    {
+      "node": "eng_review",
+      "startedAt": "2026-12-17T07:00:34.749Z",
+      "ms": 54183,
+      "next": "pm",
+      "note": "spec sent back to PM",
+      "usage": {
+        "tokensIn": 242688,
+        "tokensOut": 5239,
+        "costUsd": 0.42113720000000004
+      }
+    },
+    {
+      "node": "pm",
+      "startedAt": "2026-12-17T07:01:28.934Z",
+      "ms": 51322,
+      "next": "eng_review",
+      "usage": {
+        "tokensIn": 123852,
+        "tokensOut": 5487,
+        "costUsd": 0.2777176
+      }
+    },
+    {
+      "node": "eng_review",
+      "startedAt": "2026-12-17T07:02:20.259Z",
+      "ms": 52403,
+      "next": null,
+      "note": "Escalated to a human: the architect still rejects the spec after two rewrites",
+      "usage": {
+        "tokensIn": 245128,
+        "tokensOut": 5142,
+        "costUsd": 0.4209799999999999
+      }
+    }
+  ],
+  "createdAt": "2026-12-17T06:59:23.335Z",
+  "updatedAt": "2026-12-17T07:03:12.662Z",
+  "kind": "feature",
+  "title": "Show after-hours conversations and bot answers for the last 7 days on the dashboard overvi",
+  "issue": {
+    "number": 267,
+    "url": "https://github.com/qwopop/Slot-Flow-Jazyl/issues/267",
+    "labels": [
+      "feature",
+      "ai-agent"
+    ]
+  },
+  "spec": "# Spec: after-hours conversations on the dashboard overview (Closes #267)\n\n## Problem\nAgencies lose clients because leads that arrive in the evening, at night or at the weekend go unanswered (CusDev pain 1, interviews #2 #4 #9 #14 #17). An owner has no number showing that the bot handled those leads, so an agency can't show its client what the bot is worth after hours. The owner dashboard overview should show, for the last 7 days, how many clients wrote outside the bot's working hours and how many of them got a bot reply.\n\n## Definitions\n- **Window:** `now() - 7 days` up to `now()`.\n- **Counted conversation:** each customer has one conversation for life (`UNIQUE (project_id, customer_id)` in `001_init.sql`). So we count a conversation that has at least one customer message (`direction='in' AND sender='customer'`) in the window. Its **anchor** is the first customer message inside the window, not the first one ever. A returning customer who writes at night this week is counted.\n- **After hours:** the anchor's local time, in the project's timezone, is outside `working_hours`. Wrap past midnight works like this: a range on day D whose end is earlier than its start covers `[start, 24:00)` on D and `[00:00, end)` on **D+1**. For example, `fri 20:00–02:00` covers Fri 01:00 as after hours and Sat 01:00 as inside hours.\n- **Empty schedule:** if `working_hours` is `{}`, the stat assumes `DEFAULT_HOURS` (Mon–Fri 09–19, Sat 10–16, Sun closed). This is a display assumption only. The bot itself has no hours in that case (`context.ts:47`), and the spec says so. A schedule where every day is explicitly closed counts every conversation as after hours.\n- **Answered:** at least one message with `direction='out' AND sender='bot'` in the same conversation, after the anchor and inside the window. There's no time limit on how fast the reply came, and the UI text must not suggest one.\n- **Excluded:** conversations with `channel IN ('test','demo')`. This follows the rule in `src/server/engine/stats.ts` and `src/server/engine/funnel.ts`.\n\n## Scope\n1. **`src/server/time.ts`:**\n   - Move `DEFAULT_HOURS` here from `src/server/engine/generate.ts`, which imports it back, so `knip` stays clean.\n   - Add `isOutsideWorkingHours(date, tz, hours)` with the wrap rule above.\n   - If `tz` is invalid, fall back to `Asia/Almaty`. Invalid or unexpected `hours` shapes count as `DEFAULT_HOURS`. The function never throws.\n2. **New `afterHoursStats(p)`** in `src/server/engine/stats.ts`:\n   - One SQL query filtered on both `m.project_id` and `c.project_id`. It uses `messages_project_idx` on `(project_id, created_at >= since)` and groups by conversation.\n   - It returns only `(anchor_at, answered boolean)`, with `answered` from `EXISTS` on `messages_conv_idx`.\n   - It is capped at **5000 rows**. When the cap is hit, the result sets `capped: true`.\n   - The after-hours check runs in JS on those rows only.\n   - No new index or migration.\n3. **`GET project`** (`src/server/admin-api.ts`):\n   - Adds `after_hours: { days: 7, conversations: int, answered: int, capped: boolean } | null`.\n   - The call is wrapped fail-soft. Any error is logged and the field becomes `null`; the `Promise.all` must not reject because of it.\n4. **Public API, in scope on purpose:** `GET project` is in `V1_ROUTES` (`src/server/v1-routes.ts:7`), so `/api/v1/project` and the MCP `get_settings` tool (`mcp.ts:137`) also return `after_hours`. This is an additive change.\n   - `docs/specs/openapi.yaml` `ProjectResponse` gets `after_hours` as optional (not in `required`) and `nullable`. Its description says the field is public through `/api/v1`.\n   - Regenerate the types with `npm run api:types`.\n5. **UI:** on the dashboard overview (`src/components/dashboard/Dashboard.tsx`), one read-only stat:\n   - Text: \"Clients who wrote after hours (7 days): N · bot replied: M\".\n   - Show \"5000+\" when `capped` is true.\n   - Hide the stat when `after_hours` is `null`.\n   - Strings go in en, kk and ru.\n6. **Docs:**\n   - `docs/specs/ARCHITECTURE.md` §7 \"Failure modes\": a stats failure degrades to a missing stat and doesn't break the dashboard.\n   - Note the `{}` fallback assumption.\n7. **Process:**\n   - Run the `access-reviewer` skill on `/api/admin/project` and `/api/v1/project`, and attach the output to the PR.\n   - Open a follow-up `load-test` issue for the query cost now, and link it in the PR.\n\n## Out of scope\n- Response-time SLAs, such as \"answered within X minutes\".\n- Configurable windows other than 7 days, or charts and trends.\n- New indexes or migrations. Any index work goes into the follow-up `load-test` issue.\n- Refreshing the stat while the dashboard is open. `info` loads once per session, which is a known limitation.\n- Changing how `booking.ts` reads ranges. It stays same-day only.\n- Counting \"sessions\" (a new inbound message after a gap of N hours).\n\n## Acceptance criteria\n| # | Criterion (testable) |\n|---|---|\n| AC1 | `isOutsideWorkingHours` returns `true` for Mon 21:00 and `false` for Mon 10:00 with `mon 09:00–19:00`, in the project timezone (Asia/Almaty and one other zone). |\n| AC2 | For `sun: []`, any Sunday time is after hours. For `working_hours = {}`, `DEFAULT_HOURS` applies, so Sat 17:00 is after hours and Sat 11:00 is inside hours. |\n| AC3 | Wrap: with `fri 20:00–02:00`, Fri 01:00 is **after hours** and Sat 01:00 is **inside hours**. Fri 23:00 is inside hours. |\n| AC4 | A customer whose first-ever message was 30 days ago, inside hours, and who writes again 2 days ago at 23:00 local is counted as 1 after-hours conversation. A conversation with no customer message in the window is not counted. |\n| AC5 | `answered` counts a conversation only if a `sender='bot'` outbound message comes after the anchor. An owner reply alone doesn't count, and a bot message before the anchor doesn't count. |\n| AC6 | Conversations on `test` or `demo` channels are excluded. |\n| AC7 | Tenancy: an admin token, v1 API key or MCP token for project A returns only A's counts, even when project B has after-hours data. |\n| AC8 | A project with an invalid stored `timezone` still gets HTTP 200 from `GET project`, with numeric `after_hours` (using the Almaty fallback). When `afterHoursStats` throws (forced in the test), `GET project` returns 200 with `after_hours: null` and every other field present. |\n| AC9 | When more than 5000 conversations qualify, the response has `capped: true` and `conversations <= 5000`. (In the test, the cap is set to a small number through an injectable constant.) |\n| AC10 | `openapi.yaml` declares `after_hours` on `ProjectResponse`, not in `required`, and nullable. `/api/v1/project` responses validate against it, and `npm run api:check` passes. |\n| AC11 | The en, kk and ru dictionaries contain the new keys, and `npm run i18n:check` passes. The UI hides the stat when `after_hours` is `null`. |\n| AC12 | `ARCHITECTURE.md` §7 has the fail-soft entry. The `access-reviewer` output and the follow-up `load-test` issue number are in the PR body. |\n| AC13 | `typecheck`, `lint`, `knip`, `api:check`, `i18n:check`, `npm test` and `next build` are all green. `DEFAULT_HOURS` is exported only from `time.ts` and used by `generate.ts`. |\n\n## Tests that prove it\n- **`tests/units.test.ts` (extend):** AC1, AC2 and AC3 (including the Fri 01:00 and Sat 01:00 wrap cases), plus the invalid-timezone fallback in `isOutsideWorkingHours`.\n- **`tests/after-hours.test.ts` (new, Postgres):** AC4, AC5, AC6 and AC9, using seeded conversations and messages with fixed `created_at`. It also covers AC8 by calling `GET project` with a bad timezone and with a forced throw.\n- **`tests/redteam.test.ts` (extend):** AC7, across the admin token, the v1 API key and the MCP `get_settings` path for projects A and B.\n- **`tests/openapi.test.ts` (extend):** AC10, by checking that a `/api/v1/project` response with and without `after_hours` validates and that the field isn't in `required`.\n- **`tests/mcp-api.test.ts` (extend):** `get_settings` still succeeds and includes `after_hours`.\n- **Existing gates:** `npm run i18n:check` (AC11), `npm run api:check` (AC10), `npm run knip` and `npm run typecheck` (AC13), and `tests/data-model.test.ts`, which must stay green with no migration.\n- **Manual or review:** AC12 is checked in PR review. There's no automated test for the docs change or the skill output.",
+  "review": {
+    "risks": [
+      "AC8 can't pass as written. For an invalid stored timezone, GET project already fails before the new stat runs: usageToday → usageDay → localDateKey → zonedParts calls Intl.DateTimeFormat with that timezone, which throws a RangeError (src/server/engine/usage.ts:8, src/server/time.ts:85). Making afterHoursStats fail-soft doesn't stop the Promise.all from rejecting through usageToday.",
+      "Scope item 4 and the mcp-api test assume MCP get_settings passes the GET project payload through, but it doesn't. mcp.ts:138 builds a fixed object (name, prompt, business_info, working_hours, prices, faq), so after_hours never reaches MCP unless mcp.ts is changed on purpose. The AC7 MCP check would also pass trivially, because the field isn't there.",
+      "The test-chat exclusion doesn't match the module it sits next to. The spec excludes channel IN ('test','demo'), as the global landing stats in stats.ts and funnel.ts do. The per-project dashboard numbers (analytics.ts) use NOT c.is_test. If a conversation has is_test=true on a non-test channel, the two dashboard figures will disagree.",
+      "Conflicting 'after hours' numbers. analytics.ts already reports 'night' as inbound messages between 20:00 and 09:00, counted by message. The new stat counts conversations against working_hours. The owner will see two different after-hours figures with different meanings.",
+      "Wrong module. stats.ts holds global, unauthenticated, cross-tenant landing stats (served publicly by /api/stats with no project filter). Putting a tenant-scoped function there makes it easy to copy-paste a query without a project_id filter. Per-project dashboard queries belong in analytics.ts.",
+      "Fail-soft handles errors but not latency. A slow GROUP BY over 7 days of messages still holds up GET project, which is the dashboard's first load and is also called by every MCP get_settings and /api/v1/project request. LIMIT 5000 caps the rows returned, not the rows scanned: the GROUP BY and EXISTS still run over every message in the window before the limit applies.",
+      "The input schema is looser than the spec assumes. hhmm is /^\\d{2}:\\d{2}$/ (admin-api.ts:45), so values like '24:00', '99:99' and start==end ('09:00'-'09:00') are accepted and stored. The spec says invalid shapes fall back to DEFAULT_HOURS but doesn't say whether that applies to the whole schedule or to one range. It also doesn't say what a zero-length range means; with the 'end < start wraps' rule, start==end comes out as empty.",
+      "The new wrap-past-midnight rule (into D+1) differs from booking.ts (same-day only) and from what context.ts puts in the prompt. The same schedule now has two meanings inside the product. This is accepted as out of scope, but it needs to be written down.",
+      "Contract and PII: the new field is public through /api/v1, which is additive and fine. Error logging in the fail-soft path must not dump message content or customer ids from the failed query.",
+      "The cap's meaning is ambiguous. With capped=true, 'answered' only covers the 5000 rows that came back. Which 5000 that is depends on ORDER BY, which isn't specified, so the 'M of N' figure doesn't hold up when capped.",
+      "Fix or rescope AC8. Either (a) add a shared safeTimeZone(tz) helper in time.ts (Intl check, Asia/Almaty fallback) and use it in usageDay/localDateKey and isOutsideWorkingHours, with a test showing GET project returns 200 with an invalid timezone; or (b) drop the invalid-timezone half of AC8 and test only the forced throw.",
+      "Add an explicit change to src/server/mcp.ts get_settings so it returns after_hours, or remove MCP from scope 4, AC7 and the mcp-api test. Say which in the spec.",
+      "Exclusion filter: use NOT c.is_test AND c.channel NOT IN ('test','demo'), and add AC6 coverage for an is_test conversation on a real channel.",
+      "Put afterHoursStats in src/server/engine/analytics.ts (the per-project module) rather than stats.ts, or justify keeping it in stats.ts. Require the query to filter both m.project_id and c.project_id on the bound project id from the auth context, never on a request parameter.",
+      "Bound the latency. Either run the stat with a per-query statement_timeout (e.g. SET LOCAL statement_timeout in a transaction, or a Promise.race at about 1.5 s that resolves to null), or say explicitly that the latency is accepted pending the load-test issue. Add an ARCHITECTURE §7 row that covers 'slow' as well as 'error'.",
+      "Specify ORDER BY anchor_at DESC (most recent first) before LIMIT, and say in the UI/OpenAPI description that when capped=true both numbers are lower bounds.",
+      "Define how isOutsideWorkingHours handles odd ranges. Drop a malformed range (hours > 24, minutes > 59, NaN) rather than replacing the whole schedule. Treat start==end as an empty range. Allow '24:00' as an end value. Fall back to DEFAULT_HOURS only when the whole value isn't an object or is {}. Add unit tests for each case.",
+      "Name the existing analytics 'night' metric in the spec, and make the UI label say plainly that this stat counts clients against the bot's working hours (not 20:00–09:00), so the owner doesn't read the two as contradicting each other.",
+      "Logging in the fail-soft catch: log project_id and the error message/code only, no row data.",
+      "OpenAPI: declare after_hours with oneOf [null, object{days, conversations, answered, capped}], matching the notify_bot style (required inside the object, not in ProjectResponse.required). Update the Dashboard ProjectInfo type from the regenerated api-types rather than writing it by hand.",
+      "Docs: also update the /api/v1/project line in src/content/docs.ts (en/kk/ru) if it describes what the response contains. Note the {} → DEFAULT_HOURS display assumption and the D+1 wrap rule against booking.ts in ARCHITECTURE.md."
+    ]
+  },
+  "message": "Escalated to a human: the architect still rejects the spec after two rewrites"
+}

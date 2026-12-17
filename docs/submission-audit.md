@@ -68,3 +68,18 @@ First run on 15 December 2026, about 17:30 UTC; **re-run on 16 December, 04:30 U
 Fixed in this re-run: the README, `presentation/infra-info.md` and `presentation/README.md` still said the game day was not done; they now point to postmortem 01 and to what remains.
 
 Still open, unchanged: cluster load tiers 50K-100K (#55), a real orchestrator run and phone-to-dev (#61, #62), phone alerts (#52), the last merge before 17 December, 22:00, and uploading `github-link.txt` to Moodle (team). Slide 10 of the deck still lists the game-day postmortem as future work; whoever rebuilds the PDF should change it to the phone-alert drill.
+
+## Final re-run on 17 December, 07:40 UTC
+
+| Check | Result | How |
+|---|---|---|
+| gitleaks, project config | **clean**: 195 commits on all branches | gitleaks v8.21.2, same command as above |
+| gitleaks, default rules only | **clean** | same, without `-c` |
+| `.env` files ever committed | **none**: only `.env.example` | same `git log` check |
+| Issues without a label | **0 of 146** | GitHub API, every issue |
+| Merged PRs linked to a labeled issue | **91 of 91** after one relink: issue #254 had been deleted after PRs #255 and #256 merged (landing redesign). Replaced by #275 (labeled `feature`, `product`, closed as done); both PR descriptions now say `Closes` / `Refs #275` | GitHub API, every closed PR with `merged_at` |
+| Local test run | 45 files, **459 tests passed**; `npm run e2e:gate` **28 passed** | Postgres 16 + pgvector in a cloud container |
+
+**Done today:** load-test workflow retries transient AKS errors (#265, PR #266) and prints the generator log (#268); the 1K, 5K and 10K cluster runs are in `REPORT.md` (#55); four real orchestrator runs with traces and the measured **$8.30 per shipped feature** (#61; PR #271 from the orchestrator awaits human approval); deck slides 9 and 10 updated and the PDF rebuilt (#79).
+
+**Not done, and recorded as not done where it is claimed:** cluster tiers 25K-100K (25K failed twice), phone-to-dev and phone alerts (#62, #52, need the team's Telegram bot and phone), feedback-to-ship cycles 2-3 (#77), 20 external users (#75), outreach and concierge pilot (#73, #72), Cloudflare WAF (#53), Terraform plan variables (#44), branch protection (#31). Uploading `github-link.txt` to Moodle is the team's.

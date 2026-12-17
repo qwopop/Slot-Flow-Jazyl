@@ -1,0 +1,112 @@
+{
+  "id": "run-mxr8ay9e-4df5e5",
+  "input": {
+    "request": "Agencies say a lead dies when nobody answers in time (CusDev pain 1, interviews #2 #4 #14). In the owner dashboard analytics (src/server/analytics.ts), for the same period and the same test-conversation filter (NOT c.is_test) as the existing figures, add the median and p90 time from a customer's message to the next bot reply, so the agency can show its client how fast leads are answered. Read-only, no MCP or public stats changes, en/kk/ru strings, covered by a test.",
+    "source": "cli"
+  },
+  "status": "escalated",
+  "node": "eng_review",
+  "attempts": {
+    "pm": 2
+  },
+  "usage": {
+    "tokensIn": 910561,
+    "tokensOut": 21502,
+    "costUsd": 1.4876578
+  },
+  "steps": [
+    {
+      "node": "intake",
+      "startedAt": "2026-12-17T07:19:21.843Z",
+      "ms": 19395,
+      "next": "pm",
+      "note": "issue #272 [feature, ai-agent]",
+      "usage": {
+        "tokensIn": 112185,
+        "tokensOut": 1485,
+        "costUsd": 0.1705168
+      }
+    },
+    {
+      "node": "pm",
+      "startedAt": "2026-12-17T07:19:41.239Z",
+      "ms": 45295,
+      "next": "eng_review",
+      "usage": {
+        "tokensIn": 181007,
+        "tokensOut": 4641,
+        "costUsd": 0.2862448
+      }
+    },
+    {
+      "node": "eng_review",
+      "startedAt": "2026-12-17T07:20:26.535Z",
+      "ms": 47523,
+      "next": "pm",
+      "note": "spec sent back to PM",
+      "usage": {
+        "tokensIn": 136660,
+        "tokensOut": 4278,
+        "costUsd": 0.2981646
+      }
+    },
+    {
+      "node": "pm",
+      "startedAt": "2026-12-17T07:21:14.059Z",
+      "ms": 59571,
+      "next": "eng_review",
+      "usage": {
+        "tokensIn": 204360,
+        "tokensOut": 6195,
+        "costUsd": 0.3527118
+      }
+    },
+    {
+      "node": "eng_review",
+      "startedAt": "2026-12-17T07:22:13.631Z",
+      "ms": 50023,
+      "next": null,
+      "note": "Escalated to a human: the architect still rejects the spec after two rewrites",
+      "usage": {
+        "tokensIn": 276349,
+        "tokensOut": 4903,
+        "costUsd": 0.3800198
+      }
+    }
+  ],
+  "createdAt": "2026-12-17T07:19:21.841Z",
+  "updatedAt": "2026-12-17T07:23:03.654Z",
+  "kind": "feature",
+  "title": "Add bot-only median and p90 response time to dashboard analytics",
+  "issue": {
+    "number": 272,
+    "url": "https://github.com/qwopop/Slot-Flow-Jazyl/issues/272",
+    "labels": [
+      "feature",
+      "ai-agent"
+    ]
+  },
+  "spec": "# Spec: #272: Bot-only median and p90 response time in dashboard analytics\n\n**Kind:** feature · **Labels:** `feature`, `spec` · **Branch:** `feat/272-bot-response-p90`\n\n## Problem\n\nAgencies lose leads when nobody answers in time (CusDev pain 1, interviews #2, #4, #14). They need to show their clients how fast the bot actually answers. The dashboard shows only one figure today, `totals.medianResponseSeconds`. That figure has four problems:\n\n- It mixes bot and owner replies.\n- It counts every customer message in a debounced burst as its own sample.\n- It has no tail figure.\n- It pairs messages sent during a handoff with whichever reply comes later, even hours later.\n\nOwners need an honest figure for the bot alone: the median and the p90.\n\nThe issue names `src/server/analytics.ts`, but the code lives in `src/server/engine/analytics.ts` (`projectAnalytics`).\n\n## Definitions (decided)\n\n1. **Reply.** For a customer message `i` (`direction='in'`), the reply is the earliest message `o` in the same conversation where all of these hold:\n   - `o.direction = 'out'`\n   - `o.sender IN ('bot','owner')`\n   - `NOT o.is_followup`\n   - `o.created_at > i.created_at`\n\n   Follow-ups and `system` messages are not replies.\n2. **Bot-only, with a stop rule.** This resolves the handoff risk using option (b). A sample counts only if that first reply `o` has `sender = 'bot'`. If the owner answers first, the pairing stops and the message is excluded. The bot's later reply is not paired with it. So messages the owner handles during a handoff never produce samples that are hours or days long.\n\n   Sometimes nobody answers: the bot is paused, the kill switch is on, the quota is used up, or the conversation is in handoff and the owner stays silent. In that case the customer really did wait until the bot replied, and that sample is counted on purpose. `conversations` stores only the current `mode`/`needs_human` and no history, so option (a) can't be built without a migration. That is out of scope.\n3. **One sample per bot reply (bursts).** Customer messages that share the same reply `o` form one sample. That sample is `o.created_at − min(i.created_at)`, the wait from the first unanswered message in the burst. This is a deliberate change from `totals.medianResponseSeconds`, which stays as it is (one sample per customer message, any sender). A bursty customer therefore counts once per reply, and the debounce delay is measured from the first message, which is what the customer experiences.\n4. **What it measures.** Bot messages are recorded after they are sent, including the human-like pacing and typing delay. The figure is the time until the customer sees the answer. It is not LLM latency. The UI copy must say \"time until the bot's answer reaches the customer\" and must not say \"AI speed\" or \"processing time\".\n5. **Window and filter.** These match the existing query:\n   - `i.project_id = ${p.id}` sits on the outer row.\n   - The query joins `conversations c` and applies `NOT c.is_test`.\n   - It filters `i.created_at >= ${since}` and reuses the same `since` `Date` parameter. There is no string interpolation.\n   - A reply that lands after the window end still counts, because the window has no end besides now.\n6. **Types.**\n   - The SQL returns `count(*)::int AS samples`, plus `percentile_cont(0.5)` and `percentile_cont(0.9)` over seconds.\n   - The JS uses `x != null ? Math.round(Number(x)) : null`.\n   - When there are no samples, the response is `{ medianSeconds: null, p90Seconds: null, samples: 0 }`.\n\n## Scope\n\n- `src/server/engine/analytics.ts` gets one more LATERAL query. It returns a new top-level field next to `totals`, **not inside it**:\n  `botResponse: { medianSeconds: integer|null, p90Seconds: integer|null, samples: integer }`.\n- `docs/specs/openapi.yaml` changes in `components/schemas/Analytics`:\n  - Add `botResponse` to `required`.\n  - The object has `required: [medianSeconds, p90Seconds, samples]`.\n  - `medianSeconds` and `p90Seconds` are `{ type: [integer, \"null\"] }`, and `samples` is `{ type: integer }`.\n  - Leave `additionalProperties` unset, consistent with `totals`.\n  - Then run `npm run api:types`.\n- `src/components/dashboard/AnalyticsTab.tsx` gets two tiles:\n  - \"Bot reply time (median)\"\n  - \"Bot reply time (90% of replies within)\"\n\n  Each tile has a hint that it is the time until the bot's answer reaches the customer, plus the sample count. When the value is `null`, the tile shows `—` (reuse `fmtS`).\n- i18n adds the new keys in `t.dash.analytics` (`botMedian`, `botP90`, `botResponseHint`, `botSamples`) to `en`, `kk` and `ru`.\n- Both `/api/admin/analytics` and `/api/v1/analytics` serve the field, through the same handler that is already on the `v1-routes.ts` allow-list.\n\n## Out of scope\n\n- MCP: `get_stats` keeps returning `{ days, totals }`.\n- Public stats, landing-page numbers, and webhooks.\n- Changing `totals.medianResponseSeconds` or `totals.avgResponseSeconds`.\n- New indexes and migrations. This includes handoff state history, so option (a) is excluded.\n- Changes to `DATA_MODEL.md` and `ARCHITECTURE.md`.\n- Per-day or per-channel breakdowns of the figure, and business-hours adjustment.\n\n## Acceptance criteria\n\nAll fixtures use timestamps relative to `now()` (for example `now() - interval '1 hour'`). No test depends on the 30-day default or on the wall clock.\n\n| # | Criterion |\n|---|---|\n| AC1 | **Basic.** One non-test conversation. The customer writes at −60 min and the bot replies at −59 min. The customer writes at −30 min and the bot replies at −25 min. `projectAnalytics(p, 7).botResponse` equals `{ medianSeconds: 180, p90Seconds: 288, samples: 2 }` (`percentile_cont` interpolation: 60 + 0.9·240). |\n| AC2 | **Owner reply stops the pairing (handoff).** The customer writes at −50 h, the **owner** replies at −49 h, and the **bot** replies at −1 h. That customer message produces **no** sample (`samples` = 0, both figures `null`). Separately, the customer writes at −48 h, nobody answers, and the bot replies at −1 h. That gives one sample of 169 200 s. This is the documented \"customer really waited\" case. |\n| AC3 | **Burst = one sample.** The customer writes at −10:00, −9:50 and −9:40 (min:sec) and the bot sends one reply at −9:00. Result: `samples: 1`, `medianSeconds: 60`. In the same fixture, `totals.medianResponseSeconds` still counts three samples (unchanged behaviour). |\n| AC4 | **Follow-ups and system messages are not replies.** The customer writes at −20 min. A bot message with `is_followup = true` goes out at −19 min, and a `system` message at −18 min. The real bot reply comes at −15 min. The sample is 300 s. |\n| AC5 | **Test chat excluded.** The AC1 messages, placed in an `is_test = true` conversation, give `samples: 0`. |\n| AC6 | **Window.** With `days = 7`, a customer message at `now() − interval '8 days'` with a bot reply 1 min later is excluded. The same pair at −6 days is included. |\n| AC7 | **No data.** A project with no messages returns `{ medianSeconds: null, p90Seconds: null, samples: 0 }`. `samples` is a JS `number`, not a string. |\n| AC8 | **Tenant isolation.** Project B has fast bot replies. Project A has none. `projectAnalytics(A)` returns `samples: 0`. |\n| AC9 | **Contract.** `GET /api/v1/analytics` conforms to `Analytics`, which now requires `botResponse`. `npm run api:check` passes. |\n| AC10 | **MCP unchanged.** The MCP `get_stats` result has exactly the keys `days` and `totals`, and `totals` has no `botResponse`, `p90Seconds` or `medianSeconds` key. |\n| AC11 | **i18n.** `npm run i18n:check` passes, and the new keys exist in `en`, `kk` and `ru`. |\n| AC12 | **UI.** The Analytics tab shows both tiles. The value is `—` when `null`. The hint text contains no \"AI\", \"LLM\" or \"processing\" wording. |\n| AC13 | **Injection.** The existing `analytics?days=<payload>` fuzz still returns 200 or 4xx and never 500. |\n\n## Tests that prove it\n\n| AC | Test |\n|---|---|\n| AC1–AC8 | **New** `tests/analytics.test.ts` (vitest + Postgres, `resetDb`/`makeProject` from `tests/helpers.ts`). Messages are inserted directly with `created_at = now() - interval '…'`, one `it` per AC. AC3 also asserts the `totals.medianResponseSeconds` value so the difference is pinned. |\n| AC9 | **Existing** `tests/openapi.test.ts` → \"GET /api/v1/* returns what the spec says\" (the `[\"analytics\",\"Analytics\"]` case). It fails if `samples` arrives as a string or the field is missing from the spec. Also CI `npm run api:check`. |\n| AC10 | **New** case in `tests/mcp-api.test.ts`: call `get_stats` and assert `Object.keys(result)` equals `[\"days\",\"totals\"]` and that `totals` has no new keys. This guards against a future `return r` refactor. |\n| AC11 | **Existing** `npm run i18n:check`. |\n| AC12 | **New** assertion in `e2e/app.spec.ts` (analytics tab): both tile labels are visible. The copy check (no \"AI\", \"LLM\" or \"processing\") goes in `tests/analytics.test.ts` and runs against the three dictionaries. |\n| AC13 | **Existing** `tests/redteam.test.ts` (the `analytics?days=` fuzz), unchanged. |\n\n**Gate before the PR:** `npm run typecheck && npm run lint && npm run knip && npm run api:check && npm run i18n:check && npm test && npx next build`. The PR says `Closes #272`.\n\n## Notes and risks accepted\n\n- **Cost.** This is one more LATERAL query per analytics load. It uses `messages_conv_idx (conversation_id, created_at)`. A customer message with no reply scans to the end of its conversation. The window is capped at `days ≤ 90` and there is no new index. This hasn't been measured, so a follow-up `load-test` issue should time it on the 10K dataset.\n- **Contract.** The new required response field is additive. Consumers that validate strictly with `additionalProperties: false` on their side will see an unknown field, so mention it in the changelog.",
+  "review": {
+    "risks": [
+      "AC1's expected value is wrong. With samples of 60 s and 300 s, percentile_cont(0.9) = 60 + 0.9·240 = 276, not 288. The median of 180 is correct. Written as specified, the AC1 test fails against a correct implementation, or someone changes the code until it returns 288.",
+      "AC2 is ambiguous. If the −50h/−49h(owner)/−48h/−1h(bot) messages share one conversation, the result is samples=1, which contradicts 'samples = 0' for the first half. The two cases need separate conversations, or separate `it` blocks with resetDb.",
+      "Owner replies are not always recorded. Meta drops echoes in meta-messaging.ts:146 (`m.is_echo` → null), so an owner who answers from the native Instagram/Messenger app leaves no sender='owner' row. The stop rule then never fires, and the bot's later reply produces a sample hours long. This is the same risk the stop rule is meant to remove. The WhatsApp QR echo path needs checking too (whatsapp-qr.ts:169). Either accept and document it, or limit the claim in the UI hint.",
+      "Messages that arrive mid-generation are mis-paired. generateAndSend reads pending messages at step 3 and inserts the bot row only after pacing and send (reply.ts:215). A customer message that arrives between those two points gets paired with a bot reply that did not address it, which understates its wait. The real answer to it is the next bot reply. This is minor and acceptable, but it should go in 'Notes and risks accepted'.",
+      "Bursts that straddle the window start are clipped. `i.created_at >= since` drops the earlier burst messages, so min(i.created_at) is later and the sample is too short. This is negligible but undocumented.",
+      "Tie-breaking is nondeterministic. If a bot and an owner row share the same created_at, `ORDER BY o.created_at LIMIT 1` can pick either, so the stop rule flips between runs. Use `ORDER BY o.created_at, o.id`.",
+      "Cost: the LATERAL in the new query filters `sender IN ('bot','owner') AND NOT is_followup` on top of messages_conv_idx (conversation_id, created_at). Those are heap filters, and an unanswered message still scans to the end of its conversation. This doubles the cost of the existing response-time query on every dashboard load and every v1/MCP get_stats call. MCP calls the same handler, so it pays for a field it discards. The spec already accepts this unmeasured; the follow-up load-test issue is required.",
+      "AC12 assumes an existing analytics-tab e2e test, but e2e/app.spec.ts has no analytics references today. The new test needs to navigate to the tab and must not depend on seeded message data, since tiles show '—' with none.",
+      "Contract: botResponse becomes required in the Analytics response for /api/v1. That is additive for lenient clients, but any third-party client generated from the old spec with strict validation will see a new property. The changelog entry is required, as the spec says. medianSeconds is typed integer while totals.medianResponseSeconds is number, which is fine because Math.round guarantees integers.",
+      "Security and tenancy: no new route and no new input. `days` is still clamped in admin-api.ts:472 and parameterized. The LATERAL is scoped by conversation_id, which comes from an outer row filtered by i.project_id, so it does not leak across tenants. The v1 allow-list is unchanged. No access-reviewer findings expected.",
+      "Fix AC1 to expect { medianSeconds: 180, p90Seconds: 276, samples: 2 } and correct the interpolation note (60 + 0.9·240 = 276).",
+      "Rewrite AC2 so the owner-first case and the 'nobody answered' case use separate conversations or separate tests. State the expected result for each: samples 0 / null, null; and samples 1 / 169200 / 169200.",
+      "Pin the AC3 control value: totals.medianResponseSeconds = 70 (samples 60, 70, 80), so the difference from the current figure is asserted numerically.",
+      "Specify the query shape: the LATERAL selects `o.id, o.sender, o.created_at` with `ORDER BY o.created_at, o.id LIMIT 1`; the outer query filters `o.sender = 'bot'`, then `GROUP BY o.id` taking `min(i.created_at)` per burst, and the final aggregate is over the burst rows. This keeps one sample per reply and a deterministic stop rule.",
+      "Add to Notes and risks: (1) owner replies sent from native apps aren't recorded (Meta echoes are dropped), so the stop rule can't fire for them; (2) messages arriving during generation get paired with the in-flight reply; (3) bursts that straddle the window start are clipped. Add a test or explicit note that echo handling stays unchanged in this issue.",
+      "Make AC12's e2e step explicit: open the Analytics tab in e2e/app.spec.ts (new navigation, none exists today) and assert both labels. Accept '—' as the value so the test doesn't depend on seed data.",
+      "Run the access-reviewer skill on the changed /api/admin/analytics and /api/v1/analytics response, as CLAUDE.md conventions require for changed API routes, and record the result in the PR."
+    ]
+  },
+  "message": "Escalated to a human: the architect still rejects the spec after two rewrites"
+}
