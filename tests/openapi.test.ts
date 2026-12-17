@@ -18,6 +18,7 @@ import { handleTelegramWebhook } from "@/server/channels/telegram-service";
 import { closeSql, sql } from "@/server/db";
 import { freeSlots } from "@/server/engine/booking";
 import { getProject } from "@/server/projects";
+import { HttpError } from "@/server/http";
 import { V1_ROUTES } from "@/server/v1-routes";
 import { captureTelegram, drain, makeProject, resetDb, tgUpdate } from "./helpers";
 
@@ -196,6 +197,22 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     conforms("Serving", await (await servingGet()).json());
     conforms("Stats", await (await statsGet()).json());
     conforms("Captcha", await (await captchaGet()).json());
+  });
+
+  it("returns invalid_json for malformed dashboard write bodies without mutating data", async () => {
+    const { p } = await owner();
+    const [lead] = await sql`SELECT id, status FROM leads WHERE project_id = ${p.id} LIMIT 1`;
+    const req = new Request(`http://x/api/admin/leads/${lead.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: "{not-json",
+    });
+    await expect(dispatchAdmin(req, p, ["leads", String(lead.id)])).rejects.toMatchObject({
+      status: 400,
+      code: "invalid_json",
+    } satisfies Partial<HttpError>);
+    const [after] = await sql`SELECT status FROM leads WHERE id = ${lead.id} AND project_id = ${p.id}`;
+    expect(after.status).toBe(lead.status);
   });
 
   it("rejects empty and unknown-only owner lead patches", async () => {
