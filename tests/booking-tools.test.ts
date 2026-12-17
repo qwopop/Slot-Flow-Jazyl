@@ -6,7 +6,8 @@ import { testChatSend } from "@/server/engine/testchat";
 import { runTool, toolDefinitions } from "@/server/engine/tools";
 import { getProject, type Project } from "@/server/projects";
 import { zonedParts } from "@/server/time";
-import { makeProject, resetDb } from "./helpers";
+import { handleTelegramWebhook } from "@/server/channels/telegram-service";
+import { captureTelegram, drain, makeProject, resetDb, tgUpdate } from "./helpers";
 
 /** "YYYY-MM-DD" of a Monday-Friday at least two days from now (the test project works 09:00-18:00 on weekdays). */
 function nextWeekday() {
@@ -97,6 +98,25 @@ describe("bot bookings when online booking is on", () => {
     const rows = await sql`SELECT customer_name, starts_at FROM bookings WHERE project_id = ${p.id}`;
     expect(rows).toHaveLength(1);
     expect(zonedParts(new Date(rows[0].starts_at), "Asia/Almaty")).toMatchObject({ hour: 10, minute: 30 });
+  });
+
+  it("books a real customer on a messenger channel, through the webhook and the worker, not only in the test chat", async () => {
+    const sent = captureTelegram();
+    const { project, channel } = await makeProject({ booking: true });
+    const day = nextWeekday();
+    await handleTelegramWebhook(channel.id, "whsecret", tgUpdate(555, `${day} 10:30 please, my name is Dana`));
+    await drain();
+    expect(sent.at(-1)?.text).toMatch(/You are booked/);
+    const rows = await sql`SELECT b.customer_name, b.starts_at, c.channel, cv.is_test FROM bookings b
+      JOIN customers c ON c.id = b.customer_id JOIN conversations cv ON cv.id = b.conversation_id WHERE b.project_id = ${project.id}`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ customer_name: "Dana", channel: "telegram", is_test: false });
+    expect(zonedParts(new Date(rows[0].starts_at), "Asia/Almaty")).toMatchObject({ hour: 10, minute: 30 });
+    // The reply the customer got was built with the booking rules and the booking tools.
+    const [m] = await sql`SELECT trace FROM messages WHERE project_id = ${project.id} AND direction = 'out' ORDER BY created_at DESC LIMIT 1`;
+    expect(m.trace.promptParts.map((x: { name: string }) => x.name)).toContain("booking_rules");
+    expect(m.trace.toolCalls.map((x: { name: string }) => x.name)).toContain("create_booking");
+    expect(await sql`SELECT 1 FROM notifications WHERE project_id = ${project.id} AND kind = 'booking'`).toHaveLength(1);
   });
 
   it("does not book a time that has already passed", async () => {
