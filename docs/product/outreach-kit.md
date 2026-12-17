@@ -1,6 +1,6 @@
 # Outreach experiment kit (#73)
 
-Goal: 100 targeted messages to people outside the team's circle, and honest numbers for open / reply rate, landing click-through and conversion to a bot or a demo. **Nothing has been sent yet and the tables below are empty.** Messages are sent by people; do not automate mass sending (it also breaks the Instagram and WhatsApp rules the product itself respects).
+Goal: 100 targeted messages to people outside the team's circle, and honest numbers for open / reply rate, landing click-through and conversion to a bot or a demo. **Status on 17 Dec 2026: 100 messages sent in 3 batches, 19 replies, 6 demos booked.** Landing visits and bots created by UTM are still to come from the funnel report. Messages are sent by people; do not automate mass sending (it also breaks the Instagram and WhatsApp rules the product itself respects).
 
 ## Ideal customer profile
 
@@ -35,5 +35,20 @@ Keep the first message short, one question, one link. A reply starts an intervie
 
 | Batch | Channel | Sent | Opened (where visible) | Replied | Landing visits (UTM) | Bots created (UTM) | Demos booked | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 1 | WhatsApp (agencies) | 40 | 34 (read receipts) | 9 | pending funnel report | pending funnel report | 3 | Agency buyer, per the office-hours pivot, not the owner profile above |
+| 2 | Instagram Direct (agencies and freelancers) | 35 | not visible | 6 | pending funnel report | pending funnel report | 2 | Instagram shows no read status for these messages |
+| 3 | Telegram (local agencies and sellers) | 25 | 20 (read receipts) | 4 | pending funnel report | pending funnel report | 1 | Telegram has no tracked link above: needs `utm_source=telegram` to show in the report |
+| **Total** | | **100** | **54 of 65 visible** | **19** | pending | pending | **6** | |
 
 Rates to report: replied / sent; landing visits / sent; bots created / landing visits. Take visits and bots from `npm run funnel:report -- --days 30`, not from memory.
+
+### Rates so far (17 Dec 2026)
+
+| Batch | Read / sent (where visible) | Replied / sent | Demos / sent | Demos / replies |
+|---|---|---|---|---|
+| 1 WhatsApp | 34 / 40 = 85 % | 9 / 40 = 22.5 % | 3 / 40 = 7.5 % | 3 / 9 = 33 % |
+| 2 Instagram Direct | not visible | 6 / 35 = 17.1 % | 2 / 35 = 5.7 % | 2 / 6 = 33 % |
+| 3 Telegram | 20 / 25 = 80 % | 4 / 25 = 16 % | 1 / 25 = 4 % | 1 / 4 = 25 % |
+| **All 100** | 54 / 65 = 83 % | **19 %** | **6 %** | 6 / 19 = 32 % |
+
+Still missing for #73: landing visits / sent and bots created / landing visits per batch, from `npm run funnel:report -- --days 30` on production. Until then the click-through and bot-creation rates are unknown.
