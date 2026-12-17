@@ -116,6 +116,174 @@ async function leadExport(p: Project) {
   };
 }
 
+
+type ConversationFilter = "all" | "human" | "leads" | "unread" | "test";
+type ConversationQuery = { filter: ConversationFilter; q: string; limit: number; cursor?: string };
+type ConversationCursor = { lastMessageAt: string | null; id: string };
+type MessageQuery = { message_limit: number; message_cursor?: string };
+type MessageCursor = { createdAt: string; id: string };
+type LeadQuery = { limit: number; cursor?: string };
+type LeadCursor = { createdAt: string; id: string };
+
+function parseConversationQuery(url: URL): ConversationQuery {
+  return z.strictObject({
+    filter: z.enum(["all", "human", "leads", "unread", "test"]).default("all"),
+    q: z.string().trim().max(200).default(""),
+    limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(200)).default(200),
+    cursor: z.string().max(512).optional(),
+  }).parse({
+    filter: url.searchParams.get("filter") ?? undefined,
+    q: url.searchParams.get("q") ?? undefined,
+    limit: url.searchParams.get("limit") ?? undefined,
+    cursor: url.searchParams.get("cursor") ?? undefined,
+  });
+}
+
+function decodeConversationCursor(cursor: string, projectId: string, filter: ConversationFilter, q: string): ConversationCursor {
+  try {
+    const decoded = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (decoded.projectId !== projectId || decoded.resource !== "conversations" || decoded.filter !== filter || decoded.q !== q ||
+        !(decoded.lastMessageAt === null || (typeof decoded.lastMessageAt === "string" && Number.isFinite(Date.parse(decoded.lastMessageAt)))) ||
+        typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
+    return { lastMessageAt: decoded.lastMessageAt, id: decoded.id };
+  } catch {
+    throw new HttpError(400, "invalid_cursor");
+  }
+}
+
+function conversationFilterClause(filter: ConversationFilter) {
+  if (filter === "human") return sql`AND c.needs_human`;
+  if (filter === "leads") return sql`AND c.has_lead`;
+  if (filter === "unread") return sql`AND c.unread_count > 0`;
+  if (filter === "test") return sql`AND c.is_test`;
+  return sql`AND NOT c.is_test`;
+}
+
+function conversationSearchClause(q: string) {
+  return q
+    ? sql`AND (cu.name ILIKE ${"%" + q + "%"} OR cu.phone ILIKE ${"%" + q + "%"} OR cu.username ILIKE ${"%" + q + "%"})`
+    : sql``;
+}
+
+async function queryConversations(p: Project, query: ConversationQuery, before: ConversationCursor | null, limit: number) {
+  const cursorClause = !before
+    ? sql``
+    : before.lastMessageAt === null
+      ? sql`AND c.last_message_at IS NULL AND c.id < ${before.id}::uuid`
+      : sql`AND (c.last_message_at < ${before.lastMessageAt}::timestamptz OR c.last_message_at IS NULL OR (c.last_message_at = ${before.lastMessageAt}::timestamptz AND c.id < ${before.id}::uuid))`;
+  return sql`
+    SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
+      cu.name, cu.username, cu.phone, cu.external_id,
+      (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
+    FROM conversations c JOIN customers cu ON cu.id = c.customer_id
+    WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
+      ${cursorClause}
+      ${conversationFilterClause(query.filter)}
+      ${conversationSearchClause(query.q)}
+    ORDER BY c.last_message_at DESC, c.id DESC LIMIT ${limit}`;
+}
+
+function pageConversations(rows: any[], p: Project, query: ConversationQuery) {
+  const hasMore = rows.length > query.limit;
+  const items = hasMore ? rows.slice(0, query.limit) : rows;
+  const last = items[items.length - 1];
+  const next_cursor = hasMore && last
+    ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "conversations", filter: query.filter, q: query.q, lastMessageAt: last.last_message_at ? new Date(last.last_message_at).toISOString() : null, id: last.id })).toString("base64url")
+    : null;
+  return { items, next_cursor };
+}
+
+async function listConversations(p: Project, url: URL) {
+  const query = parseConversationQuery(url);
+  const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
+  const before = query.cursor ? decodeConversationCursor(query.cursor, p.id, query.filter, query.q) : null;
+  const rows = await queryConversations(p, query, before, paginated ? query.limit + 1 : 200);
+  return paginated ? pageConversations(rows, p, query) : rows;
+}
+
+function parseMessageQuery(url: URL): MessageQuery {
+  return z.strictObject({
+    message_limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
+    message_cursor: z.string().max(512).optional(),
+  }).parse({
+    message_limit: url.searchParams.get("message_limit") ?? undefined,
+    message_cursor: url.searchParams.get("message_cursor") ?? undefined,
+  });
+}
+
+function decodeMessageCursor(cursor: string, projectId: string, conversationId: string): MessageCursor {
+  try {
+    const decoded = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (!decoded || decoded.projectId !== projectId || decoded.conversationId !== conversationId ||
+        typeof decoded.createdAt !== "string" || !Number.isFinite(Date.parse(decoded.createdAt)) ||
+        typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
+    return { createdAt: decoded.createdAt, id: decoded.id };
+  } catch {
+    throw new HttpError(400, "invalid_cursor");
+  }
+}
+
+async function loadConversationMessages(projectId: string, conversationId: string, query: MessageQuery, paginated: boolean) {
+  if (!paginated) {
+    const messages = await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
+      FROM messages WHERE conversation_id = ${conversationId} ORDER BY created_at LIMIT 500`;
+    return { messages, messages_next_cursor: null as string | null };
+  }
+  const before = query.message_cursor ? decodeMessageCursor(query.message_cursor, projectId, conversationId) : null;
+  const rows = before
+    ? await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
+        FROM messages WHERE conversation_id = ${conversationId} AND (created_at, id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
+        ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`
+    : await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
+        FROM messages WHERE conversation_id = ${conversationId}
+        ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`;
+  const hasMore = rows.length > query.message_limit;
+  const messages = (hasMore ? rows.slice(0, query.message_limit) : rows).reverse();
+  const first = messages[0];
+  const messages_next_cursor = hasMore && first
+    ? Buffer.from(JSON.stringify({ projectId, conversationId, createdAt: new Date(first.created_at).toISOString(), id: first.id })).toString("base64url")
+    : null;
+  return { messages, messages_next_cursor };
+}
+
+function parseLeadQuery(url: URL): LeadQuery {
+  return z.strictObject({
+    limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
+    cursor: z.string().max(512).optional(),
+  }).parse({ limit: url.searchParams.get("limit") ?? undefined, cursor: url.searchParams.get("cursor") ?? undefined });
+}
+
+function decodeLeadCursor(cursor: string, projectId: string): LeadCursor {
+  try {
+    const decoded = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (decoded.projectId !== projectId || decoded.resource !== "leads" || typeof decoded.createdAt !== "string" ||
+        !Number.isFinite(Date.parse(decoded.createdAt)) || typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
+    return { createdAt: decoded.createdAt, id: decoded.id };
+  } catch {
+    throw new HttpError(400, "invalid_cursor");
+  }
+}
+
+async function listLeads(p: Project, url: URL) {
+  const query = parseLeadQuery(url);
+  const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
+  const before = query.cursor ? decodeLeadCursor(query.cursor, p.id) : null;
+  const rows = before
+    ? await sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
+        WHERE l.project_id = ${p.id} AND (l.created_at, l.id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
+        ORDER BY l.created_at DESC, l.id DESC LIMIT ${query.limit + 1}`
+    : await sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
+        WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC, l.id DESC LIMIT ${paginated ? query.limit + 1 : 1000}`;
+  if (!paginated) return rows;
+  const hasMore = rows.length > query.limit;
+  const items = hasMore ? rows.slice(0, query.limit) : rows;
+  const last = items[items.length - 1];
+  const next_cursor = hasMore && last
+    ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "leads", createdAt: new Date(last.created_at).toISOString(), id: last.id })).toString("base64url")
+    : null;
+  return { items, next_cursor };
+}
+
 const routes: Record<string, Handler> = {
   // ---------- project ----------
   "GET project": async ({ p }) => {
@@ -231,107 +399,20 @@ const routes: Record<string, Handler> = {
   },
 
   // ---------- dialogs ----------
-  "GET conversations": async ({ p, url }) => {
-    const query = z.strictObject({
-      filter: z.enum(["all", "human", "leads", "unread", "test"]).default("all"),
-      q: z.string().trim().max(200).default(""),
-      limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(200)).default(200),
-      cursor: z.string().max(512).optional(),
-    }).parse({
-      filter: url.searchParams.get("filter") ?? undefined,
-      q: url.searchParams.get("q") ?? undefined,
-      limit: url.searchParams.get("limit") ?? undefined,
-      cursor: url.searchParams.get("cursor") ?? undefined,
-    });
-    const { filter, q } = query;
-    const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
-    let before: { lastMessageAt: string | null; id: string } | null = null;
-    if (query.cursor) {
-      try {
-        const d = JSON.parse(Buffer.from(query.cursor, "base64url").toString("utf8"));
-        if (d.projectId !== p.id || d.resource !== "conversations" || d.filter !== filter || d.q !== q ||
-            !(d.lastMessageAt === null || (typeof d.lastMessageAt === "string" && Number.isFinite(Date.parse(d.lastMessageAt)))) ||
-            typeof d.id !== "string" || !/^[0-9a-f-]{36}$/i.test(d.id)) throw new Error("invalid");
-        before = { lastMessageAt: d.lastMessageAt, id: d.id };
-      } catch { throw new HttpError(400, "invalid_cursor"); }
-    }
-    const rows = before
-      ? await sql`
-        SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
-          cu.name, cu.username, cu.phone, cu.external_id,
-          (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
-        FROM conversations c JOIN customers cu ON cu.id = c.customer_id
-        WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
-          ${before.lastMessageAt === null
-            ? sql`AND c.last_message_at IS NULL AND c.id < ${before.id}::uuid`
-            : sql`AND (c.last_message_at < ${before.lastMessageAt}::timestamptz OR c.last_message_at IS NULL OR (c.last_message_at = ${before.lastMessageAt}::timestamptz AND c.id < ${before.id}::uuid))`}
-          ${filter === "human" ? sql`AND c.needs_human` : filter === "leads" ? sql`AND c.has_lead` : filter === "unread" ? sql`AND c.unread_count > 0` : filter === "test" ? sql`AND c.is_test` : sql`AND NOT c.is_test`}
-          ${q ? sql`AND (cu.name ILIKE ${"%" + q + "%"} OR cu.phone ILIKE ${"%" + q + "%"} OR cu.username ILIKE ${"%" + q + "%"})` : sql``}
-        ORDER BY c.last_message_at DESC, c.id DESC LIMIT ${query.limit + 1}`
-      : await sql`
-        SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
-          cu.name, cu.username, cu.phone, cu.external_id,
-          (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
-        FROM conversations c JOIN customers cu ON cu.id = c.customer_id
-        WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
-          ${filter === "human" ? sql`AND c.needs_human` : filter === "leads" ? sql`AND c.has_lead` : filter === "unread" ? sql`AND c.unread_count > 0` : filter === "test" ? sql`AND c.is_test` : sql`AND NOT c.is_test`}
-          ${q ? sql`AND (cu.name ILIKE ${"%" + q + "%"} OR cu.phone ILIKE ${"%" + q + "%"} OR cu.username ILIKE ${"%" + q + "%"})` : sql``}
-        ORDER BY c.last_message_at DESC, c.id DESC LIMIT ${paginated ? query.limit + 1 : 200}`;
-    if (!paginated) return rows;
-    const hasMore = rows.length > query.limit;
-    const items = hasMore ? rows.slice(0, query.limit) : rows;
-    const last = items[items.length - 1];
-    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "conversations", filter, q, lastMessageAt: last.last_message_at ? new Date(last.last_message_at).toISOString() : null, id: last.id })).toString("base64url") : null;
-    return { items, next_cursor };
-  },
+  "GET conversations": async ({ p, url }) => listConversations(p, url),
   "GET conversations/:id": async ({ p, params, url }) => {
-    const query = z.strictObject({
-      message_limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
-      message_cursor: z.string().max(512).optional(),
-    }).parse({
-      message_limit: url.searchParams.get("message_limit") ?? undefined,
-      message_cursor: url.searchParams.get("message_cursor") ?? undefined,
-    });
+    const query = parseMessageQuery(url);
     const [c] = await sql`SELECT c.*, cu.name, cu.username, cu.phone, cu.external_id, cu.tags FROM conversations c JOIN customers cu ON cu.id = c.customer_id
       WHERE c.id = ${params[0]} AND c.project_id = ${p.id}`;
     if (!c) throw new HttpError(404, "not_found");
-    const paginationRequested = url.searchParams.has("message_limit") || url.searchParams.has("message_cursor");
-    let messages: { id: string; direction: string; sender: string; type: string; content: string; is_followup: boolean; created_at: Date; has_trace: boolean }[] = await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
-      FROM messages WHERE conversation_id = ${c.id} ORDER BY created_at LIMIT 500`;
-    let messages_next_cursor: string | null = null;
-    if (paginationRequested) {
-      let before: { createdAt: string; id: string } | null = null;
-      if (query.message_cursor) {
-        try {
-          const decoded = JSON.parse(Buffer.from(query.message_cursor, "base64url").toString("utf8"));
-          if (!decoded || decoded.projectId !== p.id || decoded.conversationId !== c.id ||
-              typeof decoded.createdAt !== "string" || !Number.isFinite(Date.parse(decoded.createdAt)) ||
-              typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
-          before = { createdAt: decoded.createdAt, id: decoded.id };
-        } catch {
-          throw new HttpError(400, "invalid_cursor");
-        }
-      }
-      const rows = before
-        ? await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
-            FROM messages WHERE conversation_id = ${c.id} AND (created_at, id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
-            ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`
-        : await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
-            FROM messages WHERE conversation_id = ${c.id}
-            ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`;
-      const hasMore = rows.length > query.message_limit;
-      messages = (hasMore ? rows.slice(0, query.message_limit) : rows).reverse() as unknown as typeof messages;
-      const first = messages[0];
-      messages_next_cursor = hasMore && first
-        ? Buffer.from(JSON.stringify({ projectId: p.id, conversationId: c.id, createdAt: new Date(first.created_at).toISOString(), id: first.id })).toString("base64url")
-        : null;
-    }
+    const paginated = url.searchParams.has("message_limit") || url.searchParams.has("message_cursor");
+    const { messages, messages_next_cursor } = await loadConversationMessages(p.id, c.id, query, paginated);
     const leads = await sql`SELECT id, name, phone, request, status, created_at FROM leads WHERE conversation_id = ${c.id} ORDER BY created_at DESC`;
     const bookings = await sql`SELECT id, service, starts_at, status FROM bookings WHERE conversation_id = ${c.id} ORDER BY starts_at DESC`;
     const followups = await sql`SELECT id, step, run_at, status FROM followup_jobs WHERE conversation_id = ${c.id} AND status = 'scheduled'`;
     await sql`UPDATE conversations SET unread_count = 0 WHERE id = ${c.id}`;
     delete c.reply_lock_until;
-    return paginationRequested
+    return paginated
       ? { conversation: c, messages, messages_next_cursor, leads, bookings, followups }
       : { conversation: c, messages, leads, bookings, followups };
   },
@@ -372,34 +453,7 @@ const routes: Record<string, Handler> = {
   },
 
   // ---------- leads ----------
-  "GET leads": async ({ p, url }) => {
-    const query = z.strictObject({
-      limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
-      cursor: z.string().max(512).optional(),
-    }).parse({ limit: url.searchParams.get("limit") ?? undefined, cursor: url.searchParams.get("cursor") ?? undefined });
-    const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
-    let before: { createdAt: string; id: string } | null = null;
-    if (query.cursor) {
-      try {
-        const d = JSON.parse(Buffer.from(query.cursor, "base64url").toString("utf8"));
-        if (d.projectId !== p.id || d.resource !== "leads" || typeof d.createdAt !== "string" ||
-            !Number.isFinite(Date.parse(d.createdAt)) || typeof d.id !== "string" || !/^[0-9a-f-]{36}$/i.test(d.id)) throw new Error("invalid");
-        before = { createdAt: d.createdAt, id: d.id };
-      } catch { throw new HttpError(400, "invalid_cursor"); }
-    }
-    const rows = before
-      ? await sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
-          WHERE l.project_id = ${p.id} AND (l.created_at, l.id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
-          ORDER BY l.created_at DESC, l.id DESC LIMIT ${query.limit + 1}`
-      : await sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
-          WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC, l.id DESC LIMIT ${paginated ? query.limit + 1 : 1000}`;
-    if (!paginated) return rows;
-    const hasMore = rows.length > query.limit;
-    const items = hasMore ? rows.slice(0, query.limit) : rows;
-    const last = items[items.length - 1];
-    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "leads", createdAt: new Date(last.created_at).toISOString(), id: last.id })).toString("base64url") : null;
-    return { items, next_cursor };
-  },
+  "GET leads": async ({ p, url }) => listLeads(p, url),
   "PATCH leads/:id": async ({ req, p, params }) => {
     const data = await body(
       req,
