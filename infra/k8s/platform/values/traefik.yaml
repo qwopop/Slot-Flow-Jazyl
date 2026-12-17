@@ -23,7 +23,10 @@ log: { format: json, level: INFO }
 accessLog: { enabled: true, format: json }
 metrics:
   prometheus:
-    serviceMonitor: { enabled: true, additionalLabels: { release: kube-prometheus-stack } }
+    # honorLabels keeps Traefik's own `service` label (e.g. slotflow-prod-slotflow-web-http@kubernetes).
+    # Without it the target label service="traefik" wins and Traefik's value lands in `exported_service`,
+    # so slotflow:* recording rules, the Overview RED panels and the SLO alerts never match.
+    serviceMonitor: { enabled: true, honorLabels: true, additionalLabels: { release: kube-prometheus-stack } }
 tracing:
   otlp:
     enabled: true
