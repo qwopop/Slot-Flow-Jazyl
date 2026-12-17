@@ -233,7 +233,7 @@ async function loadConversationMessages(projectId: string, conversationId: strin
   }
   const before = query.message_cursor ? decodeMessageCursor(query.message_cursor, projectId, conversationId) : null;
   const rows = before
-    ? await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
+    ? await sql`SELECT id, direction, sender, type, content, is_followup, created_at, to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') AS cursor_created_at, (trace IS NOT NULL) AS has_trace
         FROM messages WHERE conversation_id = ${conversationId} AND (created_at, id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
         ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`
     : await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
@@ -274,7 +274,7 @@ async function listLeads(p: Project, url: URL) {
     ? await sql`SELECT l.*, to_char(l.created_at, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') AS cursor_created_at, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
         WHERE l.project_id = ${p.id} AND (l.created_at, l.id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
         ORDER BY l.created_at DESC, l.id DESC LIMIT ${query.limit + 1}`
-    : await sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
+    : await sql`SELECT l.*, to_char(l.created_at, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') AS cursor_created_at, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
         WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC, l.id DESC LIMIT ${paginated ? query.limit + 1 : 1000}`;
   if (!paginated) return rows;
   const hasMore = rows.length > query.limit;
@@ -541,7 +541,7 @@ const routes: Record<string, Handler> = {
           FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
           WHERE b.project_id = ${p.id} AND (b.starts_at, b.id) < (${before.startsAt}::timestamptz, ${before.id}::uuid)
           ORDER BY b.starts_at DESC, b.id DESC LIMIT ${params.limit + 1}`
-      : await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
+      : await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, to_char(b.starts_at, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') AS cursor_starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
           FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
           WHERE b.project_id = ${p.id} ORDER BY b.starts_at DESC, b.id DESC LIMIT ${params.limit + 1}`;
     const hasMore = rows.length > params.limit;
