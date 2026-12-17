@@ -123,6 +123,9 @@ loadTest:
   bots: 200
   history: 40
   activeDeadlineSeconds: 3600
+  # Seed the test bots, then wait without running k6 (#344): .github/workflows/load-test-external.yml runs the generator
+  # as shards outside the cluster, because one in-cluster pod cannot hold 25K and above (docs/load-testing/REPORT.md).
+  seedOnly: false
   # A B2s_v2 node has 1900m allocatable and the platform, prod and dev already request most of it, so the generator asks for
   # what it needs on average and bursts into idle CPU (#223). Requesting 2 CPUs left the Job Pending forever.
   resources:

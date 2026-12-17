@@ -43,7 +43,7 @@ Exit code 137, so k6 printed no summary and the run has no usable numbers. We do
 
 **Breaking point, stated plainly:** on this cluster the load generator, not the application, ends the run between 10K and 25K. Up to 10K the application showed no error and API p95 stayed at 52-56 ms. We have **no cluster measurement above 10K**, and nothing in this report claims capacity for 25K-100K on the cluster.
 
-**What it would take** (not done, no budget or quota left today): a separate generator machine outside the cluster quota, for example one 16 vCPU VM as `docs/infra/finops.md` estimates, or several generator pods spread over bigger nodes. The single-machine runs below (1K-25K) are the only numbers above 10K, and they are not cluster capacity.
+**What it takes:** a generator outside the cluster quota. #344 adds one at no cloud cost: `.github/workflows/load-test-external.yml` keeps the seeding and load-test mode in the cluster but runs k6 as synchronized shards on GitHub-hosted runners (16 GB each), each with its own k6 execution segment, and merges their raw samples into exact percentiles (`docs/load-testing/README.md`, "Running the high tiers with a distributed generator"). Until its run is recorded here, the single-machine runs below (1K-25K) are the only numbers above 10K, and they are not cluster capacity.
 
 ## How the local runs were made
 

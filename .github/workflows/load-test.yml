@@ -119,7 +119,7 @@ jobs:
           deadline=$(( RAMP + HOLD + 1800 ))
           out=$(az aks command invoke -g "$RESOURCE_GROUP" -n "$AKS_NAME" --file . -o json --command \
             "helm upgrade slotflow ./helm/slotflow -n $NS --reuse-values -f ./k8s/kind/values-loadtest.yaml \
-              --set loadTest.enabled=true --set loadTest.tier=$TIER --set loadTest.baseUrl=https://$DEV_HOST \
+              --set loadTest.enabled=true --set loadTest.seedOnly=false --set loadTest.tier=$TIER --set loadTest.baseUrl=https://$DEV_HOST \
               --set loadTest.ramp=$RAMP --set loadTest.hold=$HOLD --set loadTest.concurrency=$CONC \
               --set loadTest.maxBrowserVus=$BVUS --set loadTest.activeDeadlineSeconds=$deadline \
               --atomic --wait --timeout 10m")
