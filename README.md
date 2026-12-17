@@ -1,4 +1,21 @@
+<div align="center">
+
 # SlotFlow
+
+**An AI sales assistant that answers your customers in Telegram, WhatsApp, Instagram, email and on your website, day and night.**
+Built for small businesses in Kazakhstan and the CIS. Speaks Kazakh, Russian and English.
+
+[![Live](https://img.shields.io/badge/live-app.slotflow.kz-0f7a5c?style=flat-square)](https://app.slotflow.kz)
+[![CI](https://github.com/qwopop/Slot-Flow-Jazyl/actions/workflows/ci.yml/badge.svg)](https://github.com/qwopop/Slot-Flow-Jazyl/actions/workflows/ci.yml)
+[![Security](https://github.com/qwopop/Slot-Flow-Jazyl/actions/workflows/security.yml/badge.svg)](https://github.com/qwopop/Slot-Flow-Jazyl/actions/workflows/security.yml)
+![Languages](https://img.shields.io/badge/languages-қазақша%20·%20русский%20·%20english-0f7a5c?style=flat-square)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-black?style=flat-square)
+
+<img src="docs/assets/screenshots/hero-dialogs.webp" alt="SlotFlow dashboard: every conversation from every channel in one place, with the order the bot captured on the right" width="100%">
+
+<sub>One inbox for every channel. The bot replied, the owner stepped in, and the order became a lead on its own.</sub>
+
+</div>
 
 Free AI sales assistant for messengers (Telegram first) for small businesses in Kazakhstan and the CIS.
 Describe your business in one line → get a bot → test it → connect Telegram. **No signup, no login, no payments.**
@@ -17,6 +34,72 @@ Describe your business in one line → get a bot → test it → connect Telegra
 | Observability | https://obs.slotflow.kz (Grafana, protected) |
 
 Run it locally in a few minutes: see [Run locally](#run-locally).
+
+## See it in action
+
+Real screens from a demo coffee shop bot on production. Personal data is blurred. Click any image to open it full size.
+
+### 1. Customers write wherever they like, and the bot answers in their language
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/telegram-phone.webp" alt="Telegram: the bot gives prices, suggests a pastry and takes the order with name and phone"><br><b>Telegram</b>: the customer asks for a price, the bot suggests a pastry, mentions the evening discount and takes the order with a name and phone number.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/widget-kazakh.webp" alt="Website chat widget answering in Kazakh and Russian"><br><b>Website widget</b>: one line of code on any site. The customer switches from Kazakh to Russian and the bot follows. After hours it still takes the order and promises a reminder at 09:00.</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top"><img src="docs/assets/screenshots/email-reply.webp" alt="The bot answering a customer email with the price from the menu"><br><b>Email</b>: connect any mailbox (Gmail, Outlook, Yandex, Mail.ru, your own domain). The bot replies in the same thread with the real price from your menu. WhatsApp, Instagram and Messenger work the same way.</td>
+  </tr>
+</table>
+
+### 2. The owner sees everything and can step in at any moment
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/leads.webp" alt="Leads table with Excel and CSV export"><br><b>Leads</b> are created from the conversation itself: name, phone, what they want. Table or board, export to Excel or CSV.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/takeover.webp" alt="Owner takes over the chat, the bot stays quiet"><br><b>Take over</b> any chat with one click. The bot goes quiet until you hand the chat back.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/why-this-answer.webp" alt="Why did the bot answer this way: model, tokens, cost, instruction parts"><br><b>"Why this answer?"</b> on every reply: language, model, tokens, cost (here $0.00018) and which parts of your data were used.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/missing.webp" alt="Questions the bot could not answer"><br><b>What is the bot missing?</b> The bot never invents prices or promises. Questions it could not answer land here, so you know what to add.</td>
+  </tr>
+</table>
+
+<img src="docs/assets/screenshots/analytics.webp" alt="Analytics: messages, bot replies, night messages, leads, response times" width="100%">
+
+<p align="center"><sub><b>Analytics</b>: messages, night-time messages the bot handled, leads, handoffs to a human and response times (median 13 s).</sub></p>
+
+### 3. Leads go straight into the tools you already use
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/google-sheet.webp" alt="Leads arriving as rows in Google Sheets"><br><b>Google Sheets</b>: every lead is a row and updates when its status changes. No Google Cloud setup.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/bitrix-kanban.webp" alt="Lead from the bot as a deal in the Bitrix24 kanban"><br><b>Bitrix24</b>: every lead becomes a deal, and its stage follows the lead status.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/bitrix-settings.webp" alt="Bitrix24 integration settings with status mapping"><br>Map each lead status to your own CRM stage. amoCRM works the same way.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/email-channel.webp" alt="Email channel connected"><br>All channels are set up on one page: Telegram, WhatsApp, Instagram, Messenger, email and the website widget.</td>
+  </tr>
+</table>
+
+### 4. Manage your bot from ChatGPT
+
+SlotFlow is an MCP server. Connect it to ChatGPT (or any MCP client) and ask about your business in plain words.
+
+<table>
+  <tr>
+    <td width="40%" valign="top"><img src="docs/assets/screenshots/chatgpt-connect.webp" alt="OAuth consent screen to connect ChatGPT to a SlotFlow bot"><br>Secure OAuth consent. ChatGPT can read and update, but it cannot delete anything, and it can message a customer only with a code sent to your Telegram.</td>
+    <td width="60%" valign="top"><img src="docs/assets/screenshots/chatgpt-leads.webp" alt="ChatGPT answering how many leads the bot has, with live data"><br>"How many leads do I have?" ChatGPT gets live data straight from your bot.</td>
+  </tr>
+</table>
+
+### 5. Set it up and test it before customers see it
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/settings.webp" alt="Bot settings: name, tone, languages, time zone, AI model"><br><b>Settings</b>: tone of voice, reply language (auto-detects the customer's), time zone, AI model.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/test-chat.webp" alt="Test chat where the bot politely stays on topic"><br><b>Test chat</b>: asked for a haircut at a coffee shop, the bot stays on topic and invites the customer in for coffee.</td>
+  </tr>
+</table>
 
 ## How it fits together
 
