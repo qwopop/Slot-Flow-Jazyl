@@ -110,6 +110,21 @@ describe("owner message send idempotency (#292, #323)", () => {
     expect(secondRows).toHaveLength(1);
   });
 
+  it("allows independent keys to create independent owner messages", async () => {
+    const sent = captureTelegram();
+    const owner = await ownerConversation();
+
+    const first = await send(owner.p, owner.conversationId, "First independent message", "key-one");
+    const second = await send(owner.p, owner.conversationId, "Second independent message", "key-two");
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect((await first.json()).id).not.toBe((await second.json()).id);
+    expect(sent).toHaveLength(2);
+    const rows = await sql`SELECT id FROM messages WHERE conversation_id = ${owner.conversationId} AND sender = 'owner'`;
+    expect(rows).toHaveLength(2);
+  });
+
   it("keeps legacy clients without a key working and rejects malformed keys", async () => {
     const sent = captureTelegram();
     const owner = await ownerConversation();
