@@ -72,8 +72,12 @@ jobs:
           BVUS: ${{ inputs.max_browser_vus }}
         run: |
           set -euo pipefail
-          [[ "$RAMP" =~ ^[0-9]{1,4}$ && "$HOLD" =~ ^[0-9]{1,4}$ && "$BVUS" =~ ^[0-9]{1,3}$ ]] || { echo "ramp, hold and max_browser_vus must be whole numbers"; exit 1; }
-          [[ "$CONC" =~ ^0?\.[0-9]{1,3}$|^1$ ]] || { echo "concurrency must be between 0 and 1, e.g. 0.05"; exit 1; }
+          [[ "$RAMP" =~ ^[0-9]{1,4}$ && "$HOLD" =~ ^[0-9]{1,4}$ && "$BVUS" =~ ^[0-9]{1,2}$ ]] || { echo "ramp, hold and max_browser_vus must be whole numbers"; exit 1; }
+          (( RAMP >= 1 && RAMP <= 3600 )) || { echo "ramp must be between 1 and 3600 seconds"; exit 1; }
+          (( HOLD >= 1 && HOLD <= 3600 )) || { echo "hold must be between 1 and 3600 seconds"; exit 1; }
+          (( BVUS <= 50 )) || { echo "max_browser_vus must not exceed 50; Chromium is memory-heavy"; exit 1; }
+          [[ "$CONC" =~ ^0?\.[0-9]{1,3}$|^1(\.0{1,3})?$ ]] || { echo "concurrency must be greater than 0 and at most 1, e.g. 0.05"; exit 1; }
+          awk -v c="$CONC" 'BEGIN { if (c <= 0 || c > 1) exit 1 }' || { echo "concurrency must be greater than 0 and at most 1"; exit 1; }
 
       - name: Find the release dev is running
         id: live
