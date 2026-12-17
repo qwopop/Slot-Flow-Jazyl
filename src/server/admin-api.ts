@@ -66,14 +66,14 @@ const projectPatch = z
     tone: z.string().max(200),
     night_behavior: z.string().max(2000),
     working_hours: hoursSchema,
-    booking: z.object({ enabled: z.boolean(), slot_minutes: z.number().int().min(10).max(480), days_ahead: z.number().int().min(1).max(60) }),
-    followups: z.object({
+    booking: z.strictObject({ enabled: z.boolean(), slot_minutes: z.number().int().min(10).max(480), days_ahead: z.number().int().min(1).max(60) }),
+    followups: z.strictObject({
       enabled: z.boolean(),
       delays_minutes: z.array(z.number().int().min(30).max(43200)).max(5),
       quiet_start: hhmm,
       quiet_end: hhmm,
     }),
-    handoff: z.object({ keywords: z.array(z.string().trim().max(60)).max(30), on_unknown: z.boolean(), on_complaint: z.boolean() }),
+    handoff: z.strictObject({ keywords: z.array(z.string().trim().max(60)).max(30), on_unknown: z.boolean(), on_complaint: z.boolean() }),
     status: z.enum(["active", "paused"]),
     ai_enabled: z.boolean(),
   })
@@ -162,7 +162,7 @@ const routes: Record<string, Handler> = {
   "PUT prices": async ({ req, p }) => {
     const items = await body(
       req,
-      z.array(z.object({ name: z.string().trim().min(1).max(300), price: z.string().max(100).default(""), duration_minutes: z.number().int().min(0).max(1440).nullable().optional(), description: z.string().max(1000).default(""), category: z.string().max(100).default("") })).max(500),
+      z.array(z.strictObject({ name: z.string().trim().min(1).max(300), price: z.string().max(100).default(""), duration_minutes: z.number().int().min(0).max(1440).nullable().optional(), description: z.string().max(1000).default(""), category: z.string().max(100).default("") })).max(500),
     );
     await sql.begin(async (tx) => {
       await tx`DELETE FROM price_items WHERE project_id = ${p.id}`;
@@ -175,7 +175,7 @@ const routes: Record<string, Handler> = {
   },
   "GET faq": async ({ p }) => sql`SELECT id, question, answer FROM faq_items WHERE project_id = ${p.id} ORDER BY sort`,
   "PUT faq": async ({ req, p }) => {
-    const items = await body(req, z.array(z.object({ question: z.string().trim().min(1).max(500), answer: z.string().trim().min(1).max(3000) })).max(200));
+    const items = await body(req, z.array(z.strictObject({ question: z.string().trim().min(1).max(500), answer: z.string().trim().min(1).max(3000) })).max(200));
     await sql.begin(async (tx) => {
       await tx`DELETE FROM faq_items WHERE project_id = ${p.id}`;
       for (const [i, it] of items.entries()) await tx`INSERT INTO faq_items (project_id, question, answer, sort) VALUES (${p.id}, ${it.question}, ${it.answer}, ${i})`;
@@ -205,7 +205,7 @@ const routes: Record<string, Handler> = {
       }
       [doc] = await sql`INSERT INTO knowledge_documents (project_id, kind, title, source, raw_text) VALUES (${p.id}, 'file', ${file.name.slice(0, 200)}, ${file.name}, ${text.slice(0, 2_000_000)}) RETURNING id`;
     } else {
-      const data = await body(req, z.union([z.object({ url: z.string().url().max(2000) }), z.object({ title: z.string().trim().min(1).max(200), text: z.string().min(1).max(500_000) })]));
+      const data = await body(req, z.union([z.strictObject({ url: z.string().url().max(2000) }), z.strictObject({ title: z.string().trim().min(1).max(200), text: z.string().min(1).max(500_000) })]));
       if ("url" in data) {
         try {
           await assertPublicUrl(data.url);
@@ -232,7 +232,7 @@ const routes: Record<string, Handler> = {
 
   // ---------- dialogs ----------
   "GET conversations": async ({ p, url }) => {
-    const query = z.object({
+    const query = z.strictObject({
       filter: z.enum(["all", "human", "leads", "unread", "test"]).default("all"),
       q: z.string().trim().max(200).default(""),
     }).strict().parse({
@@ -275,7 +275,7 @@ const routes: Record<string, Handler> = {
     return { ok: true };
   },
   "POST conversations/:id/send": async ({ req, p, params }) => {
-    const { text } = await body(req, z.object({ text: z.string().trim().min(1).max(4000) }));
+    const { text } = await body(req, z.strictObject({ text: z.string().trim().min(1).max(4000) }));
     const [c] = await sql`SELECT c.*, cu.external_id FROM conversations c JOIN customers cu ON cu.id = c.customer_id WHERE c.id = ${params[0]} AND c.project_id = ${p.id}`;
     if (!c) throw new HttpError(404, "not_found");
     const ch = c.channel_id ? await getChannel(c.channel_id) : null;
@@ -306,7 +306,7 @@ const routes: Record<string, Handler> = {
   "PATCH leads/:id": async ({ req, p, params }) => {
     const data = await body(
       req,
-      z.object({
+      z.strictObject({
         status: z.enum(["new", "in_progress", "won", "lost"]).optional(),
         name: z.string().trim().max(120).optional(),
         phone: z.string().trim().max(40).optional(),
@@ -397,7 +397,7 @@ const routes: Record<string, Handler> = {
     return new Response(data as BodyInit, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="bookings.xlsx"` } });
   },
   "PATCH bookings/:id": async ({ req, p, params }) => {
-    const data = await body(req, z.object({ status: z.enum(["confirmed", "cancelled"]) }));
+    const data = await body(req, z.strictObject({ status: z.enum(["confirmed", "cancelled"]) }));
     await sql`UPDATE bookings SET status = ${data.status} WHERE id = ${params[0]} AND project_id = ${p.id}`;
     return { ok: true };
   },
@@ -406,18 +406,18 @@ const routes: Record<string, Handler> = {
   "POST testchat": async ({ req, p }) => {
     const rl = await rateLimit(`testchat:${p.id}`, 30, 60);
     if (!rl.ok) throw new HttpError(429, "rate_limited");
-    const { session, text } = await body(req, z.object({ session: z.string().regex(/^[a-zA-Z0-9_-]{4,64}$/), text: z.string().trim().min(1).max(4000) }));
+    const { session, text } = await body(req, z.strictObject({ session: z.string().regex(/^[a-zA-Z0-9_-]{4,64}$/), text: z.string().trim().min(1).max(4000) }));
     return testChatSend(p, session, text);
   },
   "POST testchat/reset": async ({ req, p }) => {
-    const { session } = await body(req, z.object({ session: z.string().regex(/^[a-zA-Z0-9_-]{4,64}$/) }));
+    const { session } = await body(req, z.strictObject({ session: z.string().regex(/^[a-zA-Z0-9_-]{4,64}$/) }));
     await testChatReset(p, session);
     return { ok: true };
   },
 
   // ---------- channels ----------
   "POST channels/telegram": async ({ req, p }) => {
-    const { token } = await body(req, z.object({ token: z.string().trim().min(10).max(200) }));
+    const { token } = await body(req, z.strictObject({ token: z.string().trim().min(10).max(200) }));
     return connectTelegram(p.id, token);
   },
   "DELETE channels/telegram": async ({ p }) => {
@@ -481,7 +481,7 @@ const routes: Record<string, Handler> = {
   },
   "GET usage": async ({ p }) => ({ today: await usageToday(p), history: await usageHistory(p, 30), byConversation: await usageByConversation(p, 7), has_own_api_key: !!p.own_api_key_enc }),
   "PUT api-key": async ({ req, p }) => {
-    const { key } = await body(req, z.object({ key: z.string().trim().regex(/^sk-[A-Za-z0-9_\-]{20,300}$/, "invalid key format") }));
+    const { key } = await body(req, z.strictObject({ key: z.string().trim().regex(/^sk-[A-Za-z0-9_\-]{20,300}$/, "invalid key format") }));
     await sql`UPDATE projects SET own_api_key_enc = ${encrypt(key)} WHERE id = ${p.id}`;
     await audit(p.id, "owner", "api_key.set");
     return { ok: true };
@@ -503,7 +503,7 @@ const routes: Record<string, Handler> = {
   "GET unanswered": async ({ p }) =>
     sql`SELECT id, question, resolved, created_at, conversation_id FROM unanswered_questions WHERE project_id = ${p.id} ORDER BY resolved, created_at DESC LIMIT 300`,
   "PATCH unanswered/:id": async ({ req, p, params }) => {
-    const { resolved } = await body(req, z.object({ resolved: z.boolean() }));
+    const { resolved } = await body(req, z.strictObject({ resolved: z.boolean() }));
     await sql`UPDATE unanswered_questions SET resolved = ${resolved} WHERE id = ${params[0]} AND project_id = ${p.id}`;
     return { ok: true };
   },
@@ -518,7 +518,7 @@ const routes: Record<string, Handler> = {
   }),
   "GET integrations/airtable": async ({ p }) => airtableInfo(p.id),
   "POST integrations/airtable": async ({ req, p }) =>
-    connectAirtable(p.id, await body(req, z.object({ baseId: z.string().trim().max(30), table: z.string().trim().min(1).max(100), token: z.string().trim().min(20).max(300).regex(/^\S+$/) }))),
+    connectAirtable(p.id, await body(req, z.strictObject({ baseId: z.string().trim().max(30), table: z.string().trim().min(1).max(100), token: z.string().trim().min(20).max(300).regex(/^\S+$/) }))),
   "POST integrations/airtable/check": async ({ p }) => checkAirtable(p.id),
   "POST integrations/airtable/resync": async ({ p }) => resyncAirtable(p.id),
   "DELETE integrations/airtable": async ({ p }) => {
@@ -527,7 +527,7 @@ const routes: Record<string, Handler> = {
   },
   "GET integrations/google-sheets": async ({ p }) => sheetsInfo(p.id),
   "POST integrations/google-sheets": async ({ p }) => startSheets(p.id),
-  "POST integrations/google-sheets/connect": async ({ req, p }) => connectSheets(p.id, (await body(req, z.object({ url: z.string().trim().max(500) }))).url),
+  "POST integrations/google-sheets/connect": async ({ req, p }) => connectSheets(p.id, (await body(req, z.strictObject({ url: z.string().trim().max(500) }))).url),
   "POST integrations/google-sheets/check": async ({ p }) => checkSheets(p.id),
   "POST integrations/google-sheets/resync": async ({ p }) => resyncSheets(p.id),
   "DELETE integrations/google-sheets": async ({ p }) => {
@@ -536,12 +536,12 @@ const routes: Record<string, Handler> = {
   },
   "GET integrations/bitrix24": async ({ p }) => bitrixInfo(p.id),
   "POST integrations/bitrix24/connect": async ({ req, p }) => {
-    const b = await body(req, z.object({ webhook: z.string().trim().max(300), entity: z.enum(["lead", "deal"]).default("lead") }));
+    const b = await body(req, z.strictObject({ webhook: z.string().trim().max(300), entity: z.enum(["lead", "deal"]).default("lead") }));
     return connectBitrix(p.id, b.webhook, b.entity);
   },
   "PUT integrations/bitrix24": async ({ req, p }) => {
     const s = z.string().max(100).nullable().optional();
-    const b = await body(req, z.object({ entity: z.enum(["lead", "deal"]), pipeline_id: z.string().max(20), status_map: z.object({ new: s, in_progress: s, won: s, lost: s }) }));
+    const b = await body(req, z.strictObject({ entity: z.enum(["lead", "deal"]), pipeline_id: z.string().max(20), status_map: z.strictObject({ new: s, in_progress: s, won: s, lost: s }) }));
     return saveBitrixSettings(p.id, b);
   },
   "POST integrations/bitrix24/check": async ({ p }) => checkBitrix(p.id),
@@ -552,12 +552,12 @@ const routes: Record<string, Handler> = {
   },
   "GET integrations/amocrm": async ({ p }) => amoInfo(p.id),
   "POST integrations/amocrm/connect": async ({ req, p }) => {
-    const b = await body(req, z.object({ url: z.string().trim().max(200), token: z.string().trim().max(4000) }));
+    const b = await body(req, z.strictObject({ url: z.string().trim().max(200), token: z.string().trim().max(4000) }));
     return connectAmo(p.id, b.url, b.token);
   },
   "PUT integrations/amocrm": async ({ req, p }) => {
     const nullable = z.number().int().positive().nullable().optional();
-    const b = await body(req, z.object({ pipeline_id: z.number().int().positive(), status_map: z.object({ new: nullable, in_progress: nullable, won: nullable, lost: nullable }) }));
+    const b = await body(req, z.strictObject({ pipeline_id: z.number().int().positive(), status_map: z.strictObject({ new: nullable, in_progress: nullable, won: nullable, lost: nullable }) }));
     return saveAmoSettings(p.id, b);
   },
   "POST integrations/amocrm/check": async ({ p }) => checkAmo(p.id),
@@ -567,7 +567,7 @@ const routes: Record<string, Handler> = {
     return { enabled: false };
   },
   "POST integrations/tools": async ({ req, p }) => {
-    const t = await body(req, z.object({ name: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), description: z.string().trim().min(5).max(500), url: z.string().url().max(1000), method: z.enum(["GET", "POST"]), secret: z.string().max(200).optional() }));
+    const t = await body(req, z.strictObject({ name: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), description: z.string().trim().min(5).max(500), url: z.string().url().max(1000), method: z.enum(["GET", "POST"]), secret: z.string().max(200).optional() }));
     try {
       await assertPublicUrl(t.url);
     } catch {
@@ -582,7 +582,7 @@ const routes: Record<string, Handler> = {
     return { ok: true };
   },
   "POST integrations/webhooks": async ({ req, p }) => {
-    const w = await body(req, z.object({ url: z.string().url().max(1000), events: z.array(z.enum(["lead.created", "booking.created", "handoff.requested"])).min(1) }));
+    const w = await body(req, z.strictObject({ url: z.string().url().max(1000), events: z.array(z.enum(["lead.created", "booking.created", "handoff.requested"])).min(1) }));
     try {
       await assertPublicUrl(w.url);
     } catch {
