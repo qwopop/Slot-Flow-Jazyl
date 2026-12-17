@@ -298,6 +298,43 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     expect([...second.messages, ...first.messages].map((m: { id: string }) => m.id)).toEqual(expected);
   });
 
+  it("retrieves a conversation history containing more than the legacy 500-message cap (#290)", async () => {
+    const { p, conversationId } = await owner();
+    await sql`DELETE FROM messages WHERE conversation_id = ${conversationId}`;
+    const timestamp = new Date("2099-01-01T00:00:00.000Z");
+    await sql`INSERT INTO messages (project_id, conversation_id, direction, sender, type, content, created_at)
+      SELECT ${p.id}, ${conversationId}, 'in', 'customer', 'text', 'page-' || n::text, ${timestamp}
+      FROM generate_series(1, 501) AS n`;
+
+    const expected = (await sql`SELECT id FROM messages WHERE conversation_id = ${conversationId} ORDER BY created_at, id`).map((row) => row.id);
+    expect(expected).toHaveLength(501);
+
+    let cursor: string | null = null;
+    let chronological: { id: string }[] = [];
+    let pageCount = 0;
+    do {
+      const query = cursor
+        ? `message_limit=100&message_cursor=${encodeURIComponent(cursor)}`
+        : "message_limit=100";
+      const response = await dispatchAdmin(
+        new Request(`http://x/api/admin/conversations/${conversationId}?${query}`),
+        p,
+        ["conversations", conversationId],
+      );
+      expect(response.status).toBe(200);
+      const body = await response.json() as { messages: { id: string }[]; messages_next_cursor: string | null };
+      expect(body.messages.length).toBeLessThanOrEqual(100);
+      if (body.messages_next_cursor) expect(body.messages).toHaveLength(100);
+      chronological = [...body.messages, ...chronological];
+      cursor = body.messages_next_cursor;
+      pageCount += 1;
+    } while (cursor);
+
+    expect(pageCount).toBe(6);
+    expect(chronological).toHaveLength(501);
+    expect(chronological.map((message) => message.id)).toEqual(expected);
+  });
+
   it("rejects message cursors reused across projects and conversations (#309)", async () => {
     const firstOwner = await owner();
     const firstPage = await dispatchAdmin(new Request(`http://x/api/admin/conversations/${firstOwner.conversationId}?message_limit=1`), firstOwner.p, ["conversations", firstOwner.conversationId]);
