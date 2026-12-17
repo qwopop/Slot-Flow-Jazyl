@@ -17,6 +17,11 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
+// In CSP, "*" matches only network schemes (http, https, ws, wss). Chrome therefore refused the chat when the page
+// embedding it was opened as a local file (file:///C:/.../test.html), which is how owners first try the embed code,
+// and when a site builder previews from a blob: or data: URL. List those schemes explicitly.
+const WIDGET_FRAME_ANCESTORS = "frame-ancestors * file: blob: data:";
+
 const nextConfig: NextConfig = {
   // Self-contained server for the Docker image (#32): .next/standalone/server.js with only the traced dependencies.
   output: "standalone",
@@ -41,7 +46,7 @@ const nextConfig: NextConfig = {
         source: "/widget/:key",
         headers: [
           ...securityHeaders.filter((h) => h.key !== "X-Frame-Options" && h.key !== "Referrer-Policy"),
-          { key: "Content-Security-Policy", value: "frame-ancestors *" },
+          { key: "Content-Security-Policy", value: WIDGET_FRAME_ANCESTORS },
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
