@@ -32,6 +32,67 @@ interface ConvDetail {
 const CHANNEL_NAMES: Record<string, string> = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp", instagram: "Instagram", messenger: "Messenger", viber: "Viber", web: "Web", email: "Email", test: "Test", demo: "Demo" };
 const FILTERS = ["all", "human", "leads", "unread", "test"] as const;
 
+type ConversationFilter = (typeof FILTERS)[number];
+
+function ConversationSidebar({
+  filter, onFilterChange, q, onSearchChange, list, selected, onSelect, t, locale, label,
+}: {
+  filter: ConversationFilter;
+  onFilterChange: (value: ConversationFilter) => void;
+  q: string;
+  onSearchChange: (value: string) => void;
+  list: { data: ConvRow[] | null; error: unknown; loading: boolean; reload: () => Promise<void> };
+  selected: string | null;
+  onSelect: (id: string) => void;
+  t: ReturnType<typeof useDash>["t"];
+  locale: string;
+  label: (row: ConvRow) => string;
+}) {
+  return (
+    <div className={`card-soft flex min-h-0 flex-col overflow-hidden ${selected ? "hidden lg:flex" : "flex"}`}>
+      <div className="space-y-3 p-4 pb-3">
+        <div className="flex flex-wrap gap-2" role="tablist">
+          {FILTERS.map((x) => (
+            <button key={x} type="button" role="tab" aria-selected={filter === x} onClick={() => onFilterChange(x)} className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${filter === x ? "bg-brand text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200/70"}`}>
+              {t.dash.dialogs.filters[x]}
+            </button>
+          ))}
+        </div>
+        <label className="sr-only" htmlFor="dlg-search">{t.dash.dialogs.search}</label>
+        <div className="relative">
+          <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 h-[1.15rem] w-[1.15rem] -translate-y-1/2 text-slate-400" />
+          <input id="dlg-search" className="input rounded-full py-2.5 pl-11" placeholder={t.dash.dialogs.search} value={q} onChange={(e) => onSearchChange(e.target.value)} />
+        </div>
+      </div>
+      <ul className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-3">
+        {list.loading && list.data === null && <li className="p-6 text-center text-sm text-muted" role="status">{t.common.loading}</li>}
+        {list.error != null && <li className="flex items-center justify-between gap-2 p-3 text-sm text-danger" role="alert"><span>{errorText(t, list.error)}</span><button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => list.reload()}>{t.common.retry}</button></li>}
+        {list.data?.length === 0 && !list.loading && !list.error && <li className="p-6 text-center text-sm text-muted">{t.dash.dialogs.empty}</li>}
+        {list.data?.map((r) => (
+          <li key={r.id}>
+            <button type="button" onClick={() => onSelect(r.id)} aria-current={selected === r.id ? "true" : undefined} className={`flex w-full items-start gap-3 rounded-2xl p-3 text-left transition-colors ${selected === r.id ? "bg-brand-soft" : "hover:bg-slate-50"}`}>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-lg font-semibold text-brand ring-1 ring-brand/10">{label(r).replace(/^@/, "").charAt(0).toUpperCase()}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-[15px] font-semibold">{label(r)}</span>
+                  <span className="shrink-0 text-xs text-muted">{fmtDate(locale, r.last_message_at)}</span>
+                </span>
+                <span className="mt-0.5 line-clamp-2 block text-sm text-slate-600">{r.last_text}</span>
+                <span className="mt-2 flex flex-wrap gap-1.5">
+                  {r.needs_human && <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-danger">{t.dash.dialogs.needsHuman}</span>}
+                  {r.has_lead && <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand ring-1 ring-brand/20">{t.dash.dialogs.leadTag}</span>}
+                  {r.unread_count > 0 && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-white">{r.unread_count}</span>}
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600 ring-1 ring-line">{CHANNEL_NAMES[r.channel] ?? r.channel}</span>
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function DialogsTab({ initial }: { initial?: string }) {
   const { api, t, locale, reload: reloadInfo } = useDash();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
@@ -102,47 +163,18 @@ export function DialogsTab({ initial }: { initial?: string }) {
 
   return (
     <div className="grid h-[calc(100dvh-14rem)] min-h-[32rem] grid-rows-1 gap-4 lg:grid-cols-[23rem_1fr]">
-      <div className={`card-soft flex min-h-0 flex-col overflow-hidden ${selected ? "hidden lg:flex" : "flex"}`}>
-        <div className="space-y-3 p-4 pb-3">
-          <div className="flex flex-wrap gap-2" role="tablist">
-            {FILTERS.map((x) => (
-              <button key={x} type="button" role="tab" aria-selected={filter === x} onClick={() => setFilter(x)} className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${filter === x ? "bg-brand text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200/70"}`}>
-                {t.dash.dialogs.filters[x]}
-              </button>
-            ))}
-          </div>
-          <label className="sr-only" htmlFor="dlg-search">{t.dash.dialogs.search}</label>
-          <div className="relative">
-            <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 h-[1.15rem] w-[1.15rem] -translate-y-1/2 text-slate-400" />
-            <input id="dlg-search" className="input rounded-full py-2.5 pl-11" placeholder={t.dash.dialogs.search} value={q} onChange={(e) => setQ(e.target.value)} />
-          </div>
-        </div>
-        <ul className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-3">
-          {list.loading && list.data === null && <li className="p-6 text-center text-sm text-muted" role="status">{t.common.loading}</li>}
-          {list.error != null && <li className="flex items-center justify-between gap-2 p-3 text-sm text-danger" role="alert"><span>{errorText(t, list.error)}</span><button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => list.reload()}>{t.common.retry}</button></li>}
-          {list.data?.length === 0 && !list.loading && !list.error && <li className="p-6 text-center text-sm text-muted">{t.dash.dialogs.empty}</li>}
-          {list.data?.map((r) => (
-            <li key={r.id}>
-              <button type="button" onClick={() => setSelected(r.id)} aria-current={selected === r.id ? "true" : undefined} className={`flex w-full items-start gap-3 rounded-2xl p-3 text-left transition-colors ${selected === r.id ? "bg-brand-soft" : "hover:bg-slate-50"}`}>
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-lg font-semibold text-brand ring-1 ring-brand/10">{label(r).replace(/^@/, "").charAt(0).toUpperCase()}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-[15px] font-semibold">{label(r)}</span>
-                    <span className="shrink-0 text-xs text-muted">{fmtDate(locale, r.last_message_at)}</span>
-                  </span>
-                  <span className="mt-0.5 line-clamp-2 block text-sm text-slate-600">{r.last_text}</span>
-                  <span className="mt-2 flex flex-wrap gap-1.5">
-                    {r.needs_human && <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-danger">{t.dash.dialogs.needsHuman}</span>}
-                    {r.has_lead && <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand ring-1 ring-brand/20">{t.dash.dialogs.leadTag}</span>}
-                    {r.unread_count > 0 && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-white">{r.unread_count}</span>}
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600 ring-1 ring-line">{CHANNEL_NAMES[r.channel] ?? r.channel}</span>
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <ConversationSidebar
+        filter={filter}
+        onFilterChange={setFilter}
+        q={q}
+        onSearchChange={setQ}
+        list={list}
+        selected={selected}
+        onSelect={setSelected}
+        t={t}
+        locale={locale}
+        label={label}
+      />
 
       <div className={`card-soft flex min-h-0 flex-col overflow-hidden ${selected ? "flex" : "hidden lg:flex"}`}>
         {!selected || !c ? (
