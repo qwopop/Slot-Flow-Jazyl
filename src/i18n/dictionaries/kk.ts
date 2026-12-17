@@ -471,6 +471,8 @@ export const kk: Dict = {
       timezone: "Уақыт белдеуі",
       model: "AI моделі",
       modelOwnKeyOnly: "өз API-кілтіңіз керек",
+      unsaved: "Сақталмаған өзгерістер бар",
+      saveAll: "Барлығын сақтау",
       tone: "Сөйлесу мәнері",
       tonePlaceholder: "достық, қысқа, «сіз» деп",
       prompt: "Бот нұсқаулығы",
