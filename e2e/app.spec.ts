@@ -282,10 +282,24 @@ test.describe("owner dashboard", () => {
   test("analytics shows the night tile with the bot-answered night conversations (#270)", async ({ page }) => {
     await page.goto(`/en/bot/${seed.token}#analytics`);
     const tiles = page.getByTestId("analytics-tile");
-    await expect(tiles).toHaveCount(9, { timeout: 15_000 });
+    await expect(tiles).toHaveCount(11, { timeout: 15_000 });
     const night = tiles.filter({ hasText: "Night messages (20:00–09:00)" });
     // The seed has one answered night conversation; the widget test may add another depending on the hour it runs.
     await expect(night).toContainText(/Conversations answered by the bot: [1-9]\d* of [1-9]\d* \(\d+%\)/);
+  });
+
+  test("analytics tiles show their help text on keyboard focus and bot reply time tiles (#280, #281)", async ({ page }) => {
+    await page.goto(`/en/bot/${seed.token}#analytics`);
+    const tiles = page.getByTestId("analytics-tile");
+    await expect(tiles).toHaveCount(11, { timeout: 15_000 });
+    const p90 = tiles.filter({ hasText: "Bot reply time, 90th percentile" });
+    await expect(p90).toHaveAttribute("title", /9 in 10 customer messages/);
+    const caption = p90.getByText(/9 in 10 customer messages/);
+    await expect(caption).toBeHidden();
+    await p90.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(caption).toBeVisible();
   });
 
   test("a malformed token is a 404 and a wrong but well-formed token does not leak anything", async ({ page }) => {

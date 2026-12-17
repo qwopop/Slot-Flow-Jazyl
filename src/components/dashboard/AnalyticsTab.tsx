@@ -1,7 +1,7 @@
 "use client";
 
 import { LoadingLogo } from "@/components/site/LoadingLogo";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { f, Panel, useDash, useLoad } from "./shared";
 
 interface Data {
@@ -9,6 +9,7 @@ interface Data {
   totals: {
     incoming: number; bot: number; followups: number; night: number; cost: number; conversations: number;
     leads: number; bookings: number; handoffs: number; medianResponseSeconds: number | null;
+    botMedianResponseSeconds: number | null; botP90ResponseSeconds: number | null;
   };
   nightReplies: { conversations: number; answered: number; share: number | null };
   perDay: { day: string; incoming: number; bot: number; owner: number; night: number; cost: number }[];
@@ -80,6 +81,19 @@ function Chart({ rows, labels }: { rows: { day: string; incoming: number; bot: n
   );
 }
 
+/** A figure tile whose help text is its accessible description, a hover title, and a caption shown on keyboard focus (#281). */
+function Tile({ label, value, sub, help }: { label: string; value: string | number; sub?: string; help: string }) {
+  const helpId = useId();
+  return (
+    <div className="group card p-4 focus-visible:outline focus-visible:outline-2" data-testid="analytics-tile" tabIndex={0} title={help} aria-describedby={helpId}>
+      <div className="text-xs text-muted">{label}</div>
+      <div className="mt-1 text-2xl font-bold tabular-nums">{value}</div>
+      {sub && <div className="mt-1 text-xs text-muted">{sub}</div>}
+      <div id={helpId} className="mt-2 hidden text-xs text-muted group-focus-visible:block">{help}</div>
+    </div>
+  );
+}
+
 export function AnalyticsTab() {
   const { t } = useDash();
   const [days, setDays] = useState(30);
@@ -91,13 +105,18 @@ export function AnalyticsTab() {
   const fmtS = (s: number | null) => (s == null ? "—" : s < 60 ? `${s} ${t.common.seconds}` : `${Math.round(s / 60)} ${t.common.minutes}`);
   const nr = d.data?.nightReplies;
   const nightSub = nr && nr.share != null ? f(a.nightAnswered, { answered: nr.answered, total: nr.conversations, share: nr.share }) : undefined;
-  const tiles: { label: string; value: string | number; sub?: string }[] = tot
+  // The help text names the period the figures were loaded for, so it stays in step with the numbers while a new period loads.
+  const n = d.data?.days ?? days;
+  const h = (k: keyof typeof a.help) => f(a.help[k], { n, tab: t.dash.nav.settings });
+  const tiles: { label: string; value: string | number; sub?: string; help: string }[] = tot
     ? [
-        { label: a.messages, value: tot.incoming }, { label: a.botReplies, value: tot.bot },
-        { label: a.night, value: tot.night, sub: nightSub }, { label: a.leads, value: tot.leads },
-        { label: a.bookings, value: tot.bookings }, { label: a.handoffs, value: tot.handoffs },
-        { label: a.followups, value: tot.followups }, { label: a.response, value: fmtS(tot.medianResponseSeconds) },
-        { label: a.cost, value: `$${tot.cost.toFixed(2)}` },
+        { label: a.messages, value: tot.incoming, help: h("messages") }, { label: a.botReplies, value: tot.bot, help: h("botReplies") },
+        { label: a.night, value: tot.night, sub: nightSub, help: h("night") }, { label: a.leads, value: tot.leads, help: h("leads") },
+        { label: a.bookings, value: tot.bookings, help: h("bookings") }, { label: a.handoffs, value: tot.handoffs, help: h("handoffs") },
+        { label: a.followups, value: tot.followups, help: h("followups") }, { label: a.response, value: fmtS(tot.medianResponseSeconds), help: h("response") },
+        { label: a.botMedian, value: fmtS(tot.botMedianResponseSeconds), help: h("botMedian") },
+        { label: a.botP90, value: fmtS(tot.botP90ResponseSeconds), help: h("botP90") },
+        { label: a.cost, value: `$${tot.cost.toFixed(2)}`, help: h("cost") },
       ]
     : [];
   return (
@@ -108,13 +127,7 @@ export function AnalyticsTab() {
         ))}
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-        {tiles.map(({ label, value, sub }) => (
-          <div key={label} className="card p-4" data-testid="analytics-tile">
-            <div className="text-xs text-muted">{label}</div>
-            <div className="mt-1 text-2xl font-bold tabular-nums">{value}</div>
-            {sub && <div className="mt-1 text-xs text-muted">{sub}</div>}
-          </div>
-        ))}
+        {tiles.map((tile) => <Tile key={tile.label} {...tile} />)}
       </div>
       <Panel
         title={a.perDay}
