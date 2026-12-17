@@ -235,7 +235,7 @@ const routes: Record<string, Handler> = {
     const query = z.strictObject({
       filter: z.enum(["all", "human", "leads", "unread", "test"]).default("all"),
       q: z.string().trim().max(200).default(""),
-      limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(200)).default("200"),
+      limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(200)).default(200),
       cursor: z.string().max(512).optional(),
     }).parse({
       filter: url.searchParams.get("filter") ?? undefined,
@@ -286,7 +286,7 @@ const routes: Record<string, Handler> = {
   },
   "GET conversations/:id": async ({ p, params, url }) => {
     const query = z.strictObject({
-      message_limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default("500"),
+      message_limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
       message_cursor: z.string().max(512).optional(),
     }).parse({
       message_limit: url.searchParams.get("message_limit") ?? undefined,
@@ -296,7 +296,7 @@ const routes: Record<string, Handler> = {
       WHERE c.id = ${params[0]} AND c.project_id = ${p.id}`;
     if (!c) throw new HttpError(404, "not_found");
     const paginationRequested = url.searchParams.has("message_limit") || url.searchParams.has("message_cursor");
-    let messages = await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
+    let messages: { id: string; direction: string; sender: string; type: string; content: string; is_followup: boolean; created_at: Date; has_trace: boolean }[] = await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
       FROM messages WHERE conversation_id = ${c.id} ORDER BY created_at LIMIT 500`;
     let messages_next_cursor: string | null = null;
     if (paginationRequested) {
@@ -374,7 +374,7 @@ const routes: Record<string, Handler> = {
   // ---------- leads ----------
   "GET leads": async ({ p, url }) => {
     const query = z.strictObject({
-      limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default("500"),
+      limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
       cursor: z.string().max(512).optional(),
     }).parse({ limit: url.searchParams.get("limit") ?? undefined, cursor: url.searchParams.get("cursor") ?? undefined });
     const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
@@ -467,7 +467,7 @@ const routes: Record<string, Handler> = {
   /** The bookings table: stable keyset pagination; the first page remains compatible with existing clients. */
   "GET bookings/log": async ({ p, url }) => {
     const params = z.strictObject({
-      limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(2000)).default("2000"),
+      limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(2000)).default(2000),
       cursor: z.string().max(512).optional(),
     }).parse({ limit: url.searchParams.get("limit") ?? undefined, cursor: url.searchParams.get("cursor") ?? undefined });
     let before: { startsAt: string; id: string } | null = null;
@@ -596,7 +596,7 @@ const routes: Record<string, Handler> = {
 
   // ---------- analytics & usage ----------
   "GET analytics": async ({ p, url }) => {
-    const days = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(90)).default("30").parse(url.searchParams.get("days") ?? undefined);
+    const days = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(90)).default(30).parse(url.searchParams.get("days") ?? undefined);
     return projectAnalytics(p, days);
   },
   "GET usage": async ({ p }) => ({ today: await usageToday(p), history: await usageHistory(p, 30), byConversation: await usageByConversation(p, 7), has_own_api_key: !!p.own_api_key_enc }),
