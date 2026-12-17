@@ -245,12 +245,12 @@ const routes: Record<string, Handler> = {
     });
     const { filter, q } = query;
     const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
-    let before: { lastMessageAt: string; id: string } | null = null;
+    let before: { lastMessageAt: string | null; id: string } | null = null;
     if (query.cursor) {
       try {
         const d = JSON.parse(Buffer.from(query.cursor, "base64url").toString("utf8"));
         if (d.projectId !== p.id || d.resource !== "conversations" || d.filter !== filter || d.q !== q ||
-            typeof d.lastMessageAt !== "string" || !Number.isFinite(Date.parse(d.lastMessageAt)) ||
+            !(d.lastMessageAt === null || (typeof d.lastMessageAt === "string" && Number.isFinite(Date.parse(d.lastMessageAt)))) ||
             typeof d.id !== "string" || !/^[0-9a-f-]{36}$/i.test(d.id)) throw new Error("invalid");
         before = { lastMessageAt: d.lastMessageAt, id: d.id };
       } catch { throw new HttpError(400, "invalid_cursor"); }
@@ -262,7 +262,9 @@ const routes: Record<string, Handler> = {
           (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
         FROM conversations c JOIN customers cu ON cu.id = c.customer_id
         WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
-          AND (c.last_message_at, c.id) < (${before.lastMessageAt}::timestamptz, ${before.id}::uuid)
+          ${before.lastMessageAt === null
+            ? sql`AND c.last_message_at IS NULL AND c.id < ${before.id}::uuid`
+            : sql`AND (c.last_message_at < ${before.lastMessageAt}::timestamptz OR c.last_message_at IS NULL OR (c.last_message_at = ${before.lastMessageAt}::timestamptz AND c.id < ${before.id}::uuid))`}
           ${filter === "human" ? sql`AND c.needs_human` : filter === "leads" ? sql`AND c.has_lead` : filter === "unread" ? sql`AND c.unread_count > 0` : filter === "test" ? sql`AND c.is_test` : sql`AND NOT c.is_test`}
           ${q ? sql`AND (cu.name ILIKE ${"%" + q + "%"} OR cu.phone ILIKE ${"%" + q + "%"} OR cu.username ILIKE ${"%" + q + "%"})` : sql``}
         ORDER BY c.last_message_at DESC, c.id DESC LIMIT ${query.limit + 1}`
@@ -279,7 +281,7 @@ const routes: Record<string, Handler> = {
     const hasMore = rows.length > query.limit;
     const items = hasMore ? rows.slice(0, query.limit) : rows;
     const last = items[items.length - 1];
-    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "conversations", filter, q, lastMessageAt: new Date(last.last_message_at).toISOString(), id: last.id })).toString("base64url") : null;
+    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "conversations", filter, q, lastMessageAt: last.last_message_at ? new Date(last.last_message_at).toISOString() : null, id: last.id })).toString("base64url") : null;
     return { items, next_cursor };
   },
   "GET conversations/:id": async ({ p, params, url }) => {
