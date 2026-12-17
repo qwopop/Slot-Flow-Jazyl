@@ -60,3 +60,8 @@ playwright-report/
 # load-test output
 /load-test/results-*.json
 orchestrator/.phone-state.json*
+
+# local agent-tool state (claude-flow / agentdb / ruvector); never commit it (#326)
+/.claude-flow/
+agentdb.rvf*
+ruvector.db*
