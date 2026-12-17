@@ -180,7 +180,7 @@ async function queryConversations(p: Project, query: ConversationQuery, before: 
       ${cursorClause}
       ${conversationFilterClause(query.filter)}
       ${conversationSearchClause(query.q)}
-    ORDER BY c.last_message_at DESC, c.id DESC LIMIT ${limit}`;
+    ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC LIMIT ${limit}`;
 }
 
 function pageConversations<T extends { id: string; cursor_last_message_at: string | null }>(rows: T[], p: Project, query: ConversationQuery) {
