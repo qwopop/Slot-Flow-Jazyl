@@ -18,6 +18,27 @@ API call that takes more than a second is a fault, not a slow model. Customers i
 minute or two; the reply job's wait is the part we control, the model's own latency comes on top. 99.5 % leaves room
 for one bad deploy a month on a single-region student cluster.
 
+## Paging delivery budget (#52)
+
+For the web-down page, the configured detection path is:
+
+| Stage | Budget |
+|---|---:|
+| Prometheus scrape interval | 30 s |
+| Rule evaluation interval | 30 s |
+| `SlotflowDown` pending window (`for`) | 30 s |
+| Alertmanager grouping delay (`groupWait`) | 10 s |
+| **Configured total before Telegram transport** | **up to ~100 s** |
+
+This is a configuration budget, not a measured delivery guarantee. Scheduling jitter, Alertmanager queueing,
+network latency and Telegram delivery are additional. The acceptance test for #52 must send a controlled
+`SlotflowDown` firing alert, record the UTC time the condition becomes true and the UTC time the on-call
+phone receives it, and attach the observed duration plus the resolved notification. Do not mark the phone
+delivery criterion complete based only on these configuration values.
+
+The route is configured in `infra/k8s/platform/alerting/telegram.yaml`; its `groupWait` is 10 seconds.
+The web-down rule is in `infra/k8s/platform/observability/slotflow-rules.yaml` with a 30-second pending window.
+
 The latency and capacity numbers are confirmed or corrected by the load tests (`docs/load-testing/REPORT.md`).
 
 ## Supporting alerts (ticket, not page)
