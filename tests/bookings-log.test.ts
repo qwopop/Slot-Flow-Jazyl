@@ -65,6 +65,26 @@ describe("owner booking notification and bookings table", () => {
     expect(after.bookings[0].status).toBe("cancelled");
   });
 
+  it("paginates booking history with a stable cursor and rejects invalid cursors", async () => {
+    const { p } = await bookViaTelegram();
+    const base = new Date("2026-01-01T10:00:00.000Z");
+    await sql`INSERT INTO bookings (project_id, customer_name, starts_at, ends_at) VALUES
+      (${p.id}, 'Page A', ${base}, ${new Date(base.getTime() + 1800000)}),
+      (${p.id}, 'Page B', ${base}, ${new Date(base.getTime() + 1800000)}),
+      (${p.id}, 'Page C', ${new Date(base.getTime() - 3600000)}, ${new Date(base.getTime() - 1800000)})`;
+    const first = await (await admin(p, "GET", "bookings/log?limit=2")).json();
+    expect(first.bookings).toHaveLength(2);
+    expect(first.next_cursor).toBeTruthy();
+    const second = await (await admin(p, "GET", `bookings/log?limit=2&cursor=${encodeURIComponent(first.next_cursor)}`)).json();
+    expect(second.bookings).toHaveLength(2);
+    expect(second.next_cursor).toBeNull();
+    expect(new Set([...first.bookings, ...second.bookings].map((b: { id: string }) => b.id)).size).toBe(4);
+    const invalid = await admin(p, "GET", "bookings/log?cursor=not-a-cursor");
+    expect(invalid.status).toBe(400);
+    const badLimit = await admin(p, "GET", "bookings/log?limit=201");
+    expect(badLimit.status).toBe(400);
+  });
+
   it("exports a formatted Excel file (localized headers, real dates, words for status, no formulas)", async () => {
     const { p, booking } = await bookViaTelegram();
     await sql`INSERT INTO bookings (project_id, service, customer_name, phone, starts_at, ends_at) VALUES (${p.id}, 'Cleaning', '=HYPERLINK("http://evil")', '+7 701 111 22 33', ${new Date(new Date(booking.starts_at).getTime() + 86400000)}, ${new Date(new Date(booking.ends_at).getTime() + 86400000)})`;
