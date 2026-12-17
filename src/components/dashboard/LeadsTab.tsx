@@ -1,8 +1,8 @@
 "use client";
 
 import { LoadingLogo } from "@/components/site/LoadingLogo";
-import { useRef, useState } from "react";
-import { errorText, fmtDate, Panel, useCursorLoad, useDash } from "./shared";
+import { useState } from "react";
+import { errorText, fmtDate, Panel, useDash, useLoad } from "./shared";
 
 interface Lead {
   id: string;
@@ -16,50 +16,13 @@ interface Lead {
 }
 const STATUSES = ["new", "in_progress", "won", "lost"] as const;
 
-function LeadPaginationFooter({
-  data, nextCursor, loadingMore, moreError, loadMore, t,
-}: {
-  data: Lead[] | null;
-  nextCursor: string | null;
-  loadingMore: boolean;
-  moreError: unknown;
-  loadMore: () => Promise<void>;
-  t: ReturnType<typeof useDash>["t"];
-}) {
-  return (
-    <>
-      {nextCursor && (
-        <div className="mt-4 flex flex-col items-center gap-2">
-          {moreError != null && <p className="text-xs text-danger" role="alert">{errorText(t, moreError)}</p>}
-          <button
-            type="button"
-            data-testid="load-more-leads"
-            aria-label={loadingMore ? t.dash.leads.loadingMore : moreError != null ? t.common.retry : t.dash.leads.loadMore}
-            aria-busy={loadingMore}
-            disabled={loadingMore}
-            className="btn-secondary btn-sm"
-            onClick={() => loadMore()}
-          >
-            {loadingMore ? t.dash.leads.loadingMore : moreError != null ? t.common.retry : t.dash.leads.loadMore}
-          </button>
-        </div>
-      )}
-      {data && data.length > 0 && !nextCursor && (
-        <p className="mt-4 text-center text-xs text-muted" role="status" aria-live="polite">{t.dash.leads.endOfList}</p>
-      )}
-    </>
-  );
-}
-
 export function LeadsTab() {
   const { api, t, locale, go, reload } = useDash();
-  const { data, setData, error, reload: reloadLeads, nextCursor, loadingMore, moreError, loadMore } = useCursorLoad<Lead>("leads", 500);
+  const { data, setData } = useLoad<Lead[]>("leads");
   const [view, setView] = useState<"table" | "kanban">("table");
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState({ name: "", phone: "", request: "" });
   const [err, setErr] = useState("");
-  const pendingStatusIds = useRef(new Set<string>());
-  const [statusErrors, setStatusErrors] = useState<Record<string, string>>({});
 
   function startEdit(l: Lead) {
     setErr("");
@@ -90,30 +53,14 @@ export function LeadsTab() {
   );
 
   async function setStatus(id: string, status: Lead["status"]) {
-    if (pendingStatusIds.current.has(id)) return;
-    const previous = data?.find((lead) => lead.id === id)?.status;
-    if (!previous || previous === status) return;
-    pendingStatusIds.current.add(id);
-    setStatusErrors((current) => ({ ...current, [id]: "" }));
-    setData((current) => current?.map((lead) => lead.id === id ? { ...lead, status } : lead) ?? null);
-    try {
-      await api.patch(`leads/${id}`, { status });
-    } catch (e) {
-      setData((current) => current?.map((lead) => lead.id === id ? { ...lead, status: previous } : lead) ?? null);
-      setStatusErrors((current) => ({ ...current, [id]: errorText(t, e) }));
-      return;
-    } finally {
-      pendingStatusIds.current.delete(id);
-    }
-    await reloadLeads();
+    setData((d) => d?.map((l) => (l.id === id ? { ...l, status } : l)) ?? null);
+    await api.patch(`leads/${id}`, { status });
+    reload();
   }
   const statusSelect = (l: Lead) => (
-    <div>
-      <select aria-label={t.dash.leads.status} className="input py-1 text-xs" value={l.status} disabled={pendingStatusIds.current.has(l.id)} onChange={(e) => setStatus(l.id, e.target.value as Lead["status"])}>
-        {STATUSES.map((s) => <option key={s} value={s}>{t.dash.leads.statuses[s]}</option>)}
-      </select>
-      {statusErrors[l.id] && <p className="mt-1 text-xs text-danger" role="alert">{statusErrors[l.id]}</p>}
-    </div>
+    <select aria-label={t.dash.leads.status} className="input py-1 text-xs" value={l.status} onChange={(e) => setStatus(l.id, e.target.value as Lead["status"])}>
+      {STATUSES.map((s) => <option key={s} value={s}>{t.dash.leads.statuses[s]}</option>)}
+    </select>
   );
 
   return (
@@ -131,12 +78,9 @@ export function LeadsTab() {
         </div>
       }
     >
-      {!data && !error ? <LoadingLogo label={t.common.loading} size={40} className="py-8" /> : !data && error ? <div className="space-y-2 text-sm" role="alert"><p>{errorText(t, error)}</p><button type="button" className="btn-secondary btn-sm" onClick={() => reloadLeads()}>{t.common.retry}</button></div> : !data?.length ? <p className="text-sm text-muted">{t.dash.leads.empty}</p> : (
-        <>
-          {error && <div className="mb-3 flex items-center gap-3 text-sm" role="alert"><span>{errorText(t, error)}</span><button type="button" className="btn-secondary btn-sm" onClick={() => reloadLeads()}>{t.common.retry}</button></div>}
-          {view === "table" ? (
+      {!data ? <LoadingLogo label={t.common.loading} size={40} className="py-8" /> : !data.length ? <p className="text-sm text-muted">{t.dash.leads.empty}</p> : view === "table" ? (
         <div className="overflow-x-auto">
-          <table data-testid="leads-table" className="w-full text-left text-sm">
+          <table className="w-full text-left text-sm">
             <thead className="text-xs uppercase text-muted">
               <tr>
                 <th className="py-2 pr-3">{t.dash.leads.date}</th>
@@ -149,14 +93,14 @@ export function LeadsTab() {
             </thead>
             <tbody className="divide-y divide-line">
               {data.map((l) => editId === l.id ? (
-                <tr key={l.id} data-testid="lead-row">
+                <tr key={l.id}>
                   <td className="whitespace-nowrap py-2 pr-3 text-xs text-muted align-top">{fmtDate(locale, l.created_at)}</td>
                   <td className="py-2 pr-3" colSpan={3}>{editFields(l.id)}</td>
                   <td className="py-2 pr-3 align-top">{statusSelect(l)}</td>
                   <td className="py-2" />
                 </tr>
               ) : (
-                <tr key={l.id} data-testid="lead-row">
+                <tr key={l.id}>
                   <td className="whitespace-nowrap py-2 pr-3 text-xs text-muted">{fmtDate(locale, l.created_at)}</td>
                   <td className="py-2 pr-3">{l.name || "—"} {l.is_test && <span className="chip ml-1 py-0">{t.dash.leads.testBadge}</span>}</td>
                   <td className="whitespace-nowrap py-2 pr-3">{l.phone ? <a href={`tel:${l.phone}`} className="text-brand">{l.phone}</a> : "—"}</td>
@@ -178,7 +122,7 @@ export function LeadsTab() {
               <h3 className="mb-2 text-xs font-bold uppercase text-muted">{t.dash.leads.statuses[s]} · {data.filter((l) => l.status === s).length}</h3>
               <ul className="space-y-2">
                 {data.filter((l) => l.status === s).map((l) => (
-                  <li key={l.id} data-testid="lead-card" className="card p-3 text-xs">
+                  <li key={l.id} className="card p-3 text-xs">
                     {editId === l.id ? editFields(l.id) : (
                       <>
                         <p className="font-semibold">{l.name || "—"}</p>
@@ -194,9 +138,6 @@ export function LeadsTab() {
             </div>
           ))}
         </div>
-          )}
-          <LeadPaginationFooter data={data} nextCursor={nextCursor} loadingMore={loadingMore} moreError={moreError} loadMore={loadMore} t={t} />
-        </>
       )}
     </Panel>
   );

@@ -229,7 +229,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Recent conversations (up to 200, newest first; optional cursor pagination) */
+        /** Recent conversations (up to 200, newest first) */
         get: operations["v1ListConversations"];
         put?: never;
         post?: never;
@@ -263,7 +263,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Leads (up to 1000, newest first; optional cursor pagination) */
+        /** Leads (up to 1000, newest first) */
         get: operations["v1ListLeads"];
         put?: never;
         post?: never;
@@ -557,7 +557,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Bookings table with cursor pagination */
+        /** Bookings table */
         get: operations["get_admin_bookings_log"];
         put?: never;
         post?: never;
@@ -845,7 +845,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Conversation list (filters: filter, q; optional cursor pagination) */
+        /** Conversation list (filters: filter, q) */
         get: operations["get_admin_conversations"];
         put?: never;
         post?: never;
@@ -1348,7 +1348,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Leads (optional cursor pagination) */
+        /** Leads */
         get: operations["get_admin_leads"];
         put?: never;
         post?: never;
@@ -1930,8 +1930,6 @@ export interface components {
         BookingLogResponse: {
             bookings: components["schemas"]["BookingLogEntry"][];
             timezone: string;
-            /** @description Opaque cursor for the next page, or null when the final page is reached */
-            next_cursor: string | null;
         };
         Notification: {
             /** Format: uuid */
@@ -2223,21 +2221,9 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
-        PaginatedConversationSummaries: {
-            items: components["schemas"]["ConversationSummary"][];
-            /** @description Opaque cursor for the next page */
-            next_cursor: string | null;
-        };
-        PaginatedLeads: {
-            items: components["schemas"]["Lead"][];
-            /** @description Opaque cursor for the next page */
-            next_cursor: string | null;
-        };
         ConversationDetail: {
             conversation: components["schemas"]["ConversationRecord"];
             messages: components["schemas"]["Message"][];
-            /** @description Cursor for loading older messages, or null when the oldest message is reached */
-            messages_next_cursor?: string | null;
             leads: components["schemas"]["LeadSummary"][];
             bookings: {
                 /** Format: uuid */
@@ -2368,24 +2354,6 @@ export interface components {
         };
     };
     responses: {
-        /** @description A query parameter or request body failed validation (HTTP 400) */
-        InvalidInput: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description The request body is not valid JSON (HTTP 400) */
-        InvalidJson: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
         /** @description OK */
         JsonObject: {
             headers: {
@@ -2793,12 +2761,8 @@ export interface operations {
         parameters: {
             query?: {
                 filter?: "all" | "human" | "leads" | "unread" | "test";
-                /** @description Search by name, phone or username (max 200 characters) */
+                /** @description Search by name, phone or username */
                 q?: string;
-                /** @description Opt-in page size (1–200); omitted preserves the legacy array response */
-                limit?: number;
-                /** @description Opaque continuation cursor bound to project, filter and search query */
-                cursor?: string;
             };
             header?: never;
             path?: never;
@@ -2806,16 +2770,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Legacy array when pagination is omitted; paginated object when limit or cursor is supplied */
+            /** @description Conversations */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConversationSummary"][] | components["schemas"]["PaginatedConversationSummaries"];
+                    "application/json": components["schemas"]["ConversationSummary"][];
                 };
             };
-            400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["RateLimited"];
         };
@@ -2847,28 +2810,22 @@ export interface operations {
     };
     v1ListLeads: {
         parameters: {
-            query?: {
-                /** @description Opt-in page size (1–500); omitted preserves the legacy array response */
-                limit?: number;
-                /** @description Opaque continuation cursor bound to the authenticated project */
-                cursor?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Legacy array when pagination is omitted; paginated object when limit or cursor is supplied */
+            /** @description Leads */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Lead"][] | components["schemas"]["PaginatedLeads"];
+                    "application/json": components["schemas"]["Lead"][];
                 };
             };
-            400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["RateLimited"];
         };
@@ -3515,10 +3472,7 @@ export interface operations {
     };
     get_admin_analytics: {
         parameters: {
-            query?: {
-                /** @description Number of days (default 30) */
-                days?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -3534,7 +3488,6 @@ export interface operations {
                     "application/json": components["schemas"]["Analytics"];
                 };
             };
-            400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3619,12 +3572,7 @@ export interface operations {
     };
     get_admin_bookings_log: {
         parameters: {
-            query?: {
-                /** @description Maximum rows per page (1–2000) */
-                limit?: number;
-                /** @description Opaque cursor returned by the previous page */
-                cursor?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -3640,7 +3588,6 @@ export interface operations {
                     "application/json": components["schemas"]["BookingLogResponse"];
                 };
             };
-            400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -4244,42 +4191,29 @@ export interface operations {
     };
     get_admin_conversations: {
         parameters: {
-            query?: {
-                filter?: "all" | "human" | "leads" | "unread" | "test";
-                q?: string;
-                /** @description Opt-in page size (1–200); omitted preserves the legacy array response */
-                limit?: number;
-                /** @description Opaque continuation cursor bound to project, filter and search query */
-                cursor?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Legacy array when pagination is omitted; paginated object when limit or cursor is supplied */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConversationSummary"][] | components["schemas"]["PaginatedConversationSummaries"];
+                    "application/json": components["schemas"]["ConversationSummary"][];
                 };
             };
-            400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
     };
     get_admin_conversations_by_id: {
         parameters: {
-            query?: {
-                /** @description Maximum messages per page (1–500, default 500) */
-                message_limit?: number;
-                /** @description Opaque cursor returned by the previous page to load older messages */
-                message_cursor?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -5032,28 +4966,22 @@ export interface operations {
     };
     get_admin_leads: {
         parameters: {
-            query?: {
-                /** @description Opt-in page size (1–500); omitted preserves the legacy array response */
-                limit?: number;
-                /** @description Opaque continuation cursor bound to the authenticated project */
-                cursor?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Legacy array when pagination is omitted; paginated object when limit or cursor is supplied */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Lead"][] | components["schemas"]["PaginatedLeads"];
+                    "application/json": components["schemas"]["Lead"][];
                 };
             };
-            400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -5120,7 +5048,6 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["JsonObject"];
-            400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };

@@ -11,7 +11,7 @@ spec:
   route:
     receiver: telegram
     groupBy: [alertname, env, namespace]
-    groupWait: 10s # keep the phone-delivery budget below 2 minutes for 30s scrape/evaluation intervals
+    groupWait: 30s
     groupInterval: 5m
     repeatInterval: 3h
     matchers:

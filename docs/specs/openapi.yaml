@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SlotFlow API
-  version: 1.7.0
+  version: 1.6.0
   summary: HTTP API of the SlotFlow AI sales assistant
   description: |
     Single source of truth for the HTTP API (course requirement "OpenAPI contract").
@@ -158,25 +158,14 @@ paths:
   /api/v1/conversations:
     get:
       tags: [Owner REST API]
-      summary: Recent conversations (up to 200, newest first; optional cursor pagination)
+      summary: Recent conversations (up to 200, newest first)
       operationId: v1ListConversations
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       parameters:
         - { name: filter, in: query, schema: { type: string, enum: [all, human, leads, unread, test], default: all } }
-        - { name: q, in: query, description: "Search by name, phone or username (max 200 characters)", schema: { type: string, maxLength: 200 } }
-        - { name: limit, in: query, description: "Opt-in page size (1–200); omitted preserves the legacy array response", schema: { type: integer, minimum: 1, maximum: 200 } }
-        - { name: cursor, in: query, description: "Opaque continuation cursor bound to project, filter and search query", schema: { type: string, maxLength: 512 } }
+        - { name: q, in: query, description: "Search by name, phone or username", schema: { type: string } }
       responses:
-        "200":
-          description: Legacy array when pagination is omitted; paginated object when limit or cursor is supplied
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - type: array
-                    items: { $ref: "#/components/schemas/ConversationSummary" }
-                  - $ref: "#/components/schemas/PaginatedConversationSummaries"
-        "400": { $ref: "#/components/responses/InvalidInput" }
+        "200": { description: Conversations, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ConversationSummary" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/RateLimited" }
   /api/v1/conversations/{id}:
@@ -195,23 +184,11 @@ paths:
   /api/v1/leads:
     get:
       tags: [Owner REST API]
-      summary: Leads (up to 1000, newest first; optional cursor pagination)
+      summary: Leads (up to 1000, newest first)
       operationId: v1ListLeads
       security: [{ adminBearer: [] }, { adminHeader: [] }]
-      parameters:
-        - { name: limit, in: query, description: "Opt-in page size (1–500); omitted preserves the legacy array response", schema: { type: integer, minimum: 1, maximum: 500 } }
-        - { name: cursor, in: query, description: "Opaque continuation cursor bound to the authenticated project", schema: { type: string, maxLength: 512 } }
       responses:
-        "200":
-          description: Legacy array when pagination is omitted; paginated object when limit or cursor is supplied
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - type: array
-                    items: { $ref: "#/components/schemas/Lead" }
-                  - $ref: "#/components/schemas/PaginatedLeads"
-        "400": { $ref: "#/components/responses/InvalidInput" }
+        "200": { description: Leads, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Lead" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/RateLimited" }
   /api/v1/leads/export.csv:
@@ -424,11 +401,8 @@ paths:
       summary: "Totals and daily statistics (query: days)"
       operationId: get_admin_analytics
       security: [{ adminBearer: [] }, { adminHeader: [] }]
-      parameters:
-        - { name: days, in: query, required: false, description: "Number of days (default 30)", schema: { type: integer, minimum: 1, maximum: 90, default: 30 } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Analytics" } } } }
-        "400": { $ref: "#/components/responses/InvalidInput" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/api-key:
@@ -477,15 +451,11 @@ paths:
   /api/admin/bookings/log:
     get:
       tags: ["Dashboard API"]
-      summary: "Bookings table with cursor pagination"
+      summary: "Bookings table"
       operationId: get_admin_bookings_log
       security: [{ adminBearer: [] }, { adminHeader: [] }]
-      parameters:
-        - { name: limit, in: query, description: "Maximum rows per page (1–2000)", schema: { type: integer, minimum: 1, maximum: 2000, default: 2000 } }
-        - { name: cursor, in: query, description: "Opaque cursor returned by the previous page", schema: { type: string, maxLength: 512 } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BookingLogResponse" } } } }
-        "400": { $ref: "#/components/responses/InvalidInput" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/bookings/{id}:
@@ -848,25 +818,11 @@ paths:
   /api/admin/conversations:
     get:
       tags: ["Dashboard API"]
-      summary: "Conversation list (filters: filter, q; optional cursor pagination)"
+      summary: "Conversation list (filters: filter, q)"
       operationId: get_admin_conversations
       security: [{ adminBearer: [] }, { adminHeader: [] }]
-      parameters:
-        - { name: filter, in: query, required: false, schema: { type: string, enum: [all, human, leads, unread, test], default: all } }
-        - { name: q, in: query, required: false, schema: { type: string, maxLength: 200 } }
-        - { name: limit, in: query, description: "Opt-in page size (1–200); omitted preserves the legacy array response", schema: { type: integer, minimum: 1, maximum: 200 } }
-        - { name: cursor, in: query, description: "Opaque continuation cursor bound to project, filter and search query", schema: { type: string, maxLength: 512 } }
       responses:
-        "200":
-          description: Legacy array when pagination is omitted; paginated object when limit or cursor is supplied
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - type: array
-                    items: { $ref: "#/components/schemas/ConversationSummary" }
-                  - $ref: "#/components/schemas/PaginatedConversationSummaries"
-        "400": { $ref: "#/components/responses/InvalidInput" }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ConversationSummary" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/conversations/{id}:
@@ -877,8 +833,6 @@ paths:
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: message_limit, in: query, description: "Maximum messages per page (1–500, default 500)", schema: { type: integer, minimum: 1, maximum: 500, default: 500 } }
-        - { name: message_cursor, in: query, description: "Opaque cursor returned by the previous page to load older messages", schema: { type: string, maxLength: 512 } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ConversationDetail" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -1354,23 +1308,11 @@ paths:
   /api/admin/leads:
     get:
       tags: ["Dashboard API"]
-      summary: "Leads (optional cursor pagination)"
+      summary: "Leads"
       operationId: get_admin_leads
       security: [{ adminBearer: [] }, { adminHeader: [] }]
-      parameters:
-        - { name: limit, in: query, description: "Opt-in page size (1–500); omitted preserves the legacy array response", schema: { type: integer, minimum: 1, maximum: 500 } }
-        - { name: cursor, in: query, description: "Opaque continuation cursor bound to the authenticated project", schema: { type: string, maxLength: 512 } }
       responses:
-        "200":
-          description: Legacy array when pagination is omitted; paginated object when limit or cursor is supplied
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - type: array
-                    items: { $ref: "#/components/schemas/Lead" }
-                  - $ref: "#/components/schemas/PaginatedLeads"
-        "400": { $ref: "#/components/responses/InvalidInput" }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Lead" } } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/leads/export:
@@ -1407,7 +1349,6 @@ paths:
             schema: { type: object, additionalProperties: true }
       responses:
         "200": { $ref: "#/components/responses/JsonObject" }
-        "400": { $ref: "#/components/responses/InvalidInput" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/messages/{id}/trace:
@@ -1573,8 +1514,6 @@ components:
     adminBearer: { type: http, scheme: bearer, description: "The bot's secret admin token" }
     adminHeader: { type: apiKey, in: header, name: X-Admin-Token, description: "Same token, alternative header" }
   responses:
-    InvalidInput: { description: "A query parameter or request body failed validation (HTTP 400)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-    InvalidJson: { description: "The request body is not valid JSON (HTTP 400)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     JsonObject: { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
     BadRequest: { description: Invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     Unauthorized: { description: Missing or invalid admin token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -1917,11 +1856,10 @@ components:
         username: { type: [string, "null"] }
     BookingLogResponse:
       type: object
-      required: [bookings, timezone, next_cursor]
+      required: [bookings, timezone]
       properties:
         bookings: { type: array, items: { $ref: "#/components/schemas/BookingLogEntry" } }
         timezone: { type: string }
-        next_cursor: { type: [string, "null"], description: "Opaque cursor for the next page, or null when the final page is reached" }
     Notification:
       type: object
       required: [id, kind, text, delivered, created_at]
@@ -2218,25 +2156,12 @@ components:
         request: { type: [string, "null"] }
         status: { type: string, enum: [new, in_progress, won, lost] }
         created_at: { type: string, format: date-time }
-    PaginatedConversationSummaries:
-      type: object
-      required: [items, next_cursor]
-      properties:
-        items: { type: array, items: { $ref: "#/components/schemas/ConversationSummary" } }
-        next_cursor: { type: [string, "null"], description: "Opaque cursor for the next page" }
-    PaginatedLeads:
-      type: object
-      required: [items, next_cursor]
-      properties:
-        items: { type: array, items: { $ref: "#/components/schemas/Lead" } }
-        next_cursor: { type: [string, "null"], description: "Opaque cursor for the next page" }
     ConversationDetail:
       type: object
       required: [conversation, messages, leads, bookings, followups]
       properties:
         conversation: { $ref: "#/components/schemas/ConversationRecord" }
         messages: { type: array, items: { $ref: "#/components/schemas/Message" } }
-        messages_next_cursor: { type: [string, "null"], description: "Cursor for loading older messages, or null when the oldest message is reached" }
         leads: { type: array, items: { $ref: "#/components/schemas/LeadSummary" } }
         bookings:
           type: array

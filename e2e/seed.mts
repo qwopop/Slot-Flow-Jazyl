@@ -23,23 +23,5 @@ for (const [direction, sender, at] of [["in", "customer", "23:00"], ["out", "bot
   await sql`INSERT INTO messages (project_id, conversation_id, direction, sender, content, created_at)
     VALUES (${project.id}, ${cv.id}, ${direction}, ${sender}, 'night', (((now() AT TIME ZONE 'Asia/Almaty')::date - 2) + ${at}::time) AT TIME ZONE 'Asia/Almaty')`;
 }
-// More than one page of owner conversations and leads for cursor-pagination browser coverage.
-await sql`WITH inserted_customers AS (
-  INSERT INTO customers (project_id, channel, external_id, name, phone)
-  SELECT ${project.id}, 'telegram', 'e2e-pagination-' || n::text,
-    'Pagination customer ' || lpad(n::text, 4, '0'),
-    '+7702' || lpad(n::text, 7, '0')
-  FROM generate_series(1, 501) AS seq(n)
-  RETURNING id, name, phone
-), inserted_conversations AS (
-  INSERT INTO conversations (project_id, customer_id, channel, has_lead)
-  SELECT ${project.id}, id, 'telegram', true
-  FROM inserted_customers
-  RETURNING id, customer_id
-)
-INSERT INTO leads (project_id, conversation_id, customer_id, name, phone, request)
-SELECT ${project.id}, conversations.id, conversations.customer_id, customers.name, customers.phone, 'Cursor pagination test request'
-FROM inserted_conversations AS conversations
-JOIN inserted_customers AS customers ON customers.id = conversations.customer_id`;
 await closeSql();
 writeFileSync(join(import.meta.dirname, ".seed.json"), JSON.stringify({ token, widgetKey: channel.public_key }));
