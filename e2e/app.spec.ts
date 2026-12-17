@@ -379,7 +379,7 @@ test.describe("owner dashboard", () => {
     await loadMore.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("alert")).toBeVisible();
-    await expect(loadMore).toHaveAccessibleName("Retry");
+    await expect(loadMore).toHaveAccessibleName("Try again");
     await loadMore.click();
     await expect(rows).toHaveCount(501, { timeout: 15_000 });
     expect(cursorRequests).toBe(2);
