@@ -201,7 +201,7 @@ async function listConversations(p: Project, url: URL) {
   const rows = await queryConversations(p, query, before, paginated ? query.limit + 1 : 200);
   return paginated
     ? pageConversations(rows as unknown as Array<Record<string, unknown> & { id: string; cursor_last_message_at: string | null }>, p, query)
-    : rows;
+    : rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "cursor_last_message_at")));
 }
 
 function parseMessageQuery(url: URL): MessageQuery {
@@ -278,7 +278,7 @@ async function listLeads(p: Project, url: URL) {
         ORDER BY l.created_at DESC, l.id DESC LIMIT ${query.limit + 1}`
     : await sql`SELECT l.*, to_char(l.created_at, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') AS cursor_created_at, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
         WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC, l.id DESC LIMIT ${paginated ? query.limit + 1 : 1000}`;
-  if (!paginated) return rows;
+  if (!paginated) return rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "cursor_created_at")));
   const hasMore = rows.length > query.limit;
   const items = hasMore ? rows.slice(0, query.limit) : rows;
   const last = items[items.length - 1];
