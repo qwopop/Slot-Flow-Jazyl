@@ -21,7 +21,9 @@ spec:
   postgresql:
     parameters:
       max_connections: "100"
-      shared_buffers: 128MB
+      # Sized like prod.yaml (#354): with 128MB / 512Mi the load test at 10K and 25K drove the instance to its memory
+      # limit and it restarted every few minutes, so dev measured an undersized database rather than the production design.
+      shared_buffers: 256MB
       log_min_duration_statement: "500"
       pg_stat_statements.max: "5000"
       pg_stat_statements.track: all
@@ -37,8 +39,8 @@ spec:
       parameters:
         barmanObjectName: slotflow-backups
   resources:
-    requests: { cpu: 100m, memory: 256Mi }
-    limits: { memory: 512Mi }
+    requests: { cpu: 100m, memory: 768Mi }
+    limits: { memory: 1536Mi }
   affinity:
     enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname

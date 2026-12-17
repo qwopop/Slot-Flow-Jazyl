@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { clusterPeaks, createTierAccumulator, percentile, splitCsv } from "../load-test/lib/aggregate.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+import { clusterPeaks, createTierAccumulator, isTruncatedGzip, percentile, splitCsv } from "../load-test/lib/aggregate.mjs";
 
 describe("distributed load-test aggregation (#344)", () => {
   it("takes the nearest-rank percentile", () => {
@@ -68,5 +73,35 @@ describe("distributed load-test aggregation (#344)", () => {
     expect(c.webCpuPeakM).toBe(700);
     expect(c.prodProbeWorstSec).toBe(1.5);
     expect(c.prodProbeFailures).toBe(1);
+  });
+
+  it("merges a tier whose shard file was cut short by a cancelled run (#55)", () => {
+    // run 50068725427 was cancelled in the 50K slot; its raw-50K.csv.gz files ended mid-stream and the merge job failed
+    const dir = mkdtempSync(join(tmpdir(), "agg-"));
+    try {
+      const header = "metric_name,timestamp,metric_value,check,error,error_code,expected_response,group,method,name,proto,scenario,service,status\n";
+      const rows = Array.from({ length: 2000 }, (_, i) =>
+        `http_reqs,${1000 + (i % 100)},1,,,,true,,GET,https://x/,HTTP/1.1,visitor,,200\nhttp_req_duration,${1000 + (i % 100)},${10 + (i % 7)},,,,true,,GET,https://x/,HTTP/1.1,visitor,,200\nhttp_req_failed,${1000 + (i % 100)},0,,,,true,,GET,https://x/,HTTP/1.1,visitor,,200\n`).join("");
+      const full = gzipSync(Buffer.from(header + rows));
+      mkdirSync(join(dir, "shard-0"));
+      mkdirSync(join(dir, "shard-1"));
+      writeFileSync(join(dir, "shard-0", "raw-50K.csv.gz"), full);
+      writeFileSync(join(dir, "shard-1", "raw-50K.csv.gz"), full.subarray(0, Math.floor(full.length / 2)));
+      const out = join(dir, "aggregate.json");
+      const table = execFileSync(process.execPath, ["load-test/aggregate.mjs", "--dir", dir, "--tiers", "50K", "--ramp", "30", "--hold", "60", "--out", out], { encoding: "utf8" });
+      expect(table).toContain("**partial**: 1 shard file(s) cut short");
+      const merged = JSON.parse(readFileSync(out, "utf8"));
+      expect(merged["50K"].cutShort).toEqual(["shard-1"]);
+      expect(merged["50K"].requests).toBeGreaterThan(2000); // all of shard 0 plus what shard 1 had written
+      expect(merged["50K"].requests).toBeLessThan(4000);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("tells a cut-short gzip apart from other read errors", () => {
+    expect(isTruncatedGzip(Object.assign(new Error("unexpected end of file"), { code: "Z_BUF_ERROR" }))).toBe(true);
+    expect(isTruncatedGzip(Object.assign(new Error("incorrect header check"), { code: "Z_DATA_ERROR" }))).toBe(false);
+    expect(isTruncatedGzip("unexpected end of file")).toBe(false);
   });
 });
