@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { seed } from "./helpers";
 
@@ -315,9 +316,92 @@ test.describe("owner dashboard", () => {
     await expect(caption).toBeVisible();
   });
 
+  test("bot settings: edits are kept after a reload, and unsaved edits are flagged instead of silently lost", async ({ page }) => {
+    await page.goto(`/en/bot/${seed.token}#settings`);
+    const model = page.locator("#s-model");
+    const night = page.locator("#s-night");
+    await expect(model).toBeVisible({ timeout: 15_000 });
+    const bar = page.getByTestId("unsaved-bar");
+    await expect(bar).toHaveCount(0);
+
+    await model.selectOption("gemini-3.5-flash-lite");
+    await night.fill("At night we reply at 9:00");
+    await expect(bar).toBeVisible();
+    // The Save at the bottom of the page belongs to the FAQ: it must not hide that the model and night text are unsaved.
+    await page.getByRole("button", { name: "Save", exact: true }).last().click();
+    await expect(page.getByText("✓ Saved")).toBeVisible();
+    await expect(bar).toBeVisible();
+
+    await bar.getByRole("button", { name: "Save all" }).click();
+    await expect(bar).toHaveCount(0);
+    await page.reload();
+    await expect(model).toHaveValue("gemini-3.5-flash-lite", { timeout: 15_000 });
+    await expect(night).toHaveValue("At night we reply at 9:00");
+
+    // The General panel saves on its own button, right under the model; this also restores the seed for later tests.
+    await model.selectOption("gpt-4.1-mini");
+    await night.fill("");
+    await page.locator("section", { has: page.getByRole("heading", { name: "General" }) }).getByRole("button", { name: "Save", exact: true }).click();
+    await expect(bar).toHaveCount(0);
+    await page.reload();
+    await expect(model).toHaveValue("gpt-4.1-mini", { timeout: 15_000 });
+    await expect(night).toHaveValue("");
+
+    // Leaving with an unsaved edit asks first.
+    await model.selectOption("gemini-3.5-flash");
+    const dialog = page.waitForEvent("dialog");
+    await page.close({ runBeforeUnload: true });
+    const d = await dialog;
+    expect(d.type()).toBe("beforeunload");
+    await d.accept();
+  });
+
   test("a malformed token is a 404 and a wrong but well-formed token does not leak anything", async ({ page }) => {
     expect((await page.goto("/en/bot/short"))?.status()).toBe(404);
     await page.goto(`/en/bot/${"a".repeat(48)}`);
     await expect(page.getByText("E2E Dental")).toHaveCount(0);
+  });
+});
+
+test.describe("MCP connector OAuth (#357)", () => {
+  test("a connector discovers OAuth, registers, the owner approves a saved bot, and the token lists the MCP tools", async ({ page, request }) => {
+    const unauth = await request.post("/api/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
+    expect(unauth.status()).toBe(401);
+    const challenge = unauth.headers()["www-authenticate"];
+    expect(challenge).toContain("resource_metadata=");
+    const resourceUrl = new URL(challenge.match(/resource_metadata="([^"]+)"/)![1]);
+    const resource = await (await request.get(resourceUrl.pathname)).json();
+    const meta = await (await request.get("/.well-known/oauth-authorization-server")).json();
+    expect(resource.authorization_servers).toEqual([meta.issuer]);
+
+    const redirectUri = "https://connector.example/callback";
+    const client = await (await request.post(new URL(meta.registration_endpoint).pathname, { data: { client_name: "ChatGPT", redirect_uris: [redirectUri] } })).json();
+    const verifier = randomBytes(32).toString("base64url");
+    const challengeB64 = createHash("sha256").update(verifier).digest("base64url");
+
+    // The owner has the bot saved in this browser, as after creating it.
+    await page.goto("/en/my-bots");
+    await page.evaluate((token) => localStorage.setItem("sf_bots", JSON.stringify([{ token, name: "E2E Dental", createdAt: new Date().toISOString() }])), seed.token);
+    let landed = "";
+    await page.route("https://connector.example/**", async (route) => {
+      landed = route.request().url();
+      await route.fulfill({ body: "ok" });
+    });
+    const q = new URLSearchParams({ client_id: client.client_id, redirect_uri: redirectUri, response_type: "code", code_challenge: challengeB64, code_challenge_method: "S256", state: "s1", resource: resource.resource });
+    await page.goto(`${new URL(meta.authorization_endpoint).pathname}?${q}`);
+    await expect(page.getByRole("heading", { name: "Connect ChatGPT to your bot" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Allow" })).toBeDisabled();
+    await page.getByLabel("E2E Dental").check();
+    await page.getByRole("button", { name: "Allow" }).click();
+    await expect.poll(() => landed).toContain("code=");
+    const back = new URL(landed);
+    expect(back.searchParams.get("state")).toBe("s1");
+
+    const tokens = await (await request.post(new URL(meta.token_endpoint).pathname, { form: { grant_type: "authorization_code", code: back.searchParams.get("code")!, code_verifier: verifier, redirect_uri: redirectUri, client_id: client.client_id } })).json();
+    const tools = await request.post("/api/mcp", { headers: { authorization: `Bearer ${tokens.access_token}` }, data: { jsonrpc: "2.0", id: 2, method: "tools/list" } });
+    expect(tools.status()).toBe(200);
+    expect((await tools.json()).result.tools.map((t: { name: string }) => t.name)).toContain("get_settings");
+    // The same token does not open the dashboard API.
+    expect((await request.get("/api/admin/project", { headers: { authorization: `Bearer ${tokens.access_token}` } })).status()).toBe(401);
   });
 });

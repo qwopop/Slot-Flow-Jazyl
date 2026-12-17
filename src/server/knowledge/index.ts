@@ -35,7 +35,8 @@ export async function indexDocument(documentId: string) {
       await tx`UPDATE knowledge_documents SET status = 'ready', chunk_count = ${chunks.length} WHERE id = ${documentId}`;
     });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    // The owner sees this text in the dashboard: never show any part of a platform API key.
+    const msg = (e instanceof Error ? e.message : String(e)).replace(/\b(sk|gsk|AIza)[-_A-Za-z0-9*]{6,}/g, "[key hidden]");
     await sql`UPDATE knowledge_documents SET status = 'error', error = ${msg.slice(0, 500)} WHERE id = ${documentId}`;
   }
 }

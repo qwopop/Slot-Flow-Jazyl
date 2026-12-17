@@ -4,6 +4,7 @@ import { searchKnowledge } from "../knowledge";
 import type { ToolDef } from "../llm/types";
 import type { Project } from "../projects";
 import { safeFetch } from "../safe-fetch";
+import { zonedToUtc } from "../time";
 import { channelLabel, createBooking, describeBooking, freeSlots } from "./booking";
 import { cancelFollowups, scheduleCustomFollowup } from "./followups";
 import { leadChanged } from "../integrations";
@@ -29,7 +30,9 @@ export function toolDefinitions(p: Project, custom: CustomTool[]): ToolDef[] {
   const tools: ToolDef[] = [
     {
       name: "save_lead",
-      description: "Create a lead card and notify the owner. Call when the customer shares a phone number or wants a callback/booking.",
+      description: p.booking?.enabled
+        ? "Create a lead card and notify the owner. Call when the customer shares a phone number or wants a callback. This does NOT book a time: for a booking at a specific day/time call create_booking."
+        : "Create a lead card and notify the owner. Call when the customer shares a phone number or wants a callback/booking.",
       parameters: {
         type: "object",
         properties: {
@@ -75,7 +78,7 @@ export function toolDefinitions(p: Project, custom: CustomTool[]): ToolDef[] {
     tools.push(
       {
         name: "get_free_slots",
-        description: "List free booking slots (local time of the business).",
+        description: "List free booking slots (local time of the business). Call before create_booking; pass date_from for a specific day.",
         parameters: {
           type: "object",
           properties: {
@@ -87,7 +90,8 @@ export function toolDefinitions(p: Project, custom: CustomTool[]): ToolDef[] {
       },
       {
         name: "create_booking",
-        description: "Book the customer into a free slot. Use the exact local time from get_free_slots.",
+        description:
+          "Record a booking (appointment, reservation or order for a specific time) in the owner's calendar. Call as soon as the customer chose a time. Use the exact starts_at_local from get_free_slots. Without this call nothing is booked.",
         parameters: {
           type: "object",
           properties: {
@@ -183,7 +187,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       await cancelFollowups(ctx.conversationId);
       return { ok: true };
     case "get_free_slots": {
-      const from = typeof args.date_from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.date_from) ? new Date(args.date_from + "T00:00:00Z") : undefined;
+      const from = parseLocalDate(str(args.date_from));
       const slots = await freeSlots(p, { from: from && from > new Date() ? from : undefined, days: Number(args.days) || 3, limit: 12 });
       return { timezone: p.timezone, slots: slots.map((s) => ({ date: s.local.slice(0, 10), time_range: s.range, starts_at_local: s.local.replace(" ", "T"), label: s.label })) };
     }
@@ -197,7 +201,14 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
         conversationId: ctx.conversationId,
         customerId: ctx.customerId,
       });
-      if (!r.ok) return r;
+      if (!r.ok) {
+        return {
+          ...r,
+          // The nearest free times, so the model offers them instead of falling back to a lead.
+          nearest_free: await nearestFreeSlots(p, str(args.starts_at_local)),
+          instruction: "This time is not free. Offer the customer the nearest_free times and call create_booking again with the one they choose.",
+        };
+      }
       await cancelFollowups(ctx.conversationId);
       const [who] = await sql`SELECT channel, username FROM customers WHERE id = ${ctx.customerId}`;
       const when = describeBooking(r.booking, p.timezone || "Asia/Almaty", p.ui_language);
@@ -241,6 +252,25 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
       return { error: "unknown_tool" };
     }
   }
+}
+
+/** Up to 6 free slots closest to the wanted local time "YYYY-MM-DDTHH:MM" (today and the next days if unparsable), in time order. */
+async function nearestFreeSlots(p: Project, wantedLocal: string) {
+  const day = parseLocalDate(wantedLocal);
+  const m = wantedLocal.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  const target = m ? zonedToUtc(+m[1], +m[2], +m[3], +m[4], +m[5], p.timezone || "Asia/Almaty").getTime() : Date.now();
+  const candidates = await freeSlots(p, { from: day && day > new Date() ? day : undefined, days: 2, limit: 60 });
+  return candidates
+    .sort((a, b) => Math.abs(Date.parse(a.starts_at) - target) - Math.abs(Date.parse(b.starts_at) - target))
+    .slice(0, 6)
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+    .map((s) => ({ starts_at_local: s.local.replace(" ", "T"), time_range: s.range, label: s.label }));
+}
+
+/** Midnight UTC of the "YYYY-MM-DD" date at the start of a local date or date-time, or undefined. */
+function parseLocalDate(v: string): Date | undefined {
+  const m = v.match(/^(\d{4}-\d{2}-\d{2})/);
+  return m ? new Date(m[1] + "T00:00:00Z") : undefined;
 }
 
 async function callCustomTool(tool: CustomTool, projectId: string, args: Record<string, unknown>) {

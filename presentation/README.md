@@ -4,7 +4,7 @@
 |---|---|---|
 | `final_presentation.pdf` | built from `deck.html`, 10 slides (#79); demo feature chosen 15 Dec: the after-hours lead answered with the approved price in Kazakh and Russian, then booked (slide 7) | Rehearse the demo on dev.slotflow.kz and the whole deck under 7 minutes; add cluster load tiers to slide 9 when they exist. |
 | `product-info.md` | written (#78) | Fake-door numbers from production; feedback-to-ship cycles once they happen. |
-| `dev-info.md` | written (#66) | 4 real orchestrator runs added (1 PR, 3 escalations, $8.30/feature, #61). Still: the `phone-triggered` issue, merged PR and phone chat screenshots (#62). |
+| `dev-info.md` | written (#66) | 4 real orchestrator runs added (1 PR, 3 escalations, $8.30/feature, #61). Phone-triggered issues and merged PRs (#287 to PR #342, #299 to PR #349) added (#62). Still: Telegram chat screenshots. |
 | `infra-info.md` | written (#58) | Cluster load tiers 50K-100K with Grafana screenshots (#55), the game-day phone-alert and AI-outage scenarios (#56; the prod postmortem is done). |
 
 Nothing here is filled with placeholder evidence on purpose: an empty section is honest, an invented screenshot is not. Each file says what is still missing.

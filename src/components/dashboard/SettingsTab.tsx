@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PriceInput } from "@/components/PriceInput";
-import { f, Panel, SaveBar, Toggle, useDash, useLoad, useSaver } from "./shared";
+import { f, Panel, SaveBar, Toggle, useDash, useLoad, useSaver, type ProjectInfo } from "./shared";
 
 interface PriceRow {
   name: string;
@@ -17,10 +17,9 @@ interface FaqRow {
 
 const TIMEZONES = ["Asia/Almaty", "Asia/Aqtobe", "Asia/Aqtau", "Asia/Oral", "Asia/Qyzylorda", "Asia/Tashkent", "Asia/Bishkek", "Europe/Moscow", "Asia/Novosibirsk", "Europe/Minsk", "Asia/Baku", "Asia/Tbilisi", "Asia/Dubai", "Europe/Istanbul", "Europe/London", "UTC"];
 
-export function SettingsTab() {
-  const { api, t, info, reload } = useDash();
-  const p = info.project;
-  const [form, setForm] = useState({
+/** The fields of the General, Prompt and Business panels, which one PATCH saves together. */
+function generalForm(p: ProjectInfo["project"]) {
+  return {
     name: p.name,
     description: p.description,
     ui_language: p.ui_language,
@@ -33,7 +32,17 @@ export function SettingsTab() {
     business_info: { address: "", phone: "", website: "", hours_text: "", payment: "", extra: "", ...p.business_info },
     status: p.status,
     ai_enabled: p.ai_enabled,
-  });
+  };
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export function SettingsTab() {
+  const { api, t, info, reload } = useDash();
+  const p = info.project;
+  const [form, setForm] = useState(() => generalForm(p));
+  // What was last loaded or saved, so the page knows when an edit would be lost on reload.
+  const [savedForm, setSavedForm] = useState(form);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((s) => ({ ...s, [k]: v }));
   const general = useSaver();
 
@@ -43,16 +52,39 @@ export function SettingsTab() {
   const [faqs, setFaqs] = useState<FaqRow[]>([]);
   const [srcRows, setSrcRows] = useState<PriceRow[] | null>(null);
   const [srcFaqs, setSrcFaqs] = useState<FaqRow[] | null>(null);
+  const [savedRows, setSavedRows] = useState<PriceRow[]>([]);
+  const [savedFaqs, setSavedFaqs] = useState<FaqRow[]>([]);
   if (prices.data && prices.data !== srcRows) {
     setSrcRows(prices.data);
     setRows(prices.data);
+    setSavedRows(prices.data);
   }
   if (faq.data && faq.data !== srcFaqs) {
     setSrcFaqs(faq.data);
     setFaqs(faq.data);
+    setSavedFaqs(faq.data);
   }
   const priceSaver = useSaver();
   const faqSaver = useSaver();
+
+  // Each panel has its own Save, and the one at the bottom of the page saves only the FAQ: an edit made higher up
+  // (the AI model, the night behaviour, the business facts) was silently lost on reload. Track what is unsaved,
+  // show one bar that saves all of it, and warn before the browser drops it.
+  const generalDirty = !same(form, savedForm);
+  const pricesDirty = !same(rows, savedRows);
+  const faqDirty = !same(faqs, savedFaqs);
+  const dirty = generalDirty || pricesDirty || faqDirty;
+  const leaving = useRef(false);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      if (leaving.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const biz = [
     ["address", t.dash.settings.address],
@@ -64,11 +96,33 @@ export function SettingsTab() {
   ] as const;
 
   async function saveGeneral() {
-    const ok = await general.run(() => api.patch("project", form));
+    const sent = form;
+    const ok = await general.run(() => api.patch("project", sent));
     if (ok) {
+      setSavedForm(sent);
       await reload();
-      if (form.ui_language !== p.ui_language) window.location.href = window.location.href.replace(/\/(en|kk|ru)\/bot\//, `/${form.ui_language}/bot/`);
+      if (sent.ui_language !== p.ui_language) {
+        leaving.current = true;
+        window.location.href = window.location.href.replace(/\/(en|kk|ru)\/bot\//, `/${sent.ui_language}/bot/`);
+      }
     }
+  }
+
+  async function savePrices() {
+    const sent = rows;
+    if (await priceSaver.run(() => api.put("prices", sent.filter((r) => r.name.trim())))) setSavedRows(sent);
+  }
+
+  async function saveFaq() {
+    const sent = faqs;
+    if (await faqSaver.run(() => api.put("faq", sent.filter((r) => r.question.trim() && r.answer.trim())))) setSavedFaqs(sent);
+  }
+
+  async function saveAll() {
+    // Lists first: saving the general form can reload the page into another dashboard language.
+    if (pricesDirty) await savePrices();
+    if (faqDirty) await saveFaq();
+    if (generalDirty) await saveGeneral();
   }
 
   return (
@@ -124,6 +178,7 @@ export function SettingsTab() {
             <Toggle checked={form.ai_enabled} onChange={(v) => set("ai_enabled", v)} label={t.dash.settings.aiEnabled} />
           </div>
         </div>
+        <SaveBar t={t} onSave={saveGeneral} {...general} />
       </Panel>
 
       <Panel title={t.dash.settings.prompt} hint={t.dash.settings.promptHint}>
@@ -162,7 +217,7 @@ export function SettingsTab() {
           ))}
         </div>
         <button type="button" className="btn-secondary btn-sm mt-3" onClick={() => setRows([...rows, { name: "", price: "", duration_minutes: null, description: "" }])}>+ {t.create.addService}</button>
-        <SaveBar t={t} onSave={() => priceSaver.run(() => api.put("prices", rows.filter((r) => r.name.trim())))} {...priceSaver} />
+        <SaveBar t={t} onSave={savePrices} {...priceSaver} />
       </Panel>
 
       <Panel title={t.dash.settings.faq}>
@@ -176,8 +231,17 @@ export function SettingsTab() {
           ))}
         </div>
         <button type="button" className="btn-secondary btn-sm mt-3" onClick={() => setFaqs([...faqs, { question: "", answer: "" }])}>+ {t.dash.settings.addFaq}</button>
-        <SaveBar t={t} onSave={() => faqSaver.run(() => api.put("faq", faqs.filter((r) => r.question.trim() && r.answer.trim())))} {...faqSaver} />
+        <SaveBar t={t} onSave={saveFaq} {...faqSaver} />
       </Panel>
+
+      {dirty && (
+        <div role="status" data-testid="unsaved-bar" className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm shadow-lg">
+          <span>{t.dash.settings.unsaved}</span>
+          <button type="button" className="btn-primary btn-sm ml-auto" onClick={saveAll} disabled={general.saving || priceSaver.saving || faqSaver.saving}>
+            {general.saving || priceSaver.saving || faqSaver.saving ? t.common.saving : t.dash.settings.saveAll}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
