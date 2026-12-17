@@ -119,7 +119,7 @@ export function DialogsTab({ initial }: { initial?: string }) {
         </div>
         <ul className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-3">
           {list.loading && list.data === null && <li className="p-6 text-center text-sm text-muted" role="status">{t.common.loading}</li>}
-          {list.error && <li className="flex items-center justify-between gap-2 p-3 text-sm text-danger" role="alert"><span>{errorText(t, list.error)}</span><button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => list.reload()}>{t.common.retry}</button></li>}
+          {list.error != null && <li className="flex items-center justify-between gap-2 p-3 text-sm text-danger" role="alert"><span>{errorText(t, list.error)}</span><button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => list.reload()}>{t.common.retry}</button></li>}
           {list.data?.length === 0 && !list.loading && !list.error && <li className="p-6 text-center text-sm text-muted">{t.dash.dialogs.empty}</li>}
           {list.data?.map((r) => (
             <li key={r.id}>
