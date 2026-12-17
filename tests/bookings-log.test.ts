@@ -112,7 +112,7 @@ describe("owner booking notification and bookings table", () => {
     expect(expected).toHaveLength(2001);
 
     let cursor: string | null = null;
-    let received: { id: string }[] = [];
+    const received: { id: string }[] = [];
     let pageCount = 0;
     let firstCursor: string | null = null;
     do {
