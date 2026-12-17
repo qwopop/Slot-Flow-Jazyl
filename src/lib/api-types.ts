@@ -2284,6 +2284,9 @@ export interface components {
             [key: string]: unknown;
         };
         /** @description Only the fields that are sent change. */
+        OwnerMessageSendRequest: {
+            text: string;
+        };
         LeadPatch: {
             /** @enum {string} */
             status?: "new" | "in_progress" | "won" | "lost";
@@ -4326,23 +4329,48 @@ export interface operations {
     post_admin_conversations_by_id_send: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["OwnerMessageSendRequest"];
             };
         };
         responses: {
             200: components["responses"]["JsonObject"];
+            400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     post_admin_conversations_by_id_takeover: {
