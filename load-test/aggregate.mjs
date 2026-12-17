@@ -43,17 +43,20 @@ const results = {};
 for (const tier of a.tiers.split(",").map((t) => t.trim()).filter(Boolean)) {
   const acc = createTierAccumulator();
   let found = 0;
+  const truncated = [];
   for (const shard of shardDirs) {
     const file = join(a.dir, shard, `raw-${tier}.csv.gz`);
     if (!existsSync(file)) continue;
     acc.shard(shard);
-    await readShard(acc, file);
+    // A cancelled run leaves the tier that was running cut off mid-write (#354): keep the samples read so far.
+    try { await readShard(acc, file); } catch (e) { truncated.push(`${shard}: ${e instanceof Error ? e.message : e}`); }
     found++;
   }
   if (!found) { results[tier] = { missing: true }; continue; }
   const r = acc.result({ rampSec, holdSec });
   const plan = buildPlan(tier, { rampUpSec: rampSec, holdSec, concurrency: Number(a.concurrency) });
-  results[tier] = { plan: { concurrent: plan.concurrent, targetRps: plan.targetRps, protocolVus: plan.protocolVus }, ...r, cluster: clusterPeaks(monitor, r.holdFrom - rampSec, r.holdTo) };
+  if (truncated.length) console.error(`${tier}: partial, ${truncated.length} shard file(s) cut off (${truncated.join("; ")})`);
+  results[tier] = { partial: truncated.length > 0, plan: { concurrent: plan.concurrent, targetRps: plan.targetRps, protocolVus: plan.protocolVus }, ...r, cluster: clusterPeaks(monitor, r.holdFrom - rampSec, r.holdTo) };
 }
 
 const ms = (v) => (v === null || v === undefined ? "-" : `${Math.round(v).toLocaleString("en-US")}`);
@@ -62,6 +65,6 @@ console.log("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 for (const [tier, r] of Object.entries(results)) {
   if (r.missing) { console.log(`| ${tier} | | | | | | | | | | | | | | | no shard result |`); continue; }
   const c = r.cluster;
-  console.log(`| ${tier} | ${r.plan.concurrent} | ${r.shards} (skew ${r.startSkewSec} s) | ${r.vusPeak} / ${r.vusMax} | ${r.plan.targetRps} | ${r.rpsHold} / ${r.rpsPeak60s} | ${r.requests.toLocaleString("en-US")} | ${ms(r.http.p50)} / ${ms(r.http.p95)} / ${ms(r.http.p99)} | ${r.errorRate} % | ${ms(r.lcp.p75)} / ${ms(r.lcp.p95)} | ${ms(r.fcp.p95)} | ${r.droppedIterations} | ${c.webReplicasPeak} / ${c.workerReplicasPeak} (${c.pendingPodsPeak} pending) | ${c.dbConnectionsPeak} | ${c.dbCpuPeakM} | ${c.prodProbeWorstSec} s, ${c.prodProbeFailures} failed |`);
+  console.log(`| ${tier}${r.partial ? " (partial: run cancelled)" : ""} | ${r.plan.concurrent} | ${r.shards} (skew ${r.startSkewSec} s) | ${r.vusPeak} / ${r.vusMax} | ${r.plan.targetRps} | ${r.rpsHold} / ${r.rpsPeak60s} | ${r.requests.toLocaleString("en-US")} | ${ms(r.http.p50)} / ${ms(r.http.p95)} / ${ms(r.http.p99)} | ${r.errorRate} % | ${ms(r.lcp.p75)} / ${ms(r.lcp.p95)} | ${ms(r.fcp.p95)} | ${r.droppedIterations} | ${c.webReplicasPeak} / ${c.workerReplicasPeak} (${c.pendingPodsPeak} pending) | ${c.dbConnectionsPeak} | ${c.dbCpuPeakM} | ${c.prodProbeWorstSec} s, ${c.prodProbeFailures} failed |`);
 }
 if (a.out) writeFileSync(a.out, JSON.stringify(results, null, 2));
