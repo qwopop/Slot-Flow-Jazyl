@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeSql, sql } from "@/server/db";
 import { handleTelegramWebhook } from "@/server/channels/telegram-service";
 import { createBooking, freeSlots } from "@/server/engine/booking";
@@ -66,6 +66,55 @@ describe("knowledge base (RAG)", () => {
     expect((r2 as { text: string }).text).toMatch(/clarify/);
     const missing = await sql`SELECT question FROM unanswered_questions WHERE project_id = ${project.id}`;
     expect(missing.map((m) => m.question)).toContain("Do you do laser eye surgery?");
+  });
+});
+
+describe("knowledge base with an OpenRouter key in OPENAI_API_KEY", () => {
+  // Built at runtime: a literal OpenRouter-shaped key would trip the secret scan (gitleaks).
+  const OR_KEY = ["sk", "or", "v1", "0".repeat(60) + "b5ef"].join("-");
+  const embedding = (n: number) => ({ data: Array.from({ length: n }, () => ({ embedding: Array.from({ length: 1536 }, (_, i) => (i === 0 ? 1 : 0)) })) });
+  beforeEach(() => {
+    // Production's setup: the OpenRouter key sits in OPENAI_API_KEY and OPENAI_BASE_URL is not set.
+    vi.stubEnv("LLM_PROVIDER", "");
+    vi.stubEnv("OPENAI_API_KEY", OR_KEY);
+    vi.stubEnv("OPENAI_BASE_URL", "");
+    vi.stubEnv("EMBEDDING_MODEL", "");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  async function addText() {
+    const { project } = await makeProject();
+    const [doc] = await sql`INSERT INTO knowledge_documents (project_id, kind, title, raw_text)
+      VALUES (${project.id}, 'text', 'Coffee', 'We roast arabica every Monday and deliver across Almaty.') RETURNING id`;
+    return doc.id as string;
+  }
+
+  it("indexes through OpenRouter with the vendor-prefixed embedding model, not through api.openai.com", async () => {
+    const f = vi.fn(async (_url: string, init: RequestInit) => new Response(JSON.stringify(embedding(JSON.parse(String(init.body)).input.length)), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    const id = await addText();
+    await indexDocument(id);
+    const [d] = await sql`SELECT status, error FROM knowledge_documents WHERE id = ${id}`;
+    expect(d.error).toBeNull();
+    expect(d.status).toBe("ready");
+    expect(String(f.mock.calls[0][0])).toBe("https://openrouter.ai/api/v1/embeddings");
+    expect(JSON.parse(String(f.mock.calls[0][1].body)).model).toBe("openai/text-embedding-3-small");
+    expect(f.mock.calls[0][1].headers).toMatchObject({ Authorization: `Bearer ${OR_KEY}` });
+  });
+
+  it("never shows any part of the key in the error the owner sees", async () => {
+    const masked = `sk-or-v1${"*".repeat(56)}b5ef`;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: { message: `Incorrect API key provided: ${masked}. You can find your API key at https://platform.openai.com/account/api-keys.` } }), { status: 401 })));
+    const id = await addText();
+    await indexDocument(id);
+    const [d] = await sql`SELECT status, error FROM knowledge_documents WHERE id = ${id}`;
+    expect(d.status).toBe("error");
+    expect(d.error).toMatch(/401/);
+    expect(d.error).toContain("[key hidden]");
+    expect(d.error).not.toMatch(/sk-or|b5ef/);
   });
 });
 

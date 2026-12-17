@@ -38,6 +38,9 @@ export const env = {
     return process.env.OPENAI_API_KEY || "";
   },
   get openaiBaseUrl() {
+    // An OpenRouter key (sk-or-...) in OPENAI_API_KEY without OPENAI_BASE_URL used to be sent to api.openai.com, which
+    // rejected every knowledge-base embedding with 401. OpenAI never issues sk-or- keys, so send it to OpenRouter.
+    if (!process.env.OPENAI_BASE_URL && /^sk-or-/.test(process.env.OPENAI_API_KEY || "")) return this.openrouterBaseUrl;
     return (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   },
   /** LLM_PROVIDER=mock forces the offline provider even if keys are present (dev / tests). */
