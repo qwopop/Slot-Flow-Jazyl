@@ -320,7 +320,7 @@ const routes: Record<string, Handler> = {
             FROM messages WHERE conversation_id = ${c.id}
             ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`;
       const hasMore = rows.length > query.message_limit;
-      messages = (hasMore ? rows.slice(0, query.message_limit) : rows).reverse();
+      messages = (hasMore ? rows.slice(0, query.message_limit) : rows).reverse() as unknown as typeof messages;
       const first = messages[0];
       messages_next_cursor = hasMore && first
         ? Buffer.from(JSON.stringify({ projectId: p.id, conversationId: c.id, createdAt: new Date(first.created_at).toISOString(), id: first.id })).toString("base64url")
