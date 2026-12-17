@@ -98,7 +98,7 @@ export function LeadsTab() {
     >
       {!data && !error ? <LoadingLogo label={t.common.loading} size={40} className="py-8" /> : !data && error ? <div className="space-y-2 text-sm" role="alert"><p>{errorText(t, error)}</p><button type="button" className="btn-secondary btn-sm" onClick={() => reloadLeads()}>{t.common.retry}</button></div> : !data?.length ? <p className="text-sm text-muted">{t.dash.leads.empty}</p> : (
         <>
-          {error && <div className="mb-3 flex items-center gap-3 text-sm" role="alert"><span>{errorText(t, error)}</span><button type="button" className="btn-secondary btn-sm" onClick={() => reload()}>{t.common.retry}</button></div>}
+          {error && <div className="mb-3 flex items-center gap-3 text-sm" role="alert"><span>{errorText(t, error)}</span><button type="button" className="btn-secondary btn-sm" onClick={() => reloadLeads()}>{t.common.retry}</button></div>}
           {view === "table" ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
