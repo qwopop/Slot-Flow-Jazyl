@@ -1,0 +1,23 @@
+name: Temporary API type generation
+on:
+  push:
+    branches:
+      - feat/288-strict-dashboard-validation
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run api:types
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-api-types
+          path: src/lib/api-types.ts
+          if-no-files-found: error
