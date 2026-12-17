@@ -405,6 +405,7 @@ paths:
         - { name: days, in: query, required: false, description: "Number of days (default 30)", schema: { type: integer, minimum: 1, maximum: 90, default: 30 } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Analytics" } } } }
+        "400": { $ref: "#/components/responses/InvalidInput" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/api-key:
@@ -461,6 +462,7 @@ paths:
         - { name: cursor, in: query, description: "Opaque cursor returned by the previous page", schema: { type: string, maxLength: 512 } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BookingLogResponse" } } } }
+        "400": { $ref: "#/components/responses/InvalidInput" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/bookings/{id}:
@@ -831,6 +833,7 @@ paths:
         - { name: q, in: query, required: false, schema: { type: string, maxLength: 200 } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ConversationSummary" } } } } }
+        "400": { $ref: "#/components/responses/InvalidInput" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/conversations/{id}:
@@ -1357,6 +1360,7 @@ paths:
             schema: { type: object, additionalProperties: true }
       responses:
         "200": { $ref: "#/components/responses/JsonObject" }
+        "400": { $ref: "#/components/responses/InvalidInput" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/admin/messages/{id}/trace:
@@ -1522,6 +1526,8 @@ components:
     adminBearer: { type: http, scheme: bearer, description: "The bot's secret admin token" }
     adminHeader: { type: apiKey, in: header, name: X-Admin-Token, description: "Same token, alternative header" }
   responses:
+    InvalidInput: { description: "A query parameter or request body failed validation (HTTP 400)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    InvalidJson: { description: "The request body is not valid JSON (HTTP 400)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     JsonObject: { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
     BadRequest: { description: Invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     Unauthorized: { description: Missing or invalid admin token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
