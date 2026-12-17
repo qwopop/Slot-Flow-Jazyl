@@ -129,7 +129,7 @@ function parseConversationQuery(url: URL): ConversationQuery {
   return z.strictObject({
     filter: z.enum(["all", "human", "leads", "unread", "test"]).default("all"),
     q: z.string().trim().max(200).default(""),
-    limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(200)).default(200),
+    limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(200)).default(200),
     cursor: z.string().max(512).optional(),
   }).parse({
     filter: url.searchParams.get("filter") ?? undefined,
@@ -205,7 +205,7 @@ async function listConversations(p: Project, url: URL) {
 
 function parseMessageQuery(url: URL): MessageQuery {
   return z.strictObject({
-    message_limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
+    message_limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
     message_cursor: z.string().max(512).optional(),
   }).parse({
     message_limit: url.searchParams.get("message_limit") ?? undefined,
@@ -250,7 +250,7 @@ async function loadConversationMessages(projectId: string, conversationId: strin
 
 function parseLeadQuery(url: URL): LeadQuery {
   return z.strictObject({
-    limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
+    limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
     cursor: z.string().max(512).optional(),
   }).parse({ limit: url.searchParams.get("limit") ?? undefined, cursor: url.searchParams.get("cursor") ?? undefined });
 }
