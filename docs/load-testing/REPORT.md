@@ -47,7 +47,15 @@ Run [50061518906](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/5006151
 
 ## Root cause: the dev database restarts under load (second distributed run)
 
-Run [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) ran 10K, 25K and 50K with the fixed workflow (#344, PR #347), the same plan as above (4 shards, ramp 300 s, hold 600 s). This time the monitor sampled the dev namespace every minute. Its merge step stopped on the 50K shard files, which the cancel had cut off mid-write; the per-tier merged table needs the re-merge workflow from #354 (PR #355). The minute samples and the k6 warnings below are read from the job logs.
+Run [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) ran 10K, 25K and 50K with the fixed workflow (#344, PR #347), the same plan as above (4 shards, ramp 300 s, hold 600 s). This time the monitor sampled the dev namespace every minute. Its merge step stopped on the 50K shard files, which the cancel had cut off mid-write; the shards were merged again afterwards with `load-test-aggregate.yml` (run [50084448968](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50084448968)):
+
+| Tier | Requests | VUs peak / max | RPS hold / peak 60 s | API p50 / p95 / p99 | Errors | LCP p75 / p95 | Dropped | Web replicas (Pending) | Prod probe worst |
+|---|---|---|---|---|---|---|---|---|---|
+| 10K | 27,386 | 417 / 513 | 35.4 / 56.6 | 193 / 711 / 45,599 ms | **16.45 %** | 1,044 / 1,160 ms | 81 | 3 (0) | 1.65 s |
+| 25K | 68,031 | 910 / 1,282 | 90.6 / 156.7 | 182 / 708 / 60,001 ms | **42.16 %** | 1,004 / 1,128 ms | 269 | 6 (3) | 1.72 s |
+| 50K, partial (cancelled) | 114,806 | 3,184 / 3,296 | 164.5 / 338.6 | 209 / 14,476 / 60,000 ms | **61.85 %** | 1,032 / 1,244 ms | 1,719 | 6 (3) | 15 s, 3 failed |
+
+Errors rise with the tier, and this time **10K fails too** (16.45 %), where the in-cluster 10K of 15 December had none. The minute samples below show why. They and the k6 warnings are read from the job logs.
 
 **Monitor, dev namespace (UTC, 17 December):**
 

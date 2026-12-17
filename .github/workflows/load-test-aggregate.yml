@@ -1,23 +1,24 @@
-name: Load test (re-merge an earlier distributed run)
+name: Load test (merge a finished run)
 
-# Merges the shard artifacts of an earlier "Load test (dev, distributed generator)" run again (#354), for example when
-# that run was cancelled and its own merge step stopped on a shard file cut off mid-write. No cloud access: it only
-# reads the artifacts of the run named below. Started by hand: Actions -> this workflow -> Run workflow.
+# Re-runs the "Merge the shards" step of load-test-external.yml on the artifacts of an earlier run (#55), without
+# touching the cluster. For a run whose report job failed or ran old code, e.g. run 50068725427: it was cancelled in the
+# 50K slot, the cut-short 50K files stopped the old merge, and the 10K and 25K results were never printed.
+# Started by hand only: Actions -> Load test (merge a finished run) -> Run workflow.
 
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Run id of the distributed load run"
+        description: "Run id of a finished 'Load test (dev, distributed generator)' run"
         required: true
       tiers:
-        description: "Tiers to merge (comma-separated)"
-        default: "10K,25K,50K"
+        description: "Tiers that run used (comma-separated)"
+        default: "25K,50K,75K,100K"
       ramp:
-        description: "Ramp-up seconds that run used"
+        description: "Ramp-up seconds per tier that run used"
         default: "300"
       hold:
-        description: "Hold seconds that run used"
+        description: "Hold seconds per tier that run used"
         default: "600"
       concurrency:
         description: "Concurrency that run used"
@@ -25,12 +26,19 @@ on:
 
 permissions:
   contents: read
-  actions: read
+  actions: read # to download the artifacts of the other run
 
 jobs:
   merge:
+    name: Merge the shards of run ${{ inputs.run_id }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Validate inputs
         env:
           RUN_ID: ${{ inputs.run_id }}
@@ -40,13 +48,11 @@ jobs:
           CONC: ${{ inputs.concurrency }}
         run: |
           set -euo pipefail
-          [[ "$RUN_ID" =~ ^[0-9]{5,20}$ ]] || { echo "run_id must be a number"; exit 1; }
-          [[ "$TIERS" =~ ^(1K|5K|10K|25K|50K|75K|100K)(,(1K|5K|10K|25K|50K|75K|100K))*$ ]] || { echo "bad tiers"; exit 1; }
-          [[ "$RAMP" =~ ^[0-9]{1,4}$ && "$HOLD" =~ ^[0-9]{1,4}$ && "$CONC" =~ ^0?\.[0-9]{1,3}$ ]] || { echo "bad ramp, hold or concurrency"; exit 1; }
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+          [[ "$RUN_ID" =~ ^[0-9]{1,20}$ ]] || { echo "run_id must be a number"; exit 1; }
+          [[ "$TIERS" =~ ^(1K|5K|10K|25K|50K|75K|100K)(,(1K|5K|10K|25K|50K|75K|100K))*$ ]] || { echo "tiers must be a comma-separated list of 1K 5K 10K 25K 50K 75K 100K"; exit 1; }
+          [[ "$RAMP" =~ ^[0-9]{1,4}$ && "$HOLD" =~ ^[0-9]{1,4}$ ]] || { echo "ramp and hold must be whole numbers"; exit 1; }
+          [[ "$CONC" =~ ^0?\.[0-9]{1,3}$ ]] || { echo "concurrency must be a fraction such as 0.05"; exit 1; }
+
       - uses: actions/download-artifact@v4
         with:
           pattern: shard-*
@@ -60,7 +66,8 @@ jobs:
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
         continue-on-error: true
-      - name: Merge
+
+      - name: Aggregate
         env:
           TIERS: ${{ inputs.tiers }}
           RAMP: ${{ inputs.ramp }}
@@ -70,7 +77,19 @@ jobs:
           set -euo pipefail
           node load-test/aggregate.mjs --dir results --tiers "$TIERS" --ramp "$RAMP" --hold "$HOLD" --concurrency "$CONC" \
             --monitor monitor/monitor.jsonl --out aggregate.json | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo; echo '```json'; cat aggregate.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cat aggregate.json
+
+      - name: Cluster samples and generator headroom
+        if: always()
+        run: |
+          set +e
+          # the monitor job prints its samples cut to 200 characters; the full lines are here
+          [ -f monitor/monitor.jsonl ] && jq -c '{t: (.ts | strftime("%H:%M")), hpa, db: .dbConnections, pending: .pendingPods, prod, dbCpuM: ([.pods[]? | select(.name | test("-db-[0-9]+$")) | .cpuM] | add), webCpuM: ([.pods[]? | select(.name | test("-web-")) | .cpuM] | add)}' monitor/monitor.jsonl
+          for d in results/*/; do
+            [ -f "$d/runner.txt" ] && awk -v d="$d" '{ if ($2 > m) m = $2; if ($3 > l) l = $3 } END { print d ": runner peak memory " m " MiB, peak load " l }' "$d/runner.txt"
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: aggregate
