@@ -1,6 +1,6 @@
 # Load test report
 
-Issue #55. Status: **in progress.** Two sets of runs. **On the dev cluster (AKS):** 1K, 5K and 10K ran with the plan's ramp 300 s and hold 600 s on 15 December 2026 (section below); the 25K cluster run failed twice on 16-17 December (workflow fix #265, diagnosis #268). **On one local machine:** 1K-25K on 15 December 2026, from the run files in [`runs/2026-12-15-local/`](runs/2026-12-15-local/); [`extract.py`](runs/2026-12-15-local/extract.py) reads them back. Do not read the local rows as cluster capacity: the server, the database and the load generator shared 4 CPUs, and there was no network between them.
+Issue #55. Status: **in progress.** Two sets of runs. **On the dev cluster (AKS):** 1K, 5K and 10K ran with the plan's ramp 300 s and hold 600 s on 15 December 2026 (section below); the 25K cluster run failed four times on 16-17 December and **ends at the generator's memory, not at the application** (section "Where the cluster run ends"). **On one local machine:** 1K-25K on 15 December 2026, from the run files in [`runs/2026-12-15-local/`](runs/2026-12-15-local/); [`extract.py`](runs/2026-12-15-local/extract.py) reads them back. Do not read the local rows as cluster capacity: the server, the database and the load generator shared 4 CPUs, and there was no network between them.
 
 ## Cluster runs on dev (AKS)
 
@@ -11,7 +11,7 @@ Run with `.github/workflows/load-test.yml` from inside the AKS cluster against `
 | 1K | [49622129732](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49622129732) | 52 | 2,062 | 2.1 | 14.8 / 51.8 / 93.4 ms | 0.00 % | 742 / 742 ms | 366 ms | 1 |
 | 5K | [49631269047](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49631269047) | 254 | 10,927 | 11.5 | 13.8 / 55.1 / 99.9 ms | 0.00 % | 917 / 917 ms | 441 ms | 3 |
 | 10K | [49636742112](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49636742112) | 505 | 22,072 | 23.0 | 13.5 / 55.9 / 91.7 ms | 0.00 % | 1,050 / 1,050 ms | 567 ms | 5 |
-| 25K | [49736654882](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49736654882), [49996017511](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49996017511) | | | | | | | | **failed**, see below |
+| 25K | [49736654882](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49736654882), [49996017511](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49996017511), [50005650117](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50005650117), [50008710062](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50008710062) | | | | | | | | **no result**: generator evicted for memory, see below |
 | 50K · 75K · 100K | | | | | | | | | **not run** |
 
 **What the cluster rows show.** From 1K to 10K (10x the load) the API p95 stays at 52-56 ms and p99 under 100 ms, with no failed request. The cluster's p95 is higher than the local one (13-17 ms) because every request crosses the ingress, TLS and the network instead of loopback. The first thing that moves is the browser: LCP p95 rises from 742 ms to 1,050 ms, and the browser's own request p95 from 366 to 567 ms. That is still inside the "good" LCP band (2.5 s). Dropped iterations (1, 3, 5) grow with the tier, which the plan reads as the generator pod (1.5 CPU limit) starting to fall behind, so the 10K row is valid with a caveat.
@@ -19,6 +19,31 @@ Run with `.github/workflows/load-test.yml` from inside the AKS cluster against `
 **Not in these rows:** DB CPU and connections, HPA replica counts and Grafana screenshots of the run windows. They are in Grafana (`obs.slotflow.kz`) for the run times above but were not exported before the deadline.
 
 **25K failures.** Run 49736654882 (16 Dec): the generator was running, but a transient `az aks command invoke` error ("Operation returned an invalid status 'OK'") ended the workflow and the rollback. Fixed by retrying every idempotent cluster call (#265, PR #266). Run 49996017511 (17 Dec): all workflow steps worked, including the rollback, but the generator Job failed about 75 s after it started, before k6 printed any metric. Its log was only in the artifact; #268 prints it in the run log so the cause can be read.
+
+## Where the cluster run ends (25K and above)
+
+Run [50008710062](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50008710062) (17 Dec, generator limit raised to 4 GiB in #283) got through seeding and ran for about 17 minutes. Then the node evicted the generator pod. The workflow's pod diagnostics (#283) printed this event:
+
+> `Evicted pod/slotflow-loadtest-45-8ckbv: The node was low on resource: memory. Threshold quantity: 100Mi, available: 90224Ki. Container k6 was using 3057252Ki, request is 1Gi, has larger consumption of memory.`
+
+Exit code 137, so k6 printed no summary and the run has no usable numbers. We do not report the partial run.
+
+**Why, from what was measured on the cluster (`kubectl top nodes`, 17 Dec):**
+
+| Node (B2s_v2, 2 vCPU, about 5.8 GiB allocatable) | Memory in use | Memory requested by pods | CPU requested |
+|---|---|---|---|
+| vmss000000 | 3,284 MiB (56 %) | 2,518 MiB | 1,442 m (75 %) |
+| vmss000001 | 2,902 MiB (50 %) | 2,582 MiB | 1,520 m (80 %) |
+| vmss000002 | 3,786 MiB (65 %) | 3,476 MiB | 1,790 m (94 %) |
+
+- The generator at 25K (about 1,257 VUs plus Chromium) needs more than 3 GiB. At most 2.5-3.5 GiB is free on any node, and the platform, dev and prod already sit on them. The generator requests 1 GiB but may use 4 GiB, so the scheduler places it and the node then runs out of memory.
+- Raising the memory request to 4 GiB does not help: no node has that much unrequested memory, so the pod would stay Pending.
+- Adding a node is not possible. Azure for Students allows 6 vCPU in swedencentral and the three nodes use all 6 (`docs/infra/finops.md`; the autoscaler reports "max node group size reached").
+- The generator memory grows with the tier (about 2.4 MiB per VU, from 10K at 505 VUs to 25K at 1,257 VUs), so 50K, 75K and 100K need roughly 6, 9 and 12 GiB: more than one of these nodes has.
+
+**Breaking point, stated plainly:** on this cluster the load generator, not the application, ends the run between 10K and 25K. Up to 10K the application showed no error and API p95 stayed at 52-56 ms. We have **no cluster measurement above 10K**, and nothing in this report claims capacity for 25K-100K on the cluster.
+
+**What it would take** (not done, no budget or quota left today): a separate generator machine outside the cluster quota, for example one 16 vCPU VM as `docs/infra/finops.md` estimates, or several generator pods spread over bigger nodes. The single-machine runs below (1K-25K) are the only numbers above 10K, and they are not cluster capacity.
 
 ## How the local runs were made
 
@@ -91,7 +116,7 @@ Column notes:
 ## Still to do (cluster)
 
 - [x] 1K, 5K and 10K on dev with `.github/workflows/load-test.yml`, ramp 300 s and hold 600 s (section "Cluster runs on dev").
-- [ ] 25K, 50K, 75K and 100K on dev (25K failed twice: #265 fixed, #268 diagnosing).
+- [ ] 25K, 50K, 75K and 100K on dev. **Blocked** by generator memory and the 6 vCPU regional quota (section "Where the cluster run ends"); 25K failed four times (#265 and #268 fixed the workflow, #283 added the diagnostics that show the eviction).
 - [ ] Grafana / OpenTelemetry screenshots for each run window (`obs.slotflow.kz`).
 - [ ] Pod replicas from the HPA and node-hours per tier for the cost column (`docs/infra/finops.md`).
 - [x] Before/after for fix 1 in #42 (worker job slots), locally at 25K.

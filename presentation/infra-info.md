@@ -88,7 +88,7 @@ The suite is k6 with weighted personas plus real headless-Chromium users, config
 | 1K | 2,062 | 51.8 ms | 0 % | 742 ms | | AKS dev cluster, through ingress + TLS |
 | 5K | 10,927 | 55.1 ms | 0 % | 917 ms | | AKS dev cluster |
 | 10K | 22,072 | 55.9 ms | 0 % | 1,050 ms | | AKS dev cluster |
-| 25K | **failed twice** | | | | | AKS: workflow retry fix #265; generator log #268 |
+| 25K | **no result** | | | | | AKS: the generator pod was evicted for memory (k6 about 3 GiB; nodes had 2.5-3.5 GiB free; 6 vCPU regional quota, no more nodes). REPORT.md, "Where the cluster run ends" |
 | 50K-100K | **not run** | | | | | |
 
 **Findings so far:** the web and API barely slow down up to 25K, and the database peaked at 22 % of one core. **First bottleneck:** bot reply time, which grows with load because the worker ran jobs in batches, so one slow job held up the rest. **Fixed (#42, PR #236):** the worker refills each job slot as soon as its job ends (`WORKER_CONCURRENCY`, default 8). At 25K, on the same machine and the same input, bot reply p95 fell from 15.95 s to 3.91 s, while HTTP p95 and database load stayed flat. The worker HPA (1-3) is the next lever, for the cluster tiers.

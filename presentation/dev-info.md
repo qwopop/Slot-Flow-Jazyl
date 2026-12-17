@@ -1,6 +1,6 @@
 # SlotFlow: development summary (Part 2)
 
-For grading, not for the 7-minute talk. State on 15 December 2026. Sources: `docs/specs/`, `docs/agents/`, `orchestrator/`, `.agents/skills/`.
+For grading, not for the 7-minute talk. State on 17 December 2026. Sources: `docs/specs/`, `docs/agents/`, `orchestrator/`, `.agents/skills/`.
 
 ## Application architecture
 
@@ -32,7 +32,7 @@ flowchart LR
     S["1. Specs<br/>PRD, ARCHITECTURE,<br/>DATA_MODEL, openapi.yaml, ADRs<br/>(versioned, hash-checked)"] --> H["2. Context harness<br/>CLAUDE.md / AGENTS.md,<br/>exact commands, rules"]
     H --> K["3. Skills<br/>3 custom + 11 from GitHub"]
     K --> G["4. Orchestrator graph<br/>intake -> PM -> eng review -><br/>repro -> dev -> QA -> red-team -><br/>deploy dev -> approval"]
-    G --> QA["5. Automated proof<br/>typecheck, lint, knip, API drift,<br/>i18n, 394 tests, Playwright E2E,<br/>gitleaks, Semgrep, CodeQL, Trivy"]
+    G --> QA["5. Automated proof<br/>typecheck, lint, knip, API drift,<br/>i18n, 459 tests, Playwright E2E,<br/>gitleaks, Semgrep, CodeQL, Trivy"]
     QA --> M["6. Phone + CI/CD<br/>Telegram text/voice -> orchestrator;<br/>merge -> auto-deploy dev.slotflow.kz;<br/>prod behind approval"]
 ```
 
@@ -47,7 +47,7 @@ flowchart LR
    - **Bugs:** a reproducing test must fail first and then pass unchanged.
    - **Red-team node:** probes IDOR, auth, injection, races and rate-limit bypass.
    - **Durable runs:** `state.json` and `trace.jsonl` record timings, tokens and cost per step.
-   - **Tests:** 49 orchestrator tests run against fakes.
+   - **Tests:** 65 orchestrator tests run against fakes.
 5. **Quality gates** ([`QUALITY_GATES.md`](../docs/infra/QUALITY_GATES.md)): no `any`, a complexity ceiling, dead-code detection, secret scanning on the full history, SAST and image CVEs. **Evals:** 20 golden cases in en, ru and kk; a reply may not contain a number that is not in the business data ([`EVALS.md`](../docs/agents/EVALS.md)).
 6. **Phone and CI/CD:** a private Telegram bot accepts text or voice (speech-to-text), runs the graph and reports each stage, the PR, the checks and the cost back to the phone. Every merge to `main` builds, scans and deploys `dev.slotflow.kz`, and a failed rollout rolls back. Production needs a manual start and approval.
 
@@ -82,6 +82,12 @@ Four real runs with headless Claude Code agents and the full QA gate (typecheck,
 | run-mxr8i7zc-e55e55 | #274 help text on analytics tiles | same | escalated after two rewrites | $1.65 |
 
 **$/feature: $8.30** (total spend / shipped). The QA loop retried three times with the exact failure each time and then passed, and no run exceeded its $4 cap.
+
+## Not done as of 17 December, 14:30
+
+- **Phone-to-dev (#62):** no phone-triggered run exists yet, so there is no chat screenshot, `phone-triggered` issue or merged PR to show. The bot and its tests are in the repository (#157); a live run needs the team's Telegram bot token.
+- **Production phone alert and On-Call packet (#52):** the alert rules exist; delivery to a phone is not wired in the cluster.
+- **Cluster load above 10K (#55):** the generator is evicted for memory at 25K and the regional quota allows no more nodes (see `docs/load-testing/REPORT.md`, "Where the cluster run ends").
 
 ## Evidence still to add
 
