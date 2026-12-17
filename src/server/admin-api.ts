@@ -66,14 +66,14 @@ const projectPatch = z
     tone: z.string().max(200),
     night_behavior: z.string().max(2000),
     working_hours: hoursSchema,
-    booking: z.object({ enabled: z.boolean(), slot_minutes: z.number().int().min(10).max(480), days_ahead: z.number().int().min(1).max(60) }),
-    followups: z.object({
+    booking: z.strictObject({ enabled: z.boolean(), slot_minutes: z.number().int().min(10).max(480), days_ahead: z.number().int().min(1).max(60) }),
+    followups: z.strictObject({
       enabled: z.boolean(),
       delays_minutes: z.array(z.number().int().min(30).max(43200)).max(5),
       quiet_start: hhmm,
       quiet_end: hhmm,
     }),
-    handoff: z.object({ keywords: z.array(z.string().trim().max(60)).max(30), on_unknown: z.boolean(), on_complaint: z.boolean() }),
+    handoff: z.strictObject({ keywords: z.array(z.string().trim().max(60)).max(30), on_unknown: z.boolean(), on_complaint: z.boolean() }),
     status: z.enum(["active", "paused"]),
     ai_enabled: z.boolean(),
   })
@@ -114,6 +114,179 @@ async function leadExport(p: Project) {
     testWord: { ru: "тест", kk: "тест", en: "test" }[loc],
     tz: p.timezone || "Asia/Almaty",
   };
+}
+
+
+type ConversationFilter = "all" | "human" | "leads" | "unread" | "test";
+type ConversationQuery = { filter: ConversationFilter; q: string; limit: number; cursor?: string };
+type ConversationCursor = { lastMessageAt: string | null; id: string };
+type MessageQuery = { message_limit: number; message_cursor?: string };
+type MessageCursor = { createdAt: string; id: string };
+type LeadQuery = { limit: number; cursor?: string };
+type LeadCursor = { createdAt: string; id: string };
+
+function parseConversationQuery(url: URL): ConversationQuery {
+  return z.strictObject({
+    filter: z.enum(["all", "human", "leads", "unread", "test"]).default("all"),
+    q: z.string().trim().max(200).default(""),
+    limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(200)).default(200),
+    cursor: z.string().max(512).optional(),
+  }).parse({
+    filter: url.searchParams.get("filter") ?? undefined,
+    q: url.searchParams.get("q") ?? undefined,
+    limit: url.searchParams.get("limit") ?? undefined,
+    cursor: url.searchParams.get("cursor") ?? undefined,
+  });
+}
+
+function decodeConversationCursor(cursor: string, projectId: string, filter: ConversationFilter, q: string): ConversationCursor {
+  try {
+    const decoded = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (decoded.projectId !== projectId || decoded.resource !== "conversations" || decoded.filter !== filter || decoded.q !== q ||
+        !(decoded.lastMessageAt === null || (typeof decoded.lastMessageAt === "string" && Number.isFinite(Date.parse(decoded.lastMessageAt)))) ||
+        typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
+    return { lastMessageAt: decoded.lastMessageAt, id: decoded.id };
+  } catch {
+    throw new HttpError(400, "invalid_cursor");
+  }
+}
+
+function conversationFilterClause(filter: ConversationFilter) {
+  if (filter === "human") return sql`AND c.needs_human`;
+  if (filter === "leads") return sql`AND c.has_lead`;
+  if (filter === "unread") return sql`AND c.unread_count > 0`;
+  if (filter === "test") return sql`AND c.is_test`;
+  return sql`AND NOT c.is_test`;
+}
+
+function conversationSearchClause(q: string) {
+  return q
+    ? sql`AND (cu.name ILIKE ${"%" + q + "%"} OR cu.phone ILIKE ${"%" + q + "%"} OR cu.username ILIKE ${"%" + q + "%"})`
+    : sql``;
+}
+
+async function queryConversations(p: Project, query: ConversationQuery, before: ConversationCursor | null, limit: number) {
+  const cursorClause = !before
+    ? sql``
+    : before.lastMessageAt === null
+      ? sql`AND c.last_message_at IS NULL AND c.id < ${before.id}::uuid`
+      : sql`AND (c.last_message_at < ${before.lastMessageAt}::timestamptz OR c.last_message_at IS NULL OR (c.last_message_at = ${before.lastMessageAt}::timestamptz AND c.id < ${before.id}::uuid))`;
+  return sql`
+    SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, to_char(c.last_message_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_last_message_at, c.language,
+      cu.name, cu.username, cu.phone, cu.external_id,
+      (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
+    FROM conversations c JOIN customers cu ON cu.id = c.customer_id
+    WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
+      ${cursorClause}
+      ${conversationFilterClause(query.filter)}
+      ${conversationSearchClause(query.q)}
+    ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC LIMIT ${limit}`;
+}
+
+function pageConversations<T extends { id: string; cursor_last_message_at: string | null }>(rows: T[], p: Project, query: ConversationQuery) {
+  const hasMore = rows.length > query.limit;
+  const items = hasMore ? rows.slice(0, query.limit) : rows;
+  const last = items[items.length - 1];
+  const next_cursor = hasMore && last
+    ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "conversations", filter: query.filter, q: query.q, lastMessageAt: last.cursor_last_message_at ?? null, id: last.id })).toString("base64url")
+    : null;
+  const publicItems = items.map((item) => Object.fromEntries(Object.entries(item).filter(([key]) => key !== "cursor_last_message_at")));
+  return { items: publicItems, next_cursor };
+}
+
+async function listConversations(p: Project, url: URL) {
+  const query = parseConversationQuery(url);
+  const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
+  const before = query.cursor ? decodeConversationCursor(query.cursor, p.id, query.filter, query.q) : null;
+  const rows = await queryConversations(p, query, before, paginated ? query.limit + 1 : 200);
+  return paginated
+    ? pageConversations(rows as unknown as Array<Record<string, unknown> & { id: string; cursor_last_message_at: string | null }>, p, query)
+    : rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "cursor_last_message_at")));
+}
+
+function parseMessageQuery(url: URL): MessageQuery {
+  return z.strictObject({
+    message_limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
+    message_cursor: z.string().max(512).optional(),
+  }).parse({
+    message_limit: url.searchParams.get("message_limit") ?? undefined,
+    message_cursor: url.searchParams.get("message_cursor") ?? undefined,
+  });
+}
+
+function decodeMessageCursor(cursor: string, projectId: string, conversationId: string): MessageCursor {
+  try {
+    const decoded = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (!decoded || decoded.projectId !== projectId || decoded.conversationId !== conversationId ||
+        typeof decoded.createdAt !== "string" || !Number.isFinite(Date.parse(decoded.createdAt)) ||
+        typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
+    return { createdAt: decoded.createdAt, id: decoded.id };
+  } catch {
+    throw new HttpError(400, "invalid_cursor");
+  }
+}
+
+async function loadConversationMessages(projectId: string, conversationId: string, query: MessageQuery, paginated: boolean) {
+  if (!paginated) {
+    const messages = await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
+      FROM messages WHERE conversation_id = ${conversationId} ORDER BY created_at LIMIT 500`;
+    return { messages, messages_next_cursor: null as string | null };
+  }
+  const before = query.message_cursor ? decodeMessageCursor(query.message_cursor, projectId, conversationId) : null;
+  const rows = before
+    ? await sql`SELECT id, direction, sender, type, content, is_followup, created_at, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at, (trace IS NOT NULL) AS has_trace
+        FROM messages WHERE conversation_id = ${conversationId} AND (created_at, id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
+        ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`
+    : await sql`SELECT id, direction, sender, type, content, is_followup, created_at, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at, (trace IS NOT NULL) AS has_trace
+        FROM messages WHERE conversation_id = ${conversationId}
+        ORDER BY created_at DESC, id DESC LIMIT ${query.message_limit + 1}`;
+  const hasMore = rows.length > query.message_limit;
+  const messages = (hasMore ? rows.slice(0, query.message_limit) : rows).reverse();
+  const first = messages[0];
+  const messages_next_cursor = hasMore && first
+    ? Buffer.from(JSON.stringify({ projectId, conversationId, createdAt: first.cursor_created_at, id: first.id })).toString("base64url")
+    : null;
+  const publicMessages = messages.map((message) => Object.fromEntries(Object.entries(message).filter(([key]) => key !== "cursor_created_at")));
+  return { messages: publicMessages, messages_next_cursor };
+}
+
+function parseLeadQuery(url: URL): LeadQuery {
+  return z.strictObject({
+    limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(500)).default(500),
+    cursor: z.string().max(512).optional(),
+  }).parse({ limit: url.searchParams.get("limit") ?? undefined, cursor: url.searchParams.get("cursor") ?? undefined });
+}
+
+function decodeLeadCursor(cursor: string, projectId: string): LeadCursor {
+  try {
+    const decoded = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (decoded.projectId !== projectId || decoded.resource !== "leads" || typeof decoded.createdAt !== "string" ||
+        !Number.isFinite(Date.parse(decoded.createdAt)) || typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
+    return { createdAt: decoded.createdAt, id: decoded.id };
+  } catch {
+    throw new HttpError(400, "invalid_cursor");
+  }
+}
+
+async function listLeads(p: Project, url: URL) {
+  const query = parseLeadQuery(url);
+  const paginated = url.searchParams.has("limit") || url.searchParams.has("cursor");
+  const before = query.cursor ? decodeLeadCursor(query.cursor, p.id) : null;
+  const rows = before
+    ? await sql`SELECT l.*, to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
+        WHERE l.project_id = ${p.id} AND (l.created_at, l.id) < (${before.createdAt}::timestamptz, ${before.id}::uuid)
+        ORDER BY l.created_at DESC, l.id DESC LIMIT ${query.limit + 1}`
+    : await sql`SELECT l.*, to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id
+        WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC, l.id DESC LIMIT ${paginated ? query.limit + 1 : 1000}`;
+  if (!paginated) return rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "cursor_created_at")));
+  const hasMore = rows.length > query.limit;
+  const items = hasMore ? rows.slice(0, query.limit) : rows;
+  const last = items[items.length - 1];
+  const next_cursor = hasMore && last
+    ? Buffer.from(JSON.stringify({ projectId: p.id, resource: "leads", createdAt: last.cursor_created_at, id: last.id })).toString("base64url")
+    : null;
+  const publicItems = items.map((item) => Object.fromEntries(Object.entries(item).filter(([key]) => key !== "cursor_created_at")));
+  return { items: publicItems, next_cursor };
 }
 
 const routes: Record<string, Handler> = {
@@ -162,7 +335,7 @@ const routes: Record<string, Handler> = {
   "PUT prices": async ({ req, p }) => {
     const items = await body(
       req,
-      z.array(z.object({ name: z.string().trim().min(1).max(300), price: z.string().max(100).default(""), duration_minutes: z.number().int().min(0).max(1440).nullable().optional(), description: z.string().max(1000).default(""), category: z.string().max(100).default("") })).max(500),
+      z.array(z.strictObject({ name: z.string().trim().min(1).max(300), price: z.string().max(100).default(""), duration_minutes: z.number().int().min(0).max(1440).nullable().optional(), description: z.string().max(1000).default(""), category: z.string().max(100).default("") })).max(500),
     );
     await sql.begin(async (tx) => {
       await tx`DELETE FROM price_items WHERE project_id = ${p.id}`;
@@ -175,7 +348,7 @@ const routes: Record<string, Handler> = {
   },
   "GET faq": async ({ p }) => sql`SELECT id, question, answer FROM faq_items WHERE project_id = ${p.id} ORDER BY sort`,
   "PUT faq": async ({ req, p }) => {
-    const items = await body(req, z.array(z.object({ question: z.string().trim().min(1).max(500), answer: z.string().trim().min(1).max(3000) })).max(200));
+    const items = await body(req, z.array(z.strictObject({ question: z.string().trim().min(1).max(500), answer: z.string().trim().min(1).max(3000) })).max(200));
     await sql.begin(async (tx) => {
       await tx`DELETE FROM faq_items WHERE project_id = ${p.id}`;
       for (const [i, it] of items.entries()) await tx`INSERT INTO faq_items (project_id, question, answer, sort) VALUES (${p.id}, ${it.question}, ${it.answer}, ${i})`;
@@ -205,7 +378,7 @@ const routes: Record<string, Handler> = {
       }
       [doc] = await sql`INSERT INTO knowledge_documents (project_id, kind, title, source, raw_text) VALUES (${p.id}, 'file', ${file.name.slice(0, 200)}, ${file.name}, ${text.slice(0, 2_000_000)}) RETURNING id`;
     } else {
-      const data = await body(req, z.union([z.object({ url: z.string().url().max(2000) }), z.object({ title: z.string().trim().min(1).max(200), text: z.string().min(1).max(500_000) })]));
+      const data = await body(req, z.union([z.strictObject({ url: z.string().url().max(2000) }), z.strictObject({ title: z.string().trim().min(1).max(200), text: z.string().min(1).max(500_000) })]));
       if ("url" in data) {
         try {
           await assertPublicUrl(data.url);
@@ -231,32 +404,22 @@ const routes: Record<string, Handler> = {
   },
 
   // ---------- dialogs ----------
-  "GET conversations": async ({ p, url }) => {
-    const filter = url.searchParams.get("filter") || "all";
-    const q = (url.searchParams.get("q") || "").trim();
-    const rows = await sql`
-      SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
-        cu.name, cu.username, cu.phone, cu.external_id,
-        (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_text
-      FROM conversations c JOIN customers cu ON cu.id = c.customer_id
-      WHERE c.project_id = ${p.id} AND c.channel <> 'demo'
-        ${filter === "human" ? sql`AND c.needs_human` : filter === "leads" ? sql`AND c.has_lead` : filter === "unread" ? sql`AND c.unread_count > 0` : filter === "test" ? sql`AND c.is_test` : sql`AND NOT c.is_test`}
-        ${q ? sql`AND (cu.name ILIKE ${"%" + q + "%"} OR cu.phone ILIKE ${"%" + q + "%"} OR cu.username ILIKE ${"%" + q + "%"})` : sql``}
-      ORDER BY c.last_message_at DESC LIMIT 200`;
-    return rows;
-  },
-  "GET conversations/:id": async ({ p, params }) => {
+  "GET conversations": async ({ p, url }) => listConversations(p, url),
+  "GET conversations/:id": async ({ p, params, url }) => {
+    const query = parseMessageQuery(url);
     const [c] = await sql`SELECT c.*, cu.name, cu.username, cu.phone, cu.external_id, cu.tags FROM conversations c JOIN customers cu ON cu.id = c.customer_id
       WHERE c.id = ${params[0]} AND c.project_id = ${p.id}`;
     if (!c) throw new HttpError(404, "not_found");
-    const messages = await sql`SELECT id, direction, sender, type, content, is_followup, created_at, (trace IS NOT NULL) AS has_trace
-      FROM messages WHERE conversation_id = ${c.id} ORDER BY created_at LIMIT 500`;
+    const paginated = url.searchParams.has("message_limit") || url.searchParams.has("message_cursor");
+    const { messages, messages_next_cursor } = await loadConversationMessages(p.id, c.id, query, paginated);
     const leads = await sql`SELECT id, name, phone, request, status, created_at FROM leads WHERE conversation_id = ${c.id} ORDER BY created_at DESC`;
     const bookings = await sql`SELECT id, service, starts_at, status FROM bookings WHERE conversation_id = ${c.id} ORDER BY starts_at DESC`;
     const followups = await sql`SELECT id, step, run_at, status FROM followup_jobs WHERE conversation_id = ${c.id} AND status = 'scheduled'`;
     await sql`UPDATE conversations SET unread_count = 0 WHERE id = ${c.id}`;
     delete c.reply_lock_until;
-    return { conversation: c, messages, leads, bookings, followups };
+    return paginated
+      ? { conversation: c, messages, messages_next_cursor, leads, bookings, followups }
+      : { conversation: c, messages, leads, bookings, followups };
   },
   "POST conversations/:id/takeover": async ({ p, params }) => {
     const mine = await sql`UPDATE conversations SET mode = 'human', needs_human = false WHERE id = ${params[0]} AND project_id = ${p.id} RETURNING id`;
@@ -269,7 +432,7 @@ const routes: Record<string, Handler> = {
     return { ok: true };
   },
   "POST conversations/:id/send": async ({ req, p, params }) => {
-    const { text } = await body(req, z.object({ text: z.string().trim().min(1).max(4000) }));
+    const { text } = await body(req, z.strictObject({ text: z.string().trim().min(1).max(4000) }));
     const [c] = await sql`SELECT c.*, cu.external_id FROM conversations c JOIN customers cu ON cu.id = c.customer_id WHERE c.id = ${params[0]} AND c.project_id = ${p.id}`;
     if (!c) throw new HttpError(404, "not_found");
     const ch = c.channel_id ? await getChannel(c.channel_id) : null;
@@ -295,17 +458,16 @@ const routes: Record<string, Handler> = {
   },
 
   // ---------- leads ----------
-  "GET leads": async ({ p }) =>
-    sql`SELECT l.*, c.channel, c.is_test FROM leads l LEFT JOIN conversations c ON c.id = l.conversation_id WHERE l.project_id = ${p.id} ORDER BY l.created_at DESC LIMIT 1000`,
+  "GET leads": async ({ p, url }) => listLeads(p, url),
   "PATCH leads/:id": async ({ req, p, params }) => {
     const data = await body(
       req,
-      z.object({
+      z.strictObject({
         status: z.enum(["new", "in_progress", "won", "lost"]).optional(),
         name: z.string().trim().max(120).optional(),
         phone: z.string().trim().max(40).optional(),
         request: z.string().trim().max(1000).optional(),
-      }),
+      }).refine((data) => Object.keys(data).length > 0, "at least one field is required"),
     );
     const [lead] = await sql`SELECT id, customer_id FROM leads WHERE id = ${params[0]} AND project_id = ${p.id}`;
     if (!lead) throw new HttpError(404, "not_found");
@@ -361,12 +523,36 @@ const routes: Record<string, Handler> = {
     const slots = p.booking?.enabled ? await freeSlots(p, { days: 7, limit: 40 }) : [];
     return { bookings, slots, ical_url: p.calendar_feed_token ? `${env.appUrl}/api/ical/${p.calendar_feed_token}` : null };
   },
-  /** The bookings table: every booking with the customer's channel, newest first. */
-  "GET bookings/log": async ({ p }) => {
-    const rows = await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
-      FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
-      WHERE b.project_id = ${p.id} ORDER BY b.starts_at DESC LIMIT 2000`;
-    return { bookings: rows, timezone: p.timezone };
+  /** The bookings table: stable keyset pagination; the first page remains compatible with existing clients. */
+  "GET bookings/log": async ({ p, url }) => {
+    const params = z.strictObject({
+      limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(2000)).default(2000),
+      cursor: z.string().max(512).optional(),
+    }).parse({ limit: url.searchParams.get("limit") ?? undefined, cursor: url.searchParams.get("cursor") ?? undefined });
+    let before: { startsAt: string; id: string } | null = null;
+    if (params.cursor) {
+      try {
+        const decoded = JSON.parse(Buffer.from(params.cursor, "base64url").toString("utf8"));
+        if (!decoded || decoded.projectId !== p.id || typeof decoded.startsAt !== "string" || !Number.isFinite(Date.parse(decoded.startsAt)) || typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
+        before = { startsAt: decoded.startsAt, id: decoded.id };
+      } catch {
+        throw new HttpError(400, "invalid_cursor");
+      }
+    }
+    const rows = before
+      ? await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, to_char(b.starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
+          FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
+          WHERE b.project_id = ${p.id} AND (b.starts_at, b.id) < (${before.startsAt}::timestamptz, ${before.id}::uuid)
+          ORDER BY b.starts_at DESC, b.id DESC LIMIT ${params.limit + 1}`
+      : await sql`SELECT b.id, b.service, b.customer_name, b.phone, b.starts_at, to_char(b.starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_starts_at, b.ends_at, b.status, b.created_at, b.conversation_id, c.channel, c.username
+          FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
+          WHERE b.project_id = ${p.id} ORDER BY b.starts_at DESC, b.id DESC LIMIT ${params.limit + 1}`;
+    const hasMore = rows.length > params.limit;
+    const bookings = hasMore ? rows.slice(0, params.limit) : rows;
+    const last = bookings[bookings.length - 1];
+    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ projectId: p.id, startsAt: last.cursor_starts_at, id: last.id })).toString("base64url") : null;
+    const publicBookings = bookings.map((booking) => Object.fromEntries(Object.entries(booking).filter(([key]) => key !== "cursor_starts_at")));
+    return { bookings: publicBookings, timezone: p.timezone, next_cursor };
   },
   /** Excel file, one row per booking: real dates in the project's time zone, status and channel in words. */
   "GET bookings/export": async ({ p }) => {
@@ -391,7 +577,7 @@ const routes: Record<string, Handler> = {
     return new Response(data as BodyInit, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="bookings.xlsx"` } });
   },
   "PATCH bookings/:id": async ({ req, p, params }) => {
-    const data = await body(req, z.object({ status: z.enum(["confirmed", "cancelled"]) }));
+    const data = await body(req, z.strictObject({ status: z.enum(["confirmed", "cancelled"]) }));
     await sql`UPDATE bookings SET status = ${data.status} WHERE id = ${params[0]} AND project_id = ${p.id}`;
     return { ok: true };
   },
@@ -400,18 +586,18 @@ const routes: Record<string, Handler> = {
   "POST testchat": async ({ req, p }) => {
     const rl = await rateLimit(`testchat:${p.id}`, 30, 60);
     if (!rl.ok) throw new HttpError(429, "rate_limited");
-    const { session, text } = await body(req, z.object({ session: z.string().regex(/^[a-zA-Z0-9_-]{4,64}$/), text: z.string().trim().min(1).max(4000) }));
+    const { session, text } = await body(req, z.strictObject({ session: z.string().regex(/^[a-zA-Z0-9_-]{4,64}$/), text: z.string().trim().min(1).max(4000) }));
     return testChatSend(p, session, text);
   },
   "POST testchat/reset": async ({ req, p }) => {
-    const { session } = await body(req, z.object({ session: z.string().regex(/^[a-zA-Z0-9_-]{4,64}$/) }));
+    const { session } = await body(req, z.strictObject({ session: z.string().regex(/^[a-zA-Z0-9_-]{4,64}$/) }));
     await testChatReset(p, session);
     return { ok: true };
   },
 
   // ---------- channels ----------
   "POST channels/telegram": async ({ req, p }) => {
-    const { token } = await body(req, z.object({ token: z.string().trim().min(10).max(200) }));
+    const { token } = await body(req, z.strictObject({ token: z.string().trim().min(10).max(200) }));
     return connectTelegram(p.id, token);
   },
   "DELETE channels/telegram": async ({ p }) => {
@@ -469,10 +655,13 @@ const routes: Record<string, Handler> = {
   },
 
   // ---------- analytics & usage ----------
-  "GET analytics": async ({ p, url }) => projectAnalytics(p, Math.min(90, Math.max(1, Number(url.searchParams.get("days")) || 30))),
+  "GET analytics": async ({ p, url }) => {
+    const days = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(90)).default(30).parse(url.searchParams.get("days") ?? undefined);
+    return projectAnalytics(p, days);
+  },
   "GET usage": async ({ p }) => ({ today: await usageToday(p), history: await usageHistory(p, 30), byConversation: await usageByConversation(p, 7), has_own_api_key: !!p.own_api_key_enc }),
   "PUT api-key": async ({ req, p }) => {
-    const { key } = await body(req, z.object({ key: z.string().trim().regex(/^sk-[A-Za-z0-9_\-]{20,300}$/, "invalid key format") }));
+    const { key } = await body(req, z.strictObject({ key: z.string().trim().regex(/^sk-[A-Za-z0-9_\-]{20,300}$/, "invalid key format") }));
     await sql`UPDATE projects SET own_api_key_enc = ${encrypt(key)} WHERE id = ${p.id}`;
     await audit(p.id, "owner", "api_key.set");
     return { ok: true };
@@ -494,7 +683,7 @@ const routes: Record<string, Handler> = {
   "GET unanswered": async ({ p }) =>
     sql`SELECT id, question, resolved, created_at, conversation_id FROM unanswered_questions WHERE project_id = ${p.id} ORDER BY resolved, created_at DESC LIMIT 300`,
   "PATCH unanswered/:id": async ({ req, p, params }) => {
-    const { resolved } = await body(req, z.object({ resolved: z.boolean() }));
+    const { resolved } = await body(req, z.strictObject({ resolved: z.boolean() }));
     await sql`UPDATE unanswered_questions SET resolved = ${resolved} WHERE id = ${params[0]} AND project_id = ${p.id}`;
     return { ok: true };
   },
@@ -509,7 +698,7 @@ const routes: Record<string, Handler> = {
   }),
   "GET integrations/airtable": async ({ p }) => airtableInfo(p.id),
   "POST integrations/airtable": async ({ req, p }) =>
-    connectAirtable(p.id, await body(req, z.object({ baseId: z.string().trim().max(30), table: z.string().trim().min(1).max(100), token: z.string().trim().min(20).max(300).regex(/^\S+$/) }))),
+    connectAirtable(p.id, await body(req, z.strictObject({ baseId: z.string().trim().max(30), table: z.string().trim().min(1).max(100), token: z.string().trim().min(20).max(300).regex(/^\S+$/) }))),
   "POST integrations/airtable/check": async ({ p }) => checkAirtable(p.id),
   "POST integrations/airtable/resync": async ({ p }) => resyncAirtable(p.id),
   "DELETE integrations/airtable": async ({ p }) => {
@@ -518,7 +707,7 @@ const routes: Record<string, Handler> = {
   },
   "GET integrations/google-sheets": async ({ p }) => sheetsInfo(p.id),
   "POST integrations/google-sheets": async ({ p }) => startSheets(p.id),
-  "POST integrations/google-sheets/connect": async ({ req, p }) => connectSheets(p.id, (await body(req, z.object({ url: z.string().trim().max(500) }))).url),
+  "POST integrations/google-sheets/connect": async ({ req, p }) => connectSheets(p.id, (await body(req, z.strictObject({ url: z.string().trim().max(500) }))).url),
   "POST integrations/google-sheets/check": async ({ p }) => checkSheets(p.id),
   "POST integrations/google-sheets/resync": async ({ p }) => resyncSheets(p.id),
   "DELETE integrations/google-sheets": async ({ p }) => {
@@ -527,12 +716,12 @@ const routes: Record<string, Handler> = {
   },
   "GET integrations/bitrix24": async ({ p }) => bitrixInfo(p.id),
   "POST integrations/bitrix24/connect": async ({ req, p }) => {
-    const b = await body(req, z.object({ webhook: z.string().trim().max(300), entity: z.enum(["lead", "deal"]).default("lead") }));
+    const b = await body(req, z.strictObject({ webhook: z.string().trim().max(300), entity: z.enum(["lead", "deal"]).default("lead") }));
     return connectBitrix(p.id, b.webhook, b.entity);
   },
   "PUT integrations/bitrix24": async ({ req, p }) => {
     const s = z.string().max(100).nullable().optional();
-    const b = await body(req, z.object({ entity: z.enum(["lead", "deal"]), pipeline_id: z.string().max(20), status_map: z.object({ new: s, in_progress: s, won: s, lost: s }) }));
+    const b = await body(req, z.strictObject({ entity: z.enum(["lead", "deal"]), pipeline_id: z.string().max(20), status_map: z.strictObject({ new: s, in_progress: s, won: s, lost: s }) }));
     return saveBitrixSettings(p.id, b);
   },
   "POST integrations/bitrix24/check": async ({ p }) => checkBitrix(p.id),
@@ -543,12 +732,12 @@ const routes: Record<string, Handler> = {
   },
   "GET integrations/amocrm": async ({ p }) => amoInfo(p.id),
   "POST integrations/amocrm/connect": async ({ req, p }) => {
-    const b = await body(req, z.object({ url: z.string().trim().max(200), token: z.string().trim().max(4000) }));
+    const b = await body(req, z.strictObject({ url: z.string().trim().max(200), token: z.string().trim().max(4000) }));
     return connectAmo(p.id, b.url, b.token);
   },
   "PUT integrations/amocrm": async ({ req, p }) => {
     const nullable = z.number().int().positive().nullable().optional();
-    const b = await body(req, z.object({ pipeline_id: z.number().int().positive(), status_map: z.object({ new: nullable, in_progress: nullable, won: nullable, lost: nullable }) }));
+    const b = await body(req, z.strictObject({ pipeline_id: z.number().int().positive(), status_map: z.strictObject({ new: nullable, in_progress: nullable, won: nullable, lost: nullable }) }));
     return saveAmoSettings(p.id, b);
   },
   "POST integrations/amocrm/check": async ({ p }) => checkAmo(p.id),
@@ -558,7 +747,7 @@ const routes: Record<string, Handler> = {
     return { enabled: false };
   },
   "POST integrations/tools": async ({ req, p }) => {
-    const t = await body(req, z.object({ name: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), description: z.string().trim().min(5).max(500), url: z.string().url().max(1000), method: z.enum(["GET", "POST"]), secret: z.string().max(200).optional() }));
+    const t = await body(req, z.strictObject({ name: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), description: z.string().trim().min(5).max(500), url: z.string().url().max(1000), method: z.enum(["GET", "POST"]), secret: z.string().max(200).optional() }));
     try {
       await assertPublicUrl(t.url);
     } catch {
@@ -573,7 +762,7 @@ const routes: Record<string, Handler> = {
     return { ok: true };
   },
   "POST integrations/webhooks": async ({ req, p }) => {
-    const w = await body(req, z.object({ url: z.string().url().max(1000), events: z.array(z.enum(["lead.created", "booking.created", "handoff.requested"])).min(1) }));
+    const w = await body(req, z.strictObject({ url: z.string().url().max(1000), events: z.array(z.enum(["lead.created", "booking.created", "handoff.requested"])).min(1) }));
     try {
       await assertPublicUrl(w.url);
     } catch {
