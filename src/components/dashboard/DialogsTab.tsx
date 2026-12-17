@@ -36,13 +36,19 @@ export function DialogsTab({ initial }: { initial?: string }) {
   const { api, t, locale, reload: reloadInfo } = useDash();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const [selected, setSelected] = useState<string | null>(initial || null);
-  const list = useLoad<ConvRow[]>(`conversations?filter=${filter}&q=${encodeURIComponent(q)}`, []);
+  const list = useLoad<ConvRow[]>(`conversations?filter=${filter}&q=${encodeURIComponent(debouncedQ)}`, []);
   const detail = useLoad<ConvDetail>(selected ? `conversations/${selected}` : null, []);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [trace, setTrace] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedQ(q), 300);
+    return () => window.clearTimeout(timeout);
+  }, [q]);
 
   // Live-ish updates: poll every 5 s.
   useEffect(() => {
@@ -53,7 +59,7 @@ export function DialogsTab({ initial }: { initial?: string }) {
     }, 5000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, filter, q]);
+  }, [selected, filter, debouncedQ]);
 
   async function action(kind: "takeover" | "return") {
     if (!selected) return;
@@ -112,7 +118,9 @@ export function DialogsTab({ initial }: { initial?: string }) {
           </div>
         </div>
         <ul className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-3">
-          {list.data?.length === 0 && <li className="p-6 text-center text-sm text-muted">{t.dash.dialogs.empty}</li>}
+          {list.loading && list.data === null && <li className="p-6 text-center text-sm text-muted" role="status">{t.common.loading}</li>}
+          {list.error && <li className="flex items-center justify-between gap-2 p-3 text-sm text-danger" role="alert"><span>{errorText(t, list.error)}</span><button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => list.reload()}>{t.common.retry}</button></li>}
+          {list.data?.length === 0 && !list.loading && !list.error && <li className="p-6 text-center text-sm text-muted">{t.dash.dialogs.empty}</li>}
           {list.data?.map((r) => (
             <li key={r.id}>
               <button type="button" onClick={() => setSelected(r.id)} aria-current={selected === r.id ? "true" : undefined} className={`flex w-full items-start gap-3 rounded-2xl p-3 text-left transition-colors ${selected === r.id ? "bg-brand-soft" : "hover:bg-slate-50"}`}>
