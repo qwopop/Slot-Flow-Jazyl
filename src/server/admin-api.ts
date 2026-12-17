@@ -530,7 +530,7 @@ const routes: Record<string, Handler> = {
     if (params.cursor) {
       try {
         const decoded = JSON.parse(Buffer.from(params.cursor, "base64url").toString("utf8"));
-        if (!decoded || typeof decoded.startsAt !== "string" || !Number.isFinite(Date.parse(decoded.startsAt)) || typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
+        if (!decoded || decoded.projectId !== p.id || typeof decoded.startsAt !== "string" || !Number.isFinite(Date.parse(decoded.startsAt)) || typeof decoded.id !== "string" || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new Error("invalid");
         before = { startsAt: decoded.startsAt, id: decoded.id };
       } catch {
         throw new HttpError(400, "invalid_cursor");
@@ -547,7 +547,7 @@ const routes: Record<string, Handler> = {
     const hasMore = rows.length > params.limit;
     const bookings = hasMore ? rows.slice(0, params.limit) : rows;
     const last = bookings[bookings.length - 1];
-    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ startsAt: new Date(last.starts_at).toISOString(), id: last.id })).toString("base64url") : null;
+    const next_cursor = hasMore && last ? Buffer.from(JSON.stringify({ projectId: p.id, startsAt: new Date(last.starts_at).toISOString(), id: last.id })).toString("base64url") : null;
     return { bookings, timezone: p.timezone, next_cursor };
   },
   /** Excel file, one row per booking: real dates in the project's time zone, status and channel in words. */
