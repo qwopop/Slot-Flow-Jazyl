@@ -1,5 +1,7 @@
 <div align="center">
 
+<a href="https://app.slotflow.kz"><img src="public/logo-512.png" alt="SlotFlow logo" width="112" height="112"></a>
+
 # SlotFlow
 
 **An AI sales assistant that answers your customers in Telegram, WhatsApp, Instagram, email and on your website, day and night.**
