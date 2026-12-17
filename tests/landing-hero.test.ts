@@ -165,3 +165,53 @@ describe("the first screen is a rounded card inset from the window (#263)", () =
     expect(html).toContain("sticky top-5 z-40 h-0 px-4 sm:top-6 sm:px-6");
   });
 });
+
+describe("hero CTA contrast (#299)", () => {
+  // Copied from NightHero.tsx at the time of #299; an unrelated edit to the demo link must update this on purpose.
+  const DEMO_CLASSES = "flex h-[52px] items-center rounded-full bg-white/16 px-7 text-white ring-1 ring-inset ring-white/32 transition hover:bg-white/26 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#2E9BFF]";
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lum = (h: string) => {
+    const [r, g, b] = rgb(h).map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: string, b: string) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const need = <T,>(v: T | null | undefined, what: string): T => {
+    if (v == null) throw new Error(`hero CTA parser: could not find ${what}`);
+    return v;
+  };
+  const colour = (classes: string, re: RegExp, named: RegExp, what: string) => need(classes.match(re)?.[1] ?? (named.test(classes) ? "#FFFFFF" : null), what);
+  const link = (html: string, lang: string) => need(html.match(new RegExp(`<a [^>]*href="/${lang}/create"[^>]*>`))?.[0], "the primary link (href=/<lang>/create)");
+  const classesOf = (tag: string, what: string) => need(tag.match(/class="([^"]*)"/)?.[1], `${what} class list`);
+  const skyOf = (html: string) => need(html.match(/sf-hero [^"]*bg-\[(#[0-9A-Fa-f]{6})\]/)?.[1], "the hero sky colour");
+
+  it.each(locales)("%s: primary text, hover and fill stay readable and visible against the sky", (lang) => {
+    const html = hero(lang);
+    const sky = skyOf(html);
+    const cls = classesOf(link(html, lang), "primary link");
+    const fill = colour(cls, /(?<![:\w-])bg-\[(#[0-9A-Fa-f]{6})\]/, /(?<![:\w-])bg-white(?![\w/-])/, "the primary fill (bg-white or bg-[#hex])");
+    const hoverFill = need(cls.match(/hover:bg-\[(#[0-9A-Fa-f]{6})\]/)?.[1], "the primary hover fill (hover:bg-[#hex])");
+    const fg = colour(cls, /(?<![:\w-])text-\[(#[0-9A-Fa-f]{6})\]/, /(?<![:\w-])text-white(?![\w/-])/, "the primary text colour");
+    expect(ratio(fg, fill)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(fg, hoverFill)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(fill, sky)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps the focus outline, and it is visible against the sky", () => {
+    const html = hero("en");
+    const cls = classesOf(link(html, "en"), "primary link");
+    for (const c of ["focus-visible:outline-3", "focus-visible:outline-offset-3", "focus-visible:outline-[#2E9BFF]"]) expect(cls).toContain(c);
+    expect(ratio("#2E9BFF", skyOf(html))).toBeGreaterThanOrEqual(3);
+  });
+
+  it("leaves the demo button untouched", () => {
+    const demo = need(hero("en").match(/<a [^>]*href="#demo"[^>]*>/)?.[0], "the demo link");
+    expect(classesOf(demo, "demo link")).toBe(DEMO_CLASSES);
+  });
+
+  it("fails loudly when the primary link is missing", () => {
+    expect(() => link('<a href="#demo" class="x">', "en")).toThrow(/could not find the primary link/);
+  });
+});
