@@ -232,8 +232,14 @@ const routes: Record<string, Handler> = {
 
   // ---------- dialogs ----------
   "GET conversations": async ({ p, url }) => {
-    const filter = url.searchParams.get("filter") || "all";
-    const q = (url.searchParams.get("q") || "").trim();
+    const query = z.object({
+      filter: z.enum(["all", "human", "leads", "unread", "test"]).default("all"),
+      q: z.string().trim().max(200).default(""),
+    }).strict().parse({
+      filter: url.searchParams.get("filter") ?? undefined,
+      q: url.searchParams.get("q") ?? undefined,
+    });
+    const { filter, q } = query;
     const rows = await sql`
       SELECT c.id, c.channel, c.mode, c.needs_human, c.unread_count, c.has_lead, c.booked, c.is_test, c.last_message_at, c.language,
         cu.name, cu.username, cu.phone, cu.external_id,
@@ -469,7 +475,10 @@ const routes: Record<string, Handler> = {
   },
 
   // ---------- analytics & usage ----------
-  "GET analytics": async ({ p, url }) => projectAnalytics(p, Math.min(90, Math.max(1, Number(url.searchParams.get("days")) || 30))),
+  "GET analytics": async ({ p, url }) => {
+    const days = z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(90)).default("30").parse(url.searchParams.get("days") ?? undefined);
+    return projectAnalytics(p, days);
+  },
   "GET usage": async ({ p }) => ({ today: await usageToday(p), history: await usageHistory(p, 30), byConversation: await usageByConversation(p, 7), has_own_api_key: !!p.own_api_key_enc }),
   "PUT api-key": async ({ req, p }) => {
     const { key } = await body(req, z.object({ key: z.string().trim().regex(/^sk-[A-Za-z0-9_\-]{20,300}$/, "invalid key format") }));
