@@ -57,11 +57,11 @@ for (const tier of a.tiers.split(",").map((t) => t.trim()).filter(Boolean)) {
 }
 
 const ms = (v) => (v === null || v === undefined ? "-" : `${Math.round(v).toLocaleString("en-US")}`);
-console.log("| Tier | Online (plan) | Shards | VUs peak / max | Target RPS | RPS hold / peak 60 s | Requests | API p50 / p95 / p99 ms | Errors | LCP p75 / p95 ms | FCP p95 ms | Dropped | Web / worker replicas | DB conn | DB CPU m | Prod probe worst |");
+console.log("| Tier | Online (plan) | Shards | VUs peak / max | Target RPS | RPS hold / peak 60 s | Requests | API p50 / p95 / p99 ms | Errors | LCP p75 / p95 ms | FCP p95 ms | Dropped | Web / worker replicas (pending pods) | DB conn | DB CPU m | Prod probe worst |");
 console.log("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 for (const [tier, r] of Object.entries(results)) {
   if (r.missing) { console.log(`| ${tier} | | | | | | | | | | | | | | | no shard result |`); continue; }
   const c = r.cluster;
-  console.log(`| ${tier} | ${r.plan.concurrent} | ${r.shards} (skew ${r.startSkewSec} s) | ${r.vusPeak} / ${r.vusMax} | ${r.plan.targetRps} | ${r.rpsHold} / ${r.rpsPeak60s} | ${r.requests.toLocaleString("en-US")} | ${ms(r.http.p50)} / ${ms(r.http.p95)} / ${ms(r.http.p99)} | ${r.errorRate} % | ${ms(r.lcp.p75)} / ${ms(r.lcp.p95)} | ${ms(r.fcp.p95)} | ${r.droppedIterations} | ${c.webReplicasPeak} / ${c.workerReplicasPeak} | ${c.dbConnectionsPeak} | ${c.dbCpuPeakM} | ${c.prodProbeWorstSec} s, ${c.prodProbeFailures} failed |`);
+  console.log(`| ${tier} | ${r.plan.concurrent} | ${r.shards} (skew ${r.startSkewSec} s) | ${r.vusPeak} / ${r.vusMax} | ${r.plan.targetRps} | ${r.rpsHold} / ${r.rpsPeak60s} | ${r.requests.toLocaleString("en-US")} | ${ms(r.http.p50)} / ${ms(r.http.p95)} / ${ms(r.http.p99)} | ${r.errorRate} % | ${ms(r.lcp.p75)} / ${ms(r.lcp.p95)} | ${ms(r.fcp.p95)} | ${r.droppedIterations} | ${c.webReplicasPeak} / ${c.workerReplicasPeak} (${c.pendingPodsPeak} pending) | ${c.dbConnectionsPeak} | ${c.dbCpuPeakM} | ${c.prodProbeWorstSec} s, ${c.prodProbeFailures} failed |`);
 }
 if (a.out) writeFileSync(a.out, JSON.stringify(results, null, 2));

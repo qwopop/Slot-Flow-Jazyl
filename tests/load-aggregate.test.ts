@@ -56,13 +56,14 @@ describe("distributed load-test aggregation (#344)", () => {
     const samples = [
       { ts: 50, hpa: { "slotflow-web": 6, "slotflow-worker": 4 }, dbConnections: 90 }, // before the window
       { ts: 100, hpa: { "slotflow-web": 2, "slotflow-worker": 1 }, dbConnections: 20, pods: [{ name: "slotflow-db-1", cpuM: 300, memMi: 200 }, { name: "slotflow-db-pooler-rw-x", cpuM: 900, memMi: 10 }], prod: { code: "200", seconds: 0.2 } },
-      { ts: 160, hpa: { "slotflow-web": 4, "slotflow-worker": 2 }, dbConnections: 25, pods: [{ name: "slotflow-web-abc", cpuM: 700, memMi: 300 }], prod: { code: "502", seconds: 1.5 } },
+      { ts: 160, hpa: { "slotflow-web": 4, "slotflow-worker": 2 }, dbConnections: 25, pendingPods: 2, pods: [{ name: "slotflow-web-abc", cpuM: 700, memMi: 300 }], prod: { code: "502", seconds: 1.5 } },
     ];
     const c = clusterPeaks(samples, 100, 200);
     expect(c.samples).toBe(2);
     expect(c.webReplicasPeak).toBe(4);
     expect(c.workerReplicasPeak).toBe(2);
     expect(c.dbConnectionsPeak).toBe(25);
+    expect(c.pendingPodsPeak).toBe(2);
     expect(c.dbCpuPeakM).toBe(300); // the database instance, not the pooler
     expect(c.webCpuPeakM).toBe(700);
     expect(c.prodProbeWorstSec).toBe(1.5);
