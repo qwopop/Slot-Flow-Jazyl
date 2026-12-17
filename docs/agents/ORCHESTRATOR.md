@@ -100,5 +100,5 @@ npm run orchestrator -- finops
 ## Honest status
 
 - The graph, guardrails, phone handling (allow-lists, secret refusal, size caps, duplicate messages, one run at a time, clarifications), the dev deploy hook and FinOps maths are proven by 65 automated tests against fakes.
-- **No real run has happened yet**, so there are no real run traces, no phone screenshots and no `$/feature` figure. The first real run needs: `claude` CLI + `gh` on the machine that runs it, a model key for the CLI, and for the phone path a bot token and chat id. After it, `orchestrator/runs/` holds the traces and `npm run orchestrator -- finops` prints the real cost (see `FINOPS.md`). `presentation/dev-info.md` should embed those traces and screenshots; the team must produce them.
+- **Real runs exist** (17 December): four runs with traces in `docs/agents/runs/` and a measured `$/feature` in `FINOPS.generated.md`, and phone-triggered issues (#287, #299) that went through the graph and merged (PR #342, #349); see `presentation/dev-info.md`. Telegram chat screenshots are not committed.
 - `deployDev` is set only when `ORCH_DEV_DEPLOY_COMMAND` is; `promoteProd` is not built, on purpose: production goes through the `production` environment approval in the Deploy workflow.
