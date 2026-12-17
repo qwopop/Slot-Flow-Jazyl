@@ -1864,10 +1864,11 @@ components:
         username: { type: [string, "null"] }
     BookingLogResponse:
       type: object
-      required: [bookings, timezone]
+      required: [bookings, timezone, next_cursor]
       properties:
         bookings: { type: array, items: { $ref: "#/components/schemas/BookingLogEntry" } }
         timezone: { type: string }
+        next_cursor: { type: [string, "null"], description: "Opaque cursor for the next page, or null when the final page is reached" }
     Notification:
       type: object
       required: [id, kind, text, delivered, created_at]
