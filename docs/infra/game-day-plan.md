@@ -33,24 +33,23 @@ kubectl -n observability get pods | grep -i oncall                     # AI On-C
 - [ ] Clocks: write every time in UTC from one source (`date -u +%T`), and keep the terminal history.
 - [ ] Abort rule: if anything outside `slotflow-dev` shows errors, stop and run the scenario's restore step at once.
 
-## Read this first: configured alert timing and the two-minute target
+## Read this first: the 2-minute alert target cannot be met by the current rules
 
-The `SlotflowDown` path is configured for an approximately 100-second budget before Telegram transport. This is
-not a measured phone-delivery guarantee: scheduling jitter, Alertmanager queueing, network latency and Telegram
-delivery are additional. The values below must stay aligned with `infra/k8s/platform/values/kube-prometheus-stack.yaml`,
-`infra/k8s/platform/observability/slotflow-rules.yaml` and `infra/k8s/platform/alerting/telegram.yaml`:
+#56 asks for a phone alert in under 2 minutes. The fastest page alert is `SlotflowDown`, and its own timings add
+up to more than that (`infra/k8s/platform/observability/slotflow-rules.yaml`, `telegram.yaml`):
 
-| Step | Configured budget |
-|---|---:|
-| Prometheus scrape interval | 30 s |
-| Prometheus rule evaluation interval | 30 s |
-| `SlotflowDown` pending window (`for`) | 30 s |
-| Alertmanager `groupWait` | 10 s |
-| **Total before Telegram transport** | **up to ~100 s** |
+| Step | Time |
+|---|---|
+| kube-state-metrics sees 0 available pods (scrape interval) | up to ~30 s |
+| rule evaluation (`interval: 30s`) | up to 30 s |
+| `for: 2m` (pending before firing) | 120 s |
+| Alertmanager `groupWait: 30s` | 30 s |
+| **Expected time to the phone** | **about 2.5 to 3.5 minutes** |
 
-The remaining margin to the two-minute target is small. Record the actual UTC trigger and phone-receipt times during
-the drill; do not report the target as passed until a real Telegram message is received and timed. `SlotflowWorkerStalled`
-remains slower (heartbeat older than 120 s, then `for: 3m`) and is not the alert used to validate the two-minute target.
+`SlotflowWorkerStalled` is slower still (heartbeat older than 120 s, then `for: 3m`: about 5 to 6 minutes). Run
+the scenarios as written to measure the real numbers. Lowering `for:` to make the target is a decision for the
+deployment owner (it trades speed for false alarms), and it gets its own issue; do not change rules during the
+drill.
 
 ## Scenario 3 (dev): the web app is down. Expect the phone alert and the AI diagnosis.
 
@@ -67,8 +66,8 @@ them back: that is a finding too.
 | Measure | Expected | Actual |
 |---|---|---|
 | `SlotflowDown` pending in Prometheus (Alerts page) | ~30-60 s after T0 | |
-| `SlotflowDown` firing | pending + 30 s | |
-| Plain alert in Telegram | about 100 s before transport, plus actual delivery latency; record UTC receipt time | |
+| `SlotflowDown` firing | pending + 2 min | |
+| Plain alert in Telegram | about 2.5 to 3.5 min after T0 (see above) | |
 | AI On-Call Responder packet in Telegram, and does its suspected cause say "no available pods"? | shortly after the alert | |
 | Resolved message after restore | within a few minutes of pods Ready | |
 
