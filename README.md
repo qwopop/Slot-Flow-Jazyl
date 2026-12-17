@@ -43,11 +43,11 @@ Real screens from a demo coffee shop bot on production. Personal data is blurred
 
 <table>
   <tr>
-    <td width="38%" valign="top"><img src="docs/assets/screenshots/widget-kazakh.webp" alt="Website chat widget answering in Kazakh and Russian"></td>
-    <td width="62%" valign="top"><img src="docs/assets/screenshots/email-reply.webp" alt="The bot answering a customer email with the price from the menu"><br><br>
-      <b>Website widget</b>: one line of code on any site. The customer switches between Kazakh and Russian, and the bot follows them. It takes the order after hours and promises a reminder at 09:00.<br><br>
-      <b>Email</b>: connect any mailbox (Gmail, Outlook, Yandex, Mail.ru, your own domain). The bot replies in the same thread with the real price from your menu.
-    </td>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/telegram-phone.webp" alt="Telegram: the bot gives prices, suggests a pastry and takes the order with name and phone"><br><b>Telegram</b>: the customer asks for a price, the bot suggests a pastry, mentions the evening discount and takes the order with a name and phone number.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/widget-kazakh.webp" alt="Website chat widget answering in Kazakh and Russian"><br><b>Website widget</b>: one line of code on any site. The customer switches from Kazakh to Russian and the bot follows. After hours it still takes the order and promises a reminder at 09:00.</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top"><img src="docs/assets/screenshots/email-reply.webp" alt="The bot answering a customer email with the price from the menu"><br><b>Email</b>: connect any mailbox (Gmail, Outlook, Yandex, Mail.ru, your own domain). The bot replies in the same thread with the real price from your menu. WhatsApp, Instagram and Messenger work the same way.</td>
   </tr>
 </table>
 
