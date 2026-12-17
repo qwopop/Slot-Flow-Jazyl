@@ -5,6 +5,7 @@ import { handleTelegramWebhook } from "@/server/channels/telegram-service";
 import { closeSql, sql } from "@/server/db";
 import { describeBooking, freeSlots } from "@/server/engine/booking";
 import { getProject } from "@/server/projects";
+import { handle } from "@/server/http";
 import { captureTelegram, drain, makeProject, resetDb, tgUpdate } from "./helpers";
 
 afterAll(closeSql);
@@ -12,7 +13,7 @@ beforeEach(resetDb);
 
 async function admin(p: NonNullable<Awaited<ReturnType<typeof getProject>>>, method: string, path: string, body?: unknown) {
   const req = new Request(`http://x/api/admin/${path}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  return dispatchAdmin(req, p, new URL(req.url).pathname.slice("/api/admin/".length).split("/"));
+  return handle(async () => await dispatchAdmin(req, p, new URL(req.url).pathname.slice("/api/admin/".length).split("/")) as Response)();
 }
 
 /** A customer books through the Telegram channel; returns the project and the stored booking. */
