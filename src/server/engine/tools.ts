@@ -78,7 +78,7 @@ export function toolDefinitions(p: Project, custom: CustomTool[]): ToolDef[] {
     tools.push(
       {
         name: "get_free_slots",
-        description: "List free booking slots (local time of the business). Call before create_booking; pass date_from for a specific day.",
+        description: "List free booking slots (local time of the business), to offer times when the customer has not named one. Pass date_from for a specific day.",
         parameters: {
           type: "object",
           properties: {
@@ -91,11 +91,11 @@ export function toolDefinitions(p: Project, custom: CustomTool[]): ToolDef[] {
       {
         name: "create_booking",
         description:
-          "Record a booking (appointment, reservation or order for a specific time) in the owner's calendar. Call as soon as the customer chose a time. Use the exact starts_at_local from get_free_slots. Without this call nothing is booked.",
+          "Record a booking (appointment, reservation or order for a specific time) in the owner's calendar. Call as soon as the customer chose a time, also outside working hours for a later time. Any start time inside working hours that does not overlap another booking is accepted (e.g. 10:30). Without this call nothing is booked.",
         parameters: {
           type: "object",
           properties: {
-            starts_at_local: { type: "string", description: "Local date-time YYYY-MM-DDTHH:MM" },
+            starts_at_local: { type: "string", description: "Local date-time YYYY-MM-DDTHH:MM: the time the customer named, or a starts_at_local from get_free_slots" },
             service: { type: "string" },
             customer_name: { type: "string" },
             phone: { type: "string" },
@@ -206,7 +206,7 @@ export async function runTool(ctx: ToolContext, name: string, args: Record<strin
           ...r,
           // The nearest free times, so the model offers them instead of falling back to a lead.
           nearest_free: await nearestFreeSlots(p, str(args.starts_at_local)),
-          instruction: "This time is not free. Offer the customer the nearest_free times and call create_booking again with the one they choose.",
+          instruction: "This time is taken or outside working hours. Offer the customer the nearest_free times and call create_booking again with the one they choose.",
         };
       }
       await cancelFollowups(ctx.conversationId);
