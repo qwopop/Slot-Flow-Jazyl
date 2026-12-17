@@ -907,14 +907,20 @@ paths:
       security: [{ adminBearer: [] }, { adminHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: false, description: "Optional client-generated key. Same key and payload replay the original result for seven days; a different payload returns 409. Pending/uncertain deliveries are not automatically retried.", schema: { type: string, minLength: 1, maxLength: 128, pattern: "^[A-Za-z0-9._:-]+$" } }
       requestBody:
+        required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema: { $ref: "#/components/schemas/OwnerMessageSendRequest" }
       responses:
         "200": { $ref: "#/components/responses/JsonObject" }
+        "400": { $ref: "#/components/responses/InvalidInput" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The key is already in progress or was reused with a different payload", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { description: "The provider send failed or its result is uncertain", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "The idempotency claim could not be read", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/admin/conversations/{id}/takeover:
     post:
       tags: ["Dashboard API"]
@@ -2276,6 +2282,7 @@ components:
         is_test: { type: [boolean, "null"] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    OwnerMessageSendRequest: { type: object, additionalProperties: false, required: [text], properties: { text: { type: string, minLength: 1, maxLength: 4000 } } }
     LeadPatch:
       type: object
       description: Only the fields that are sent change.
