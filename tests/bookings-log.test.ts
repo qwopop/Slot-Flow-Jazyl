@@ -94,6 +94,52 @@ describe("owner booking notification and bookings table", () => {
     expect(badLimit.status).toBe(400);
   });
 
+  it("pages through more than 2,000 bookings without gaps, duplicates, or cross-project cursors", async () => {
+    const { project } = await makeProject();
+    const p = (await getProject(project.id))!;
+    const { project: otherProject } = await makeProject();
+    const other = (await getProject(otherProject.id))!;
+    const startsAt = new Date("2099-01-01T10:00:00.000Z");
+    const endsAt = new Date(startsAt.getTime() + 30 * 60_000);
+
+    await sql`INSERT INTO bookings (project_id, customer_name, starts_at, ends_at)
+      SELECT ${p.id}, 'Bulk customer ' || n::text, ${startsAt}, ${endsAt}
+      FROM generate_series(1, 2001) AS seq(n)`;
+    await sql`INSERT INTO bookings (project_id, customer_name, starts_at, ends_at)
+      VALUES (${other.id}, 'Other project booking', ${startsAt}, ${endsAt})`;
+
+    const expected = (await sql`SELECT id FROM bookings WHERE project_id = ${p.id} ORDER BY starts_at DESC, id DESC`).map((row) => row.id);
+    expect(expected).toHaveLength(2001);
+
+    let cursor: string | null = null;
+    let received: { id: string }[] = [];
+    let pageCount = 0;
+    let firstCursor: string | null = null;
+    do {
+      const query = cursor
+        ? `bookings/log?limit=1000&cursor=${encodeURIComponent(cursor)}`
+        : "bookings/log?limit=1000";
+      const response = await admin(p, "GET", query);
+      expect(response.status).toBe(200);
+      const page = await response.json() as { bookings: { id: string }[]; next_cursor: string | null };
+      expect(page.bookings.length).toBeLessThanOrEqual(1000);
+      if (!pageCount) firstCursor = page.next_cursor;
+      received.push(...page.bookings);
+      cursor = page.next_cursor;
+      pageCount += 1;
+    } while (cursor);
+
+    expect(pageCount).toBe(3);
+    expect(received).toHaveLength(2001);
+    expect(received.map((row) => row.id)).toEqual(expected);
+    expect(new Set(received.map((row) => row.id)).size).toBe(2001);
+
+    expect(firstCursor).toEqual(expect.any(String));
+    const crossProject = await admin(other, "GET", `bookings/log?limit=1000&cursor=${encodeURIComponent(firstCursor!)}`);
+    expect(crossProject.status).toBe(400);
+    expect(await crossProject.json()).toMatchObject({ error: "invalid_cursor" });
+  });
+
   it("exports a formatted Excel file (localized headers, real dates, words for status, no formulas)", async () => {
     const { p, booking } = await bookViaTelegram();
     await sql`INSERT INTO bookings (project_id, service, customer_name, phone, starts_at, ends_at) VALUES (${p.id}, 'Cleaning', '=HYPERLINK("http://evil")', '+7 701 111 22 33', ${new Date(new Date(booking.starts_at).getTime() + 86400000)}, ${new Date(new Date(booking.ends_at).getTime() + 86400000)})`;
