@@ -375,7 +375,8 @@ test.describe("owner dashboard", () => {
     await expect(rows).toHaveCount(500, { timeout: 15_000 });
     const loadMore = page.getByTestId("load-more-leads");
     await expect(loadMore).toHaveAccessibleName("Load more leads");
-    await loadMore.click();
+    await loadMore.focus();
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(loadMore).toHaveAccessibleName("Retry");
     await loadMore.click();
