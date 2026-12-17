@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://app.slotflow.kz"><img src="public/logo-512.png" alt="SlotFlow logo" width="80" height="80"></a>
+<a href="https://app.slotflow.kz"><img src="docs/assets/logo-spin.svg" alt="SlotFlow logo" width="80" height="80"></a>
 
 # SlotFlow
 
