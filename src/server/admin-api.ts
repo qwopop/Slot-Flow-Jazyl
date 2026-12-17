@@ -183,7 +183,7 @@ async function queryConversations(p: Project, query: ConversationQuery, before: 
     ORDER BY c.last_message_at DESC, c.id DESC LIMIT ${limit}`;
 }
 
-function pageConversations(rows: any[], p: Project, query: ConversationQuery) {
+function pageConversations<T extends { id: string; last_message_at: Date | string | null }>(rows: T[], p: Project, query: ConversationQuery) {
   const hasMore = rows.length > query.limit;
   const items = hasMore ? rows.slice(0, query.limit) : rows;
   const last = items[items.length - 1];
