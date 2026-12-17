@@ -18,7 +18,7 @@ const STATUSES = ["new", "in_progress", "won", "lost"] as const;
 
 export function LeadsTab() {
   const { api, t, locale, go, reload } = useDash();
-  const { data, setData, error, reload } = useLoad<Lead[]>("leads");
+  const { data, setData, error, reload: reloadLeads } = useLoad<Lead[]>("leads");
   const [view, setView] = useState<"table" | "kanban">("table");
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState({ name: "", phone: "", request: "" });
@@ -66,10 +66,11 @@ export function LeadsTab() {
     } catch (e) {
       setData((current) => current?.map((lead) => lead.id === id ? { ...lead, status: previous } : lead) ?? null);
       setStatusErrors((current) => ({ ...current, [id]: errorText(t, e) }));
+      return;
     } finally {
       pendingStatusIds.current.delete(id);
     }
-    await reload();
+    await reloadLeads();
   }
   const statusSelect = (l: Lead) => (
     <div>
@@ -95,7 +96,7 @@ export function LeadsTab() {
         </div>
       }
     >
-      {!data && !error ? <LoadingLogo label={t.common.loading} size={40} className="py-8" /> : !data && error ? <div className="space-y-2 text-sm" role="alert"><p>{errorText(t, error)}</p><button type="button" className="btn-secondary btn-sm" onClick={() => reload()}>{t.common.retry}</button></div> : !data?.length ? <p className="text-sm text-muted">{t.dash.leads.empty}</p> : (
+      {!data && !error ? <LoadingLogo label={t.common.loading} size={40} className="py-8" /> : !data && error ? <div className="space-y-2 text-sm" role="alert"><p>{errorText(t, error)}</p><button type="button" className="btn-secondary btn-sm" onClick={() => reloadLeads()}>{t.common.retry}</button></div> : !data?.length ? <p className="text-sm text-muted">{t.dash.leads.empty}</p> : (
         <>
           {error && <div className="mb-3 flex items-center gap-3 text-sm" role="alert"><span>{errorText(t, error)}</span><button type="button" className="btn-secondary btn-sm" onClick={() => reload()}>{t.common.retry}</button></div>}
           {view === "table" ? (
