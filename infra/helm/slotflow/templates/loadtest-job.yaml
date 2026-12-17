@@ -36,6 +36,13 @@ spec:
               export K6_BROWSER_EXECUTABLE_PATH="$(command -v chromium-browser || command -v chromium)"
               test "${LOAD_TEST_MODE:-}" = "true" || { echo "LOAD_TEST_MODE is not true in the app config; refusing to run"; exit 2; }
               npm run --silent loadtest:seed -- --bots {{ .Values.loadTest.bots }} --history {{ .Values.loadTest.history }} --out /tmp/tenants.json
+              {{- if .Values.loadTest.seedOnly }}
+              # Seed only (#344): k6 runs as shards on machines outside the cluster quota. They read /tmp/tenants.json
+              # through `kubectl exec` (never through the log, which is shipped to Loki); the pod waits until the workflow
+              # rolls the release back, or until activeDeadlineSeconds.
+              echo "=====SEED_DONE====="
+              exec sleep {{ .Values.loadTest.activeDeadlineSeconds }}
+              {{- end }}
               node load-test/run.mjs --tier {{ .Values.loadTest.tier }} --base {{ .Values.loadTest.baseUrl | quote }} \
                 --ramp {{ .Values.loadTest.ramp }} --hold {{ .Values.loadTest.hold }} --concurrency {{ .Values.loadTest.concurrency }} \
                 --max-browser-vus {{ .Values.loadTest.maxBrowserVus }} --tenants /tmp/tenants.json > /tmp/k6.log 2>&1 || status=$?

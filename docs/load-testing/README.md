@@ -5,6 +5,7 @@ Deliverables for the 1K -> 100K user simulation (`load-test` label). `GET /healt
 - Configurable simulator (user tier, ramp-up, arrival rate, weighted personas) combining real browser flows with protocol traffic — done (#54), see [User-interaction simulator](#user-interaction-simulator)
 - [`REPORT.md`](REPORT.md): all 7 tiers (1K, 5K, 10K, 25K, 50K, 75K, 100K) with VUs, RPS, p50/p95/p99, Web Vitals, error rate, DB load, replicas, cost, plus the bottleneck and tuning log — in progress: the low tiers on one local machine are measured; the cluster runs on dev are not done yet
 - [Running a tier on dev](#running-a-tier-on-dev) from GitHub Actions — 1K, 5K and 10K run (see REPORT.md)
+- [Running the high tiers with a distributed generator](#running-the-high-tiers-with-a-distributed-generator) (25K-100K, #344)
 
 ## Load-test mode (#37)
 
@@ -136,4 +137,47 @@ Seeded bots stay in the dev database after a run. To remove them:
 
 ```sql
 DELETE FROM projects WHERE niche = 'load-test';
+```
+
+## Running the high tiers with a distributed generator
+
+The in-cluster generator ends between 10K and 25K: one k6 pod needs more than 3 GiB at 25K and no node has it free
+under the 6 vCPU quota (`REPORT.md`, "Where the cluster run ends"). `.github/workflows/load-test-external.yml` (#344)
+keeps the application, the data and load-test mode exactly as above and moves only the **generator** out of the
+cluster, onto GitHub-hosted runners (4 vCPU, 16 GB each, free for a public repository):
+
+```
+prepare ── seeds 200 test bots in dev (chart: loadTest.seedOnly=true; the Job seeds, then only waits)
+   │       and fixes a common start time for all shards
+   ├── generate (matrix, N shards) ── fetch tenants from the seed pod (kubectl exec, never printed or uploaded)
+   │        └─ for each tier: wait for its slot, run k6 with execution segment i/N of the tier, raw samples to csv.gz
+   ├── monitor ── every minute: dev HPA replicas, DB connections (pg_stat_activity), pod CPU/memory, one prod request
+   ├── report ── load-test/aggregate.mjs merges the raw samples of all shards: exact p50/p95/p99, errors, RPS, Web Vitals
+   └── cleanup (always) ── helm rollback to the release that was live before: load-test mode off, seed Job removed
+```
+
+Start it from **Actions -> Load test (dev, distributed generator) -> Run workflow** with the tiers to run back to back
+(default `25K,50K,75K,100K`), the number of shards (default 4), ramp, hold, concurrency and Chromium visitors.
+
+- **Exact split.** Each shard runs the same tier with `--execution-segment i/N:(i+1)/N`; k6 divides every arrival rate
+  and VU count of the plan between the shards, so together they run the plan of `--dry-run`, not N copies of it.
+- **Synchronized.** All shards sleep until the same slot start (`start_at + i x (ramp + hold + 180 s)`) and record when
+  they really started; the report shows the skew.
+- **Exact percentiles.** Percentiles cannot be averaged across shards, so every shard keeps its raw samples
+  (`k6 run --out csv=raw-<tier>.csv.gz`) and the report job computes p50/p95/p99 over all of them
+  (`load-test/lib/aggregate.mjs`, unit-tested in `tests/load-aggregate.test.ts`).
+- **Generator headroom.** Each shard samples its own memory and load average (`runner.txt` in the artifact), so a slow
+  generator can be told apart from a slow application; `dropped_iterations` above zero still marks a row as caveated.
+- **Different network path.** The in-cluster runs crossed only the cluster's ingress; these requests cross the internet
+  from GitHub's data centers to Sweden Central, so their latency includes that round trip. Compare tiers of the same
+  method, not the two methods, or run a low tier with both as a baseline.
+
+Run it locally the same way, for example two shards of the 5K tier against a local app:
+
+```bash
+node load-test/run.mjs --tier 5K --base http://localhost:3000 --segment 0:1/2 --segment-sequence 0,1/2,1 \
+  --summary results/shard-0/summary-5K.json --out csv=results/shard-0/raw-5K.csv.gz &
+node load-test/run.mjs --tier 5K --base http://localhost:3000 --segment 1/2:1 --segment-sequence 0,1/2,1 \
+  --summary results/shard-1/summary-5K.json --out csv=results/shard-1/raw-5K.csv.gz &
+wait; node load-test/aggregate.mjs --dir results --tiers 5K --ramp 300 --hold 600
 ```
