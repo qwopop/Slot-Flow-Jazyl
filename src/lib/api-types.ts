@@ -2513,6 +2513,7 @@ export interface operations {
                 };
             };
             /** @description Database unreachable or shutting down */
+            /** @description The idempotency claim could not be read */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4350,8 +4351,8 @@ export interface operations {
             400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            /** @description The key is already in progress or was reused with a different payload */
             409: {
-                /** @description The key is already in progress or was reused with a different payload */
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4359,6 +4360,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The provider send failed or its result is uncertain */
             502: {
                 headers: {
                     [name: string]: unknown;
