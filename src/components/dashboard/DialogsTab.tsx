@@ -95,7 +95,7 @@ function ConversationSidebar({
           <button
             type="button"
             data-testid="load-more-conversations"
-            aria-label={t.dash.dialogs.loadMore}
+            aria-label={list.loadingMore ? t.dash.dialogs.loadingMore : list.moreError != null ? t.common.retry : t.dash.dialogs.loadMore}
             aria-busy={list.loadingMore}
             disabled={list.loadingMore}
             className="btn-secondary btn-sm w-full"
