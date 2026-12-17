@@ -129,7 +129,7 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     const [conv] = await sql`SELECT id, customer_id FROM conversations WHERE project_id = ${p.id}`;
     const [hasLead] = await sql`SELECT id FROM leads WHERE project_id = ${p.id} LIMIT 1`;
     if (!hasLead) await sql`INSERT INTO leads (project_id, conversation_id, customer_id, name, phone, request) VALUES (${p.id}, ${conv.id}, ${conv.customer_id}, 'Dana', '+77010000000', 'haircut')`;
-    return { p, token, conversationId: conv.id as string };
+    return { p, token, conversationId: conv.id as string, channelId: channel.id as string };
   }
 
   const v1 = (token: string, method: "GET" | "PATCH", path: string, body?: unknown) => {
@@ -272,6 +272,45 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     );
     expect(invalid.status).toBe(400);
     expect(await invalid.json()).toMatchObject({ error: "invalid_cursor" });
+  });
+
+  it("uses the message ID as a stable tie-breaker across equal-timestamp pages (#308)", async () => {
+    const { p, conversationId } = await owner();
+    await sql`DELETE FROM messages WHERE conversation_id = ${conversationId}`;
+    const timestamp = new Date("2099-01-01T00:00:00.000Z");
+    await sql`INSERT INTO messages (project_id, conversation_id, direction, sender, type, content, created_at) VALUES
+      (${p.id}, ${conversationId}, 'in', 'customer', 'text', 'tie A', ${timestamp}),
+      (${p.id}, ${conversationId}, 'out', 'bot', 'text', 'tie B', ${timestamp}),
+      (${p.id}, ${conversationId}, 'in', 'customer', 'text', 'tie C', ${timestamp}),
+      (${p.id}, ${conversationId}, 'out', 'bot', 'text', 'tie D', ${timestamp})`;
+    const expected = (await sql`SELECT id FROM messages WHERE conversation_id = ${conversationId} ORDER BY created_at, id`).map((m) => m.id);
+    const first = await (await dispatchAdmin(new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=2`), p, ["conversations", conversationId])).json();
+    expect(first.messages.map((m: { id: string }) => m.id)).toEqual(expected.slice(2));
+    expect(first.messages_next_cursor).toEqual(expect.any(String));
+    const second = await (await dispatchAdmin(new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=2&message_cursor=${encodeURIComponent(first.messages_next_cursor)}`), p, ["conversations", conversationId])).json();
+    expect(second.messages.map((m: { id: string }) => m.id)).toEqual(expected.slice(0, 2));
+    expect(second.messages_next_cursor).toBeNull();
+    expect([...second.messages, ...first.messages].map((m: { id: string }) => m.id)).toEqual(expected);
+  });
+
+  it("rejects message cursors reused across projects and conversations (#309)", async () => {
+    const firstOwner = await owner();
+    const firstPage = await dispatchAdmin(new Request(`http://x/api/admin/conversations/${firstOwner.conversationId}?message_limit=1`), firstOwner.p, ["conversations", firstOwner.conversationId]);
+    const cursor = (await firstPage.json()).messages_next_cursor as string;
+    expect(cursor).toEqual(expect.any(String));
+
+    const secondOwner = await owner();
+    const crossProject = await dispatchAdmin(new Request(`http://x/api/admin/conversations/${secondOwner.conversationId}?message_limit=1&message_cursor=${encodeURIComponent(cursor)}`), secondOwner.p, ["conversations", secondOwner.conversationId]);
+    expect(crossProject.status).toBe(400);
+    expect(await crossProject.json()).toMatchObject({ error: "invalid_cursor" });
+
+    await handleTelegramWebhook(firstOwner.channelId, "whsecret", tgUpdate(555002, "A second conversation"));
+    await drain();
+    const [other] = await sql`SELECT id FROM conversations WHERE project_id = ${firstOwner.p.id} AND id <> ${firstOwner.conversationId} LIMIT 1`;
+    expect(other).toBeTruthy();
+    const crossConversation = await dispatchAdmin(new Request(`http://x/api/admin/conversations/${other.id}?message_limit=1&message_cursor=${encodeURIComponent(cursor)}`), firstOwner.p, ["conversations", other.id]);
+    expect(crossConversation.status).toBe(400);
+    expect(await crossConversation.json()).toMatchObject({ error: "invalid_cursor" });
   });
 
   it("dashboard analytics and conversation queries reject invalid parameters (#291)", async () => {
