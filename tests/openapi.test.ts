@@ -334,6 +334,86 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     expect(valid.status).toBe(200);
   });
 
+  it("accepts analytics and conversation query boundary values (#311, #312)", async () => {
+    const { p } = await owner();
+    for (const days of ["1", "90"]) {
+      const res = await dispatchAdmin(new Request(`http://x/api/admin/analytics?days=${days}`), p, ["analytics"]);
+      expect(res.status, days).toBe(200);
+    }
+    expect((await dispatchAdmin(new Request("http://x/api/admin/analytics"), p, ["analytics"])).status).toBe(200);
+
+    for (const filter of ["all", "human", "leads", "unread", "test"]) {
+      const res = await dispatchAdmin(new Request(`http://x/api/admin/conversations?filter=${filter}`), p, ["conversations"]);
+      expect(res.status, filter).toBe(200);
+    }
+    const maxSearch = await dispatchAdmin(new Request(`http://x/api/admin/conversations?q=${"x".repeat(200)}`), p, ["conversations"]);
+    expect(maxSearch.status).toBe(200);
+    const tooLong = await dispatchAdmin(new Request(`http://x/api/admin/conversations?q=${"x".repeat(201)}`), p, ["conversations"]);
+    expect(tooLong.status).toBe(400);
+    expect(await tooLong.json()).toMatchObject({ error: "invalid_input" });
+  });
+
+  it("rejects unknown fields on representative POST, PUT and PATCH dashboard writes (#313)", async () => {
+    const { p } = await owner();
+    const [lead] = await sql`SELECT id, status FROM leads WHERE project_id = ${p.id} LIMIT 1`;
+    const patch = await dispatchAdmin(new Request(`http://x/api/admin/leads/${lead.id}`, {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "won", unexpected: true }),
+    }), p, ["leads", lead.id]);
+    expect(patch.status).toBe(400);
+    expect(await patch.json()).toMatchObject({ error: "invalid_input" });
+    const [after] = await sql`SELECT status FROM leads WHERE id = ${lead.id} AND project_id = ${p.id}`;
+    expect(after.status).toBe(lead.status);
+
+    const put = await dispatchAdmin(new Request("http://x/api/admin/faq", {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify([{ question: "Hours?", answer: "9 to 6", unexpected: true }]),
+    }), p, ["faq"]);
+    expect(put.status).toBe(400);
+    expect(await put.json()).toMatchObject({ error: "invalid_input" });
+
+    const post = await dispatchAdmin(new Request("http://x/api/admin/integrations/tools", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "lookup_tool", description: "A valid description", url: "https://example.com/hook", method: "POST", unexpected: true }),
+    }), p, ["integrations", "tools"]);
+    expect(post.status).toBe(400);
+    expect(await post.json()).toMatchObject({ error: "invalid_input" });
+  });
+
+  it("keeps lead pagination stable for equal timestamps and isolated by project (#314, #315)", async () => {
+    const firstOwner = await owner();
+    const timestamp = new Date("2099-01-01T00:00:00.000Z");
+    await sql`UPDATE leads SET created_at = ${timestamp} WHERE project_id = ${firstOwner.p.id}`;
+    await sql`INSERT INTO leads (project_id, conversation_id, name, request, created_at) VALUES
+      (${firstOwner.p.id}, ${firstOwner.conversationId}, 'Tie 2', 'tie', ${timestamp}),
+      (${firstOwner.p.id}, ${firstOwner.conversationId}, 'Tie 3', 'tie', ${timestamp})`;
+    const expected = (await sql`SELECT id FROM leads WHERE project_id = ${firstOwner.p.id} ORDER BY created_at DESC, id DESC`).map((x) => x.id);
+    const first = await (await v1(firstOwner.token, "GET", "leads?limit=1")).json();
+    expect(first.items.map((x: { id: string }) => x.id)).toEqual(expected.slice(0, 1));
+    const second = await (await v1(firstOwner.token, "GET", `leads?limit=1&cursor=${encodeURIComponent(first.next_cursor)}`)).json();
+    const third = await (await v1(firstOwner.token, "GET", `leads?limit=1&cursor=${encodeURIComponent(second.next_cursor)}`)).json();
+    expect([...first.items, ...second.items, ...third.items].map((x: { id: string }) => x.id)).toEqual(expected);
+    expect(third.next_cursor).toBeNull();
+
+    const secondOwner = await owner();
+    const crossProject = await v1(secondOwner.token, "GET", `leads?limit=1&cursor=${encodeURIComponent(first.next_cursor)}`);
+    expect(crossProject.status).toBe(400);
+    expect(await crossProject.json()).toMatchObject({ error: "invalid_cursor" });
+    const allFirstProjectPages = [first, second, third].flatMap((page) => page.items);
+    expect(allFirstProjectPages.every((lead: { project_id: string }) => lead.project_id === firstOwner.p.id)).toBe(true);
+  });
+
+  it("rejects malformed, truncated and oversized pagination cursors (#325)", async () => {
+    const { token } = await owner();
+    const malformedJson = Buffer.from("{", "utf8").toString("base64url");
+    for (const cursor of ["!", malformedJson, Buffer.from(JSON.stringify({ resource: "leads" })).toString("base64url")]) {
+      const res = await v1(token, "GET", `leads?limit=1&cursor=${encodeURIComponent(cursor)}`);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: "invalid_cursor" });
+    }
+    const oversized = await v1(token, "GET", `leads?limit=1&cursor=${"a".repeat(513)}`);
+    expect(oversized.status).toBe(400);
+  });
+
   it("public endpoints return the documented shapes", async () => {
     conforms("Health", await (await healthGet()).json());
     conforms("Live", await (await liveGet()).json());
