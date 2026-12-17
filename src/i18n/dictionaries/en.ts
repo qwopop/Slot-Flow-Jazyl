@@ -410,7 +410,7 @@ export const en = {
       empty: "No conversations yet.",
       loadMore: "Load more conversations",
       loadingMore: "Loading conversations…",
-      endOfList: "You have reached the end of the conversation list."
+      endOfList: "You have reached the end of the conversation list.",
       select: "Select a conversation",
       selectHint: "Choose a conversation from the list to view the details",
       leadTag: "Lead",
@@ -455,7 +455,7 @@ export const en = {
       empty: "No leads yet. They appear when a customer leaves a phone number.",
       loadMore: "Load more leads",
       loadingMore: "Loading leads…",
-      endOfList: "You have reached the end of the lead list."
+      endOfList: "You have reached the end of the lead list.",
       name: "Name",
       phone: "Phone",
       request: "Request",
