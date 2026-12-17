@@ -164,6 +164,36 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     expect(bookings.bookings.length).toBeGreaterThan(0);
   });
 
+  it("supports opt-in cursor pagination for owner conversation and lead lists (#289)", async () => {
+    const { token, p, conversationId } = await owner();
+    const legacyConversations = await (await v1(token, "GET", "conversations")).json();
+    expect(Array.isArray(legacyConversations)).toBe(true);
+    const conversationPage = await (await v1(token, "GET", "conversations?limit=1")).json();
+    expect(conversationPage.items).toHaveLength(1);
+    expect(conversationPage).toHaveProperty("next_cursor", null);
+    const legacyLeads = await (await v1(token, "GET", "leads")).json();
+    expect(Array.isArray(legacyLeads)).toBe(true);
+    const [lead] = legacyLeads;
+    await sql`INSERT INTO leads (project_id, conversation_id, customer_id, name, phone, request)
+      VALUES (${p.id}, ${conversationId}, ${lead.customer_id}, 'Dana 2', '+77010000002', 'second'),
+             (${p.id}, ${conversationId}, ${lead.customer_id}, 'Dana 3', '+77010000003', 'third')`;
+    const first = await (await v1(token, "GET", "leads?limit=1")).json();
+    expect(first.items).toHaveLength(1);
+    expect(first.next_cursor).toEqual(expect.any(String));
+    const second = await (await v1(token, "GET", `leads?limit=1&cursor=${encodeURIComponent(first.next_cursor)}`)).json();
+    expect(second.items).toHaveLength(1);
+    expect(second.items[0].id).not.toBe(first.items[0].id);
+    expect(second.next_cursor).toEqual(expect.any(String));
+    const third = await (await v1(token, "GET", `leads?limit=1&cursor=${encodeURIComponent(second.next_cursor)}`)).json();
+    expect(third.items).toHaveLength(1);
+    expect(third.next_cursor).toBeNull();
+    const invalid = await v1(token, "GET", "leads?limit=1&cursor=invalid");
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ error: "invalid_cursor" });
+    const invalidLimit = await v1(token, "GET", "conversations?limit=201");
+    expect(invalidLimit.status).toBe(400);
+  });
+
   it("PATCH /api/v1/leads/{id} accepts the documented body and rejects an undocumented status", async () => {
     const { token } = await owner();
     const [lead] = await (await v1(token, "GET", "leads")).json();
