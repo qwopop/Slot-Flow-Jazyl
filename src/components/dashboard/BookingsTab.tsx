@@ -1,8 +1,8 @@
 "use client";
 
 import { LoadingLogo } from "@/components/site/LoadingLogo";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { errorText, Panel, useDash, useLoad } from "./shared";
+import { useEffect, useMemo, useState } from "react";
+import { Panel, useDash, useLoad } from "./shared";
 
 interface Row {
   id: string;
@@ -25,11 +25,7 @@ const CHANNELS: Record<string, string> = { telegram: "Telegram", whatsapp: "What
 export function BookingsTab() {
   const { api, t, info, locale, go, reload } = useDash();
   const b = t.dash.bookings;
-  type BookingLog = { bookings: Row[]; timezone: string; next_cursor: string | null };
-  const { data, setData } = useLoad<BookingLog>("bookings/log?limit=2000");
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState<string | null>(null);
-  const loadingMoreRef = useRef(false);
+  const { data, setData } = useLoad<{ bookings: Row[]; timezone: string }>("bookings/log");
   const [filter, setFilter] = useState<Filter>("upcoming");
   const [q, setQ] = useState("");
 
@@ -63,27 +59,6 @@ export function BookingsTab() {
     return filter === "upcoming" ? [...list].reverse() : list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, filter, q, now]);
-
-  async function loadMore() {
-    if (!data?.next_cursor || loadingMoreRef.current) return;
-    loadingMoreRef.current = true;
-    setLoadingMore(true);
-    setMoreError(null);
-    try {
-      const page = await api.get<BookingLog>(`bookings/log?limit=2000&cursor=${encodeURIComponent(data.next_cursor)}`);
-      setData((current) => {
-        if (!current) return page;
-        const known = new Set(current.bookings.map((row) => row.id));
-        const appended = page.bookings.filter((row) => !known.has(row.id));
-        return { ...current, bookings: [...current.bookings, ...appended], next_cursor: page.next_cursor };
-      });
-    } catch (e) {
-      setMoreError(errorText(t, e));
-    } finally {
-      loadingMoreRef.current = false;
-      setLoadingMore(false);
-    }
-  }
 
   async function cancel(id: string) {
     setData((d) => (d ? { ...d, bookings: d.bookings.map((r) => (r.id === id ? { ...r, status: "cancelled" as const } : r)) } : d));
@@ -181,14 +156,6 @@ export function BookingsTab() {
               })}
             </tbody>
           </table>
-        </div>
-      )}
-      {data?.next_cursor && (
-        <div className="mt-4 flex flex-col items-center gap-2">
-          {moreError && <p role="alert" className="text-sm text-danger">{moreError}</p>}
-          <button type="button" className="btn-secondary btn-sm" onClick={loadMore} disabled={loadingMore} aria-busy={loadingMore}>
-            {loadingMore ? b.loadingMore : b.loadMore}
-          </button>
         </div>
       )}
     </Panel>

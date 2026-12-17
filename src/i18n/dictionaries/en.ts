@@ -690,8 +690,6 @@ export const en = {
       empty: "No bookings yet. When the bot books a customer, the row appears here.",
       noMatch: "Nothing matches this filter.",
       openDialog: "Open dialog",
-      loadMore: "Load more bookings",
-      loadingMore: "Loading bookings…",
       test: "Test",
       notifyHint: "Telegram alerts are not connected, so you will not be notified about new bookings.",
       notifyAction: "Set up alerts",

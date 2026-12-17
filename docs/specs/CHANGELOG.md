@@ -31,4 +31,3 @@ Rules: **patch** for a clarification that changes no promise, **minor** for a ne
 | OpenAPI | 1.4.0 | 2026-12-16 | #232 | New `GET /api/admin/leads/export.csv` and `GET /api/v1/leads/export.csv`: all leads of a bot as CSV | `4cc7bad93b6c5fd7` |
 | OpenAPI | 1.5.0 | 2026-12-17 | #270 | `nightReplies` (night conversations, bot-answered, share) on the owner `Analytics` response | `e99ac4f4f3b7684e` |
 | OpenAPI | 1.6.0 | 2026-12-17 | #280 | `botMedianResponseSeconds` and `botP90ResponseSeconds` (bot-only reply time, within 24 hours) on the owner `Analytics` response | `0c4a9d825b0e2d72` |
-| OpenAPI | 1.7.0 | 2026-12-17 | #295 | Cursor pagination for owner lists, conversation histories and booking history; documented validation responses | `22d568800d904522` |
