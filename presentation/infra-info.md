@@ -88,17 +88,20 @@ The suite is k6 with weighted personas plus real headless-Chromium users, config
 | 1K | 2,062 | 51.8 ms | 0 % | 742 ms | | AKS dev cluster, through ingress + TLS |
 | 5K | 10,927 | 55.1 ms | 0 % | 917 ms | | AKS dev cluster |
 | 10K | 22,072 | 55.9 ms | 0 % | 1,050 ms | | AKS dev cluster |
-| 25K | **no result** | | | | | AKS: the generator pod was evicted for memory (k6 about 3 GiB; nodes had 2.5-3.5 GiB free; 6 vCPU regional quota, no more nodes). REPORT.md, "Where the cluster run ends" |
-| 50K-100K | **not run** | | | | | |
+| 10K | 27,386 | 711 ms | **16.5 %** | 1,160 ms | | AKS, distributed generator (4 GitHub runners), run 50068725427 |
+| 25K | 68,031 | 708 ms (p99 60 s) | **42.2 %** | 1,128 ms | | AKS, distributed; 3 web pods Pending, no node can be added |
+| **50K** | 114,806 | 14.5 s | **61.9 %** | 1,244 ms | | AKS, distributed: **breaking point**, ingress refused connections, prod failed 3 probes, run cancelled |
+| 75K-100K | **not run** | | | | | the cluster already fails at 50K |
 
 **Findings so far:** the web and API barely slow down up to 25K, and the database peaked at 22 % of one core. **First bottleneck:** bot reply time, which grows with load because the worker ran jobs in batches, so one slow job held up the rest. **Fixed (#42, PR #236):** the worker refills each job slot as soon as its job ends (`WORKER_CONCURRENCY`, default 8). At 25K, on the same machine and the same input, bot reply p95 fell from 15.95 s to 3.91 s, while HTTP p95 and database load stayed flat. The worker HPA (1-3) is the next lever, for the cluster tiers.
 
 **On the cluster (1K-10K):** p95 stays at 52-56 ms and p99 under 100 ms for 10x the load, with no failed request; browser LCP p95 is what moves first (742 ms to 1,050 ms, still "good").
 
+**On the cluster from outside (17 Dec, run 50068725427):** dev degrades from 10K (16 % failed requests) and **breaks at 50K**, where the shared ingress refuses connections and **production goes down with it**. The dev database (one instance, 512 MiB) stopped answering the monitor under load, and the HPA's extra web pods stayed Pending on the full nodes. Details, cost per tier and the two open bottlenecks: `docs/load-testing/REPORT.md`, "All 7 tiers at a glance".
+
 **Pending (#55, #42):**
-- 25K-100K on the cluster with the "Load test (dev)" workflow;
-- Grafana screenshots per tier and the HPA replica counts;
-- before and after numbers for each fix.
+- fixes for the database and the shared nodes, then a before/after at 10K and 25K;
+- Grafana screenshots of the run windows.
 
 ## Game day (15 December, production)
 

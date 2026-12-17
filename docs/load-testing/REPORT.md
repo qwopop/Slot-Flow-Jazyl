@@ -1,6 +1,28 @@
 # Load test report
 
-Issue #55. Status: **in progress.** Three sets of runs; the newest, **25K on the cluster with a distributed generator, is the breaking point** (27.7 % errors, section "25K with the distributed generator"). **On the dev cluster (AKS):** 1K, 5K and 10K ran with the plan's ramp 300 s and hold 600 s on 15 December 2026 (section below); the 25K cluster run failed four times on 16-17 December and **ends at the generator's memory, not at the application** (section "Where the cluster run ends"). **On one local machine:** 1K-25K on 15 December 2026, from the run files in [`runs/2026-12-15-local/`](runs/2026-12-15-local/); [`extract.py`](runs/2026-12-15-local/extract.py) reads them back. Do not read the local rows as cluster capacity: the server, the database and the load generator shared 4 CPUs, and there was no network between them.
+Issue #55. Status: **6 of 7 tiers measured on the cluster; 75K and 100K not run, because the cluster fails at 50K.** **The breaking point is 50K**: on 17 December run [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) (10K → 50K, distributed generator) failed 62 % of requests at 50K, the shared ingress refused connections, and **production stopped answering**, so the run's guard cancelled it (section "10K to 50K: where the cluster breaks"). The trouble starts earlier: from outside the cluster, **10K already fails 16 % of requests and 25K 42 %**, with the dev database unreachable for most of the run. Up to 10K with the generator inside the cluster (15 December), no request failed and API p95 stayed at 52-56 ms. **On one local machine:** 1K-25K on 15 December 2026, from the run files in [`runs/2026-12-15-local/`](runs/2026-12-15-local/); [`extract.py`](runs/2026-12-15-local/extract.py) reads them back. Do not read the local rows as cluster capacity: the server, the database and the load generator shared 4 CPUs, and there was no network between them.
+
+## All 7 tiers at a glance (cluster)
+
+Every row is a run against `https://dev.slotflow.kz` on AKS (3 × `Standard_B2s_v2` nodes shared by dev, prod and the platform; no node can be added under the 6 vCPU quota) in load-test mode, ramp 300 s, hold 600 s, `--concurrency 0.05`. "In-cluster" rows had k6 in a pod inside AKS with 4 Chromium visitors; "distributed" rows had k6 on 4 GitHub-hosted runners (4 vCPU, 16 GB each) with 8 Chromium visitors, merged from the raw samples of all shards (`load-test/aggregate.mjs`). The 1K-10K in-cluster runs did not record DB or HPA numbers.
+
+| Tier | Target users / online at once | Generator | VUs peak / max (incl. Chromium) | RPS hold (plan) | API p50 / p95 / p99 | LCP p95 / FCP p95 | Error rate | DB CPU peak / connections peak | Web / worker replicas (pending pods) | Cost estimate | Run |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1K | 1,000 / 50 | in-cluster | - / 52 | 2.1 whole run (3.4) | 15 / 52 / 93 ms | 742 / 742 ms | 0.00 % | not recorded | not recorded (HPA min 2 / 1) | ~$0.08 | [49622129732](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49622129732) |
+| 5K | 5,000 / 250 | in-cluster | - / 254 | 11.5 whole run (17) | 14 / 55 / 100 ms | 917 / 917 ms | 0.00 % | not recorded | not recorded | ~$0.08 | [49631269047](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49631269047) |
+| 10K | 10,000 / 500 | in-cluster | - / 505 | 23.0 whole run (34) | 14 / 56 / 92 ms | 1,050 / 1,050 ms | 0.00 % | not recorded | not recorded | ~$0.08 | [49636742112](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49636742112) |
+| 10K | 10,000 / 500 | distributed | 417 / 513 | 35.4 (34) | 193 / 711 / 45,599 ms | 1,160 / 1,148 ms | **16.45 %** | 551 m / 137 † | 3 / 1 (0) | ~$0.08 | [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) |
+| 25K | 25,000 / 1,250 | distributed | 910 / 1,282 | 90.6 (84.9) | 182 / 708 / 60,001 ms | 1,128 / 1,120 ms | **42.16 %** | 563 m / 14 | 6 / 1 (3) | ~$0.08 | [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) |
+| 25K (earlier) | 25,000 / 1,250 | distributed | 1,431 / 1,521 | 80.9 (84.9) | 339 / 45,499 / 60,001 ms | 1,564 / 1,524 ms | 27.7 % | not recorded | not recorded | ~$0.08 | [50061518906](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50061518906) |
+| **50K** | 50,000 / 2,500 | distributed | 3,184 / 3,296 | 164.5 (169.8) | 209 / 14,476 / 60,000 ms | 1,244 / 1,244 ms | **61.85 %** | 328 m / 9 | 6 / 1 (3) | ~$0.08 | [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427), **partial**: cancelled at 14:57 when prod went down |
+| 75K | 75,000 / 3,750 | | | (255) | | | | | | | **not run**: the cluster already fails at 50K |
+| 100K | 100,000 / 5,000 | | | (340) | | | | | | | **not run**: same |
+
+- **† 137 connections** is one sample at 14:18, a minute before the database stopped answering the monitor; it is above the configured `max_connections` of 100, so it is not a steady state and is left unexplained. Every other 10K sample was 1-12.
+- **DB CPU** is the CloudNativePG instance pod (`kubectl top`), in millicores; it has no CPU limit and a 512 MiB memory limit.
+- **Cost estimate** is the extra cost of one 18-minute tier slot: the three nodes run anyway, and no node can be added, so it is 3 nodes × 0.3 h × ~$0.09 per node-hour (approximate list price for `Standard_B2s_v2`, not read from the bill), about $0.08. The distributed generator runs on GitHub-hosted runners, which cost $0 for a public repository. The LLM and messengers are faked in load-test mode, so model cost is $0 (`docs/infra/finops.md`).
+- **INP p95** (distributed rows only; the in-cluster journey had no interaction): 40 ms at 10K, 24 ms at 25K and 50K. The pages stay responsive; the failures are in the API.
+- **Not in this report:** Grafana / OpenTelemetry screenshots of the run windows (14:06-14:57 UTC on 17 December, `obs.slotflow.kz`); this report was written from a session that cannot reach that host.
 
 ## Cluster runs on dev (AKS)
 
@@ -13,11 +35,44 @@ Run with `.github/workflows/load-test.yml` from inside the AKS cluster against `
 | 10K | [49636742112](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49636742112) | 505 | 22,072 | 23.0 | 13.5 / 55.9 / 91.7 ms | 0.00 % | 1,050 / 1,050 ms | 567 ms | 5 |
 | 25K, in-cluster generator | [49736654882](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49736654882), [49996017511](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/49996017511), [50005650117](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50005650117), [50008710062](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50008710062) | | | | | | | | **no result**: generator evicted for memory, see below |
 | **25K, distributed generator** | [50061518906](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50061518906) | 1,521 | 66,784 | 68.4 (hold 80.9) | 339 / 45,499 / 60,001 ms | **27.7 %** | 1,564 / 1,524 ms | 1,317 ms | 770 · **breaking point**, see "25K with the distributed generator" |
-| 50K · 75K · 100K | [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) | | | | | | | | **running** (17 Dec, 14:06-15:36 UTC), results follow in this PR |
+| 10K, 25K, 50K, distributed generator | [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) | | | | | | | | see "10K to 50K: where the cluster breaks" |
+| 75K · 100K | | | | | | | | | **not run**: the cluster fails at 50K |
 
 **What the cluster rows show.** From 1K to 10K (10x the load) the API p95 stays at 52-56 ms and p99 under 100 ms, with no failed request. The cluster's p95 is higher than the local one (13-17 ms) because every request crosses the ingress, TLS and the network instead of loopback. The first thing that moves is the browser: LCP p95 rises from 742 ms to 1,050 ms, and the browser's own request p95 from 366 to 567 ms. That is still inside the "good" LCP band (2.5 s). Dropped iterations (1, 3, 5) grow with the tier, which the plan reads as the generator pod (1.5 CPU limit) starting to fall behind, so the 10K row is valid with a caveat.
 
+## 10K to 50K: where the cluster breaks (17 December)
+
+Run [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427) planned 10K, 25K, 50K, 75K and 100K, one 18-minute slot each (ramp 300 s, hold 600 s), with the distributed generator: 4 GitHub-hosted runners, 8 Chromium visitors, all shards starting within 1 s of each other. A monitor job sampled the cluster every minute and probed production. **At 14:54-14:56 production failed three probes in a row, so the guard cancelled the run at 14:57**, 15 minutes into the 50K slot; the cleanup job put dev back as it was. The cancel cut the 50K raw files short, and the run's own merge failed on them; [#356](https://github.com/qwopop/Slot-Flow-Jazyl/pull/356) taught `aggregate.mjs` to keep what a cut-short file holds, and run [50084448968](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50084448968) (`load-test-aggregate.yml`) merged the run's artifacts again. The numbers below come from that merge.
+
+| | 10K | 25K | 50K (partial) |
+|---|---|---|---|
+| Slot (UTC) | 14:06:33-14:22:33 | 14:24:33-14:40:33 | 14:42:33-14:57:26 (cancelled) |
+| Requests | 27,386 | 68,031 | 114,806 |
+| RPS hold / peak 60 s (plan) | 35.4 / 56.6 (34) | 90.6 / 156.7 (84.9) | 164.5 / 338.6 (169.8) |
+| API p50 / p95 / p99 | 193 / 711 / 45,599 ms | 182 / 708 / 60,001 ms | 209 / 14,476 / 60,000 ms |
+| p95 by persona: visitor / customer / owner / webhook | 0.7 / 0.3 / 13.2 / 35.1 s | 0.7 / 0.4 / 35.0 / 60.0 s | 16.7 / 3.9 / 22.4 / 39.2 s |
+| Failed requests | **16.45 %**: 4,380 HTTP 500, 125 no response | **42.16 %**: 27,099 HTTP 500, 1,580 no response | **61.85 %**: 38,016 HTTP 500, 6 HTTP 502, 32,991 no response |
+| Checks passed | 81.3 % | 52.3 % | 33.9 % |
+| Chromium LCP p75 / p95, FCP p95, INP p95 | 1,044 / 1,160, 1,148, 40 ms | 1,004 / 1,128, 1,120, 24 ms | 1,032 / 1,244, 1,244, 24 ms |
+| Dropped iterations | 81 | 269 | 1,719 |
+| Web / worker replicas peak, pending pods | 3 / 1, 0 | 6 / 1, 3 | 6 / 1, 3 |
+| Web CPU peak (all web pods) | 384 m | 801 m | 1,156 m |
+| Prod probe worst | 1.65 s | 1.72 s | 15 s, **3 failed** |
+| Generator runners: peak memory / load average | 2.7 GB of 16 GB / up to 4.8 on 4 vCPU, over the whole run | | |
+
+**What happened, minute by minute (monitor samples).**
+
+1. **10K.** The web HPA went from 2 to 3 pods at 14:13. The database's CPU climbed to 551 m and its connections to 8-12. At 14:18 one sample read 137 connections, at 14:19 it read 0, and at 14:20-14:21 the monitor's `kubectl exec` into the database pod failed (no answer), while k6 recorded 4,380 HTTP 500s over the tier. The pages and the visitor and customer paths stayed fast (p95 0.7 s and 0.3 s); the owner and webhook paths, which write to the database, did not (p95 13 s and 35 s).
+2. **25K.** The HPA asked for 6 web pods at 14:32, but **3 stayed Pending**: the three nodes had no room and no node can be added. The database answered the monitor through the ramp (2-14 connections), then **in only 2 of the 12 samples from 14:29**, with its CPU at about 1 m. 42 % of requests failed; the webhook persona's p95 hit k6's 60 s timeout.
+3. **50K.** The generator delivered the planned load (164.5 RPS in the hold against 169.8 planned). Web CPU peaked at 1,156 m across the pods that were running, and the database answered the monitor in 3 of 15 samples (9, 0 and 0 connections). The k6 logs show the ingress failing at the TCP level: `connect: connection refused` at the cluster's public address, `dial: i/o timeout`, `unexpected EOF`; 32,991 requests got no response at all. **Production shares that ingress and those nodes**: its probe took 5.0 s at 14:47 and 3.3 s at 14:53, then failed at 14:54, 14:55 and 14:56, and the guard stopped the run.
+
+**Breaking point, stated plainly.** Measured from outside the cluster, **dev is already degraded at 10K** (16 % failed requests) and **fails at 50K, taking production with it**. With the generator inside the cluster (15 December) 10K had no failed request; the difference is not explained by this data. The candidates are that dev now runs a newer build than on 15 December, that the dev database holds the seeded test bots of every earlier run (nothing removes them), and that the in-cluster runs skipped the public load balancer. **75K and 100K were not run**: the cluster cannot serve 50K, so the higher tiers would only repeat a production outage.
+
+**Is the generator the limit?** No. The four runners peaked at 2.7 GB of 16 GB, and delivered 97 % of the planned 50K arrival rate. Their load average reached 4.8 on 4 vCPU, so the 50K row is near the generator's own limit; a 75K run would need 6-8 shards.
+
 ## 25K with the distributed generator (17 December)
+
+*The first distributed run, without cluster samples. Run 50068725427 (section above) repeated 25K with the samples and went on to 50K, where the cluster breaks.*
 
 Run [50061518906](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50061518906) (#344) moved k6 off the cluster: dev seeded 200 test bots in load-test mode as before, and four GitHub-hosted runners (4 vCPU, 16 GB each) ran the 25K plan as four exact k6 execution segments, ramp 300 s, hold 600 s, `--concurrency 0.05`, 8 real Chromium visitors. The report job merged the raw samples of all four shards (`load-test/aggregate.mjs`), so the percentiles are over every request, not averages of shards.
 
@@ -137,13 +192,27 @@ Column notes:
 
 **Caveats.** These are single runs on one 4-CPU machine, using the mock model (its replies are instant, so real LLM latency comes on top). A cluster run should confirm the gain with `queue_oldest_due_seconds` and worker replicas.
 
+### Bottleneck 2: the dev database stops answering under load (found 17 Dec, not fixed)
+
+**Evidence.** In run 50068725427 the monitor could not `kubectl exec` into the database pod at 14:20-14:21 (10K hold), in 10 of 12 samples from 14:29 (25K) and in 12 of 15 during 50K; its CPU fell to about 1 m while the API returned HTTP 500s, and the two personas that write to the database (owner, webhook) failed first. The configuration it ran with: one CloudNativePG instance with a **512 MiB memory limit**, `shared_buffers` 128 MB and `max_connections` 100, behind PgBouncer with `default_pool_size` 20 (`infra/k8s/platform/database/dev.yaml`). Whether the pod was OOM-killed, restarted or only too busy to answer is **not proven** by these samples; `kubectl -n slotflow-dev get pod slotflow-db-1` (RESTARTS) and its events for 14:15-14:57 UTC would show it.
+
+**Proposed fix, not applied before the deadline.** Give the dev database the prod database's memory (or at least 1-2 GiB, with a matching request so the scheduler reserves it), raise PgBouncer's pool to match the web and worker replicas, remove the seeded load-test bots after each run, and re-run 10K and 25K from the same generator for the before/after.
+
+### Bottleneck 3: no room to scale, and prod shares the blast radius (found 17 Dec, not fixed)
+
+**Evidence.** At 25K and 50K the HPA asked for 6 web pods and 3 stayed Pending; the cluster autoscaler cannot add a node (6 vCPU quota, all used). At 50K the shared Traefik ingress refused connections and production's probe failed three times in a row.
+
+**Proposed fix.** Separate prod from dev (its own node pool, or at least a `PriorityClass` and `ResourceQuota` so dev pods are evicted first), a quota raise or a larger node size, and rate limits that stay on for dev during a load test at a level that protects the ingress. The quota is outside the team's control on Azure for Students.
+
 ## Still to do (cluster)
 
 - [x] 1K, 5K and 10K on dev with `.github/workflows/load-test.yml`, ramp 300 s and hold 600 s (section "Cluster runs on dev").
-- [x] 25K on dev with the distributed generator (#344, run 50061518906): **breaking point**, 27.7 % failed requests.
-- [ ] 50K, 75K and 100K on dev: the first distributed run stopped after 25K (a workflow bug, fixed in #344). Re-run with the fix: [50068725427](https://github.com/qwopop/Slot-Flow-Jazyl/actions/runs/50068725427), tiers 10K, 25K, 50K, 75K and 100K, 4 generator shards, ramp 300 s, hold 600 s, `--concurrency 0.05`, 8 Chromium visitors; first tier at 14:06:32 UTC, one 18-minute slot per tier.
-- [ ] Root cause of the 25K errors from the cluster samples (HPA, DB connections, Pending pods), then a fix and a before/after.
+- [x] 25K on dev with the distributed generator (#344, run 50061518906): 27.7 % failed requests, no cluster samples (superseded by run 50068725427).
+- [x] 10K, 25K and 50K on dev with the distributed generator and cluster samples (run 50068725427, merged by run 50084448968): **breaking point at 50K**, prod went down and the run was cancelled.
+- [ ] 75K and 100K: not run, because the cluster fails at 50K (bottlenecks 2 and 3).
+- [x] Cluster samples during the run: HPA replicas, Pending pods, DB connections and CPU, prod probe (section "10K to 50K").
+- [ ] Root cause of the database failures (bottleneck 2): pod restarts and events for the run window.
 - [ ] Grafana / OpenTelemetry screenshots for each run window (`obs.slotflow.kz`).
-- [ ] Pod replicas from the HPA and node-hours per tier for the cost column (`docs/infra/finops.md`).
+- [x] Pod replicas from the HPA and a cost estimate per tier (table "All 7 tiers at a glance").
 - [x] Before/after for fix 1 in #42 (worker job slots), locally at 25K.
-- [ ] The same before/after on dev, at 25K and above.
+- [ ] A before/after on dev for bottlenecks 2 and 3, at 10K and 25K.
