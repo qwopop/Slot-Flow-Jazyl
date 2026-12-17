@@ -45,6 +45,8 @@ flowchart LR
 
 **SSL Labs A+** for `app.slotflow.kz` on 15 Dec 2026, 15:29 UTC: TLS 1.3, HSTS, HTTP to HTTPS 308 ([`tls-proof.png`](../docs/infra/tls-proof.png)). Certificates come from cert-manager and renew automatically.
 
+**DNS** for `slotflow.kz` at PS.kz, taken 17 Dec 2026, 23:18: A records for the apex, `app.`, `api.`, `dev.` and `obs.` all point to the cluster's ingress IP; NS at ps.kz; MX and an SPF TXT record for mail ([`dns-proof.png`](../docs/infra/dns-proof.png)). The PS.kz account name and id are masked in the image.
+
 ## What runs where
 
 | Requirement | How | Where |

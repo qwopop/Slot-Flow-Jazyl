@@ -90,18 +90,25 @@ Feature requests sent from a phone became `phone-triggered` issues, accepted by 
 | Issue | Request | Result |
 |---|---|---|
 | [#287](https://github.com/qwopop/Slot-Flow-Jazyl/issues/287) (also #286, #294 for the same request) | localized "Back to top" link in the landing footer; orchestrator run `run-mxrdzb46-4a9f6d` | merged in PR [#342](https://github.com/qwopop/Slot-Flow-Jazyl/pull/342) |
-| [#299](https://github.com/qwopop/Slot-Flow-Jazyl/issues/299) | darker hero button for 4.5:1 contrast | merged in PR [#349](https://github.com/qwopop/Slot-Flow-Jazyl/pull/349) |
+| [#299](https://github.com/qwopop/Slot-Flow-Jazyl/issues/299) | darker hero button for 4.5:1 contrast; the bot opened PR [#326](https://github.com/qwopop/Slot-Flow-Jazyl/pull/326) (QA retried once, red-team 3 low/medium findings, $2.68), which was closed without merge | the change shipped in PR [#349](https://github.com/qwopop/Slot-Flow-Jazyl/pull/349) |
 | [#359](https://github.com/qwopop/Slot-Flow-Jazyl/issues/359), [#360](https://github.com/qwopop/Slot-Flow-Jazyl/issues/360) | green hero button | open |
 
-The bot itself came in with #157 and was hardened in #222; #329 moved speech-to-text to a faster model. The issue text of each request is the evidence of what was sent. Telegram chat screenshots are not in the repository.
+The bot itself came in with #157 and was hardened in #222; #329 moved speech-to-text to a faster model. ### Telegram chat screenshots (17 December)
+
+| File | What it shows |
+|---|---|
+| [`01`](../docs/evidence/phone-to-dev/01-start-request-issue-299.jpg) | `/start`, the feature request as text, the intake agent creating issue #299 `[feature, ai-agent, phone-triggered]`, stage 2/8 |
+| [`02`](../docs/evidence/phone-to-dev/02-stages-pr-checks-dev-url-cost.jpg) | stages 3/8 to 8/8 (a QA failure sent back to building, then red-team), issue #299, PR #326, the checks, the dev URL after merge, **2,685,812 tokens, $2.68** |
+| [`03`](../docs/evidence/phone-to-dev/03-voice-request-necessity-questions.jpg) | a **voice** request, its transcript, and the necessity validator asking four clarifying questions before spending effort (78,409 tokens, $0.25) |
+| [`04`](../docs/evidence/phone-to-dev/04-voice-answer-issue-360.jpg) | the **voice** answer, its transcript, and the request re-checked and filed as issue #360 |
+
+Request 03-04 is the necessity-validation step: the bot pushed back and asked questions, and only the answer created the issue. Screenshot 02 ends with `Reply: approve <run id>`, the human approval gate before production. The issue text of each request is also in the issues themselves.
 
 ## Not done as of 17 December, 23:15
 
-- **Phone-to-dev chat screenshots (#62):** the phone-triggered issues and merged PRs above exist; screenshots of the Telegram chat itself are not committed.
 - **Production phone alert and On-Call packet (#52):** the alert rules exist; delivery to a phone is not wired in the cluster.
 - **Cluster load above 10K (#55):** with the generator moved to GitHub runners, dev fails 16 % of requests at 10K and 42 % at 25K because the dev database restarts at its memory limit, and 50K was cancelled when prod went down; 75K-100K not run (see `docs/load-testing/REPORT.md`, "All 7 tiers at a glance" and "Root cause").
 
 ## Evidence still to add
 
-- **Phone-to-dev** (#62): chat screenshots of the requests above. The `phone-triggered` issues and merged PRs already exist (table above).
 - **Production phone alert** (#52): a live alert with the On-Call packet. Needs the Telegram alert secret in the cluster.
