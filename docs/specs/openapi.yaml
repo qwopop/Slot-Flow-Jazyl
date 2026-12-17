@@ -2175,7 +2175,7 @@ components:
         created_at: { type: string, format: date-time }
     ConversationDetail:
       type: object
-      required: [conversation, messages, messages_next_cursor, leads, bookings, followups]
+      required: [conversation, messages, leads, bookings, followups]
       properties:
         conversation: { $ref: "#/components/schemas/ConversationRecord" }
         messages: { type: array, items: { $ref: "#/components/schemas/Message" } }
