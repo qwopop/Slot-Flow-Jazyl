@@ -471,6 +471,8 @@ export const ru: Dict = {
       timezone: "Часовой пояс",
       model: "Модель ИИ",
       modelOwnKeyOnly: "нужен свой API-ключ",
+      unsaved: "Есть несохранённые изменения",
+      saveAll: "Сохранить всё",
       tone: "Тон общения",
       tonePlaceholder: "дружелюбно, коротко, на «вы»",
       prompt: "Инструкция бота",

@@ -315,6 +315,46 @@ test.describe("owner dashboard", () => {
     await expect(caption).toBeVisible();
   });
 
+  test("bot settings: edits are kept after a reload, and unsaved edits are flagged instead of silently lost", async ({ page }) => {
+    await page.goto(`/en/bot/${seed.token}#settings`);
+    const model = page.locator("#s-model");
+    const night = page.locator("#s-night");
+    await expect(model).toBeVisible({ timeout: 15_000 });
+    const bar = page.getByTestId("unsaved-bar");
+    await expect(bar).toHaveCount(0);
+
+    await model.selectOption("gemini-3.5-flash-lite");
+    await night.fill("At night we reply at 9:00");
+    await expect(bar).toBeVisible();
+    // The Save at the bottom of the page belongs to the FAQ: it must not hide that the model and night text are unsaved.
+    await page.getByRole("button", { name: "Save", exact: true }).last().click();
+    await expect(page.getByText("✓ Saved")).toBeVisible();
+    await expect(bar).toBeVisible();
+
+    await bar.getByRole("button", { name: "Save all" }).click();
+    await expect(bar).toHaveCount(0);
+    await page.reload();
+    await expect(model).toHaveValue("gemini-3.5-flash-lite", { timeout: 15_000 });
+    await expect(night).toHaveValue("At night we reply at 9:00");
+
+    // The General panel saves on its own button, right under the model; this also restores the seed for later tests.
+    await model.selectOption("gpt-4.1-mini");
+    await night.fill("");
+    await page.locator("section", { has: page.getByRole("heading", { name: "General" }) }).getByRole("button", { name: "Save", exact: true }).click();
+    await expect(bar).toHaveCount(0);
+    await page.reload();
+    await expect(model).toHaveValue("gpt-4.1-mini", { timeout: 15_000 });
+    await expect(night).toHaveValue("");
+
+    // Leaving with an unsaved edit asks first.
+    await model.selectOption("gemini-3.5-flash");
+    const dialog = page.waitForEvent("dialog");
+    await page.close({ runBeforeUnload: true });
+    const d = await dialog;
+    expect(d.type()).toBe("beforeunload");
+    await d.accept();
+  });
+
   test("a malformed token is a 404 and a wrong but well-formed token does not leak anything", async ({ page }) => {
     expect((await page.goto("/en/bot/short"))?.status()).toBe(404);
     await page.goto(`/en/bot/${"a".repeat(48)}`);
