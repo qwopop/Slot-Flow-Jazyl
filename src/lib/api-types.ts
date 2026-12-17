@@ -2464,6 +2464,7 @@ export interface operations {
             };
             /** @description Database unreachable */
             503: {
+                /** @description The idempotency claim could not be read */
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3962,6 +3963,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description Viber could not be reached (network or gateway failure); the token was not judged */
             502: {
+                /** @description The provider send failed or its result is uncertain */
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4330,6 +4332,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description Optional client-generated key. Same key and payload replay the original result for seven days; a different payload returns 409. Pending/uncertain deliveries are not automatically retried. */
                 "Idempotency-Key"?: string;
             };
             path: {
@@ -4348,6 +4351,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: {
+                /** @description The key is already in progress or was reused with a different payload */
                 headers: {
                     [name: string]: unknown;
                 };
