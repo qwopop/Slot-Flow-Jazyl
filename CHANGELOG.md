@@ -5,6 +5,7 @@ User-visible changes, newest first. Every entry links to the GitHub Issue it shi
 ## 2026-12-17
 
 ### Fixed
+- **Website links and files in the knowledge base:** adding a link or file no longer fails with "openai /embeddings 401: Incorrect API key". The server's OpenRouter key was being sent to OpenAI; it now goes to OpenRouter. The error text shown in the dashboard no longer includes any part of an API key (#363).
 - **Website chat on a local test page:** the chat now opens when the page that embeds it is opened as a file on the owner's computer (`file:///...`), which is how most owners first try the embed code. Before, the button appeared but the panel said "refused to connect". Every other page still cannot be framed by other sites (#350).
 
 ### Added

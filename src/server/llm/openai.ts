@@ -87,6 +87,12 @@ export function createGroqProvider(apiKey: string): LLMProvider {
   return createCompatProvider({ name: "groq", baseUrl: env.groqBaseUrl, minOutputTokens: 2048 }, apiKey);
 }
 
+/** OpenRouter names embedding models with their vendor ("openai/text-embedding-3-small"); stored chunks keep the plain name. */
+function wireEmbeddingModel(ep: Endpoint): string {
+  const m = env.embeddingModel;
+  return hostIs(ep.baseUrl, OPENROUTER_HOST) && !m.includes("/") ? `openai/${m}` : m;
+}
+
 function createCompatProvider(ep: Endpoint, apiKey: string): LLMProvider {
   return {
     name: ep.name,
@@ -127,7 +133,7 @@ function createCompatProvider(ep: Endpoint, apiKey: string): LLMProvider {
       const out: number[][] = [];
       for (let i = 0; i < texts.length; i += 64) {
         const batch = texts.slice(i, i + 64).map((t) => t.slice(0, 8000));
-        const data = await call(ep, apiKey, "/embeddings", { model: env.embeddingModel, input: batch, dimensions: 1536 });
+        const data = await call(ep, apiKey, "/embeddings", { model: wireEmbeddingModel(ep), input: batch, dimensions: 1536 });
         for (const d of data.data) out.push(d.embedding);
       }
       return out;
