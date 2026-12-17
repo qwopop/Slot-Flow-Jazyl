@@ -198,6 +198,22 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     conforms("Captcha", await (await captchaGet()).json());
   });
 
+  it("rejects empty and unknown-only owner lead patches", async () => {
+    const { p } = await owner();
+    const [lead] = await sql`SELECT id, status FROM leads WHERE project_id = ${p.id} LIMIT 1`;
+    expect(lead).toBeTruthy();
+    for (const payload of [{}, { unexpected: true }]) {
+      const res = await dispatchAdmin(
+        new Request(`http://x/api/admin/leads/${lead.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }),
+        p,
+        ["leads", String(lead.id)],
+      );
+      expect(res.status).toBe(400);
+    }
+    const [after] = await sql`SELECT status FROM leads WHERE id = ${lead.id} AND project_id = ${p.id}`;
+    expect(after.status).toBe(lead.status);
+  });
+
   it("the widget endpoint returns the documented settings", async () => {
     const { p } = await owner();
     const res = await dispatchAdmin(new Request("http://x/api/admin/channels/web", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) }), p, ["channels", "web"]);
