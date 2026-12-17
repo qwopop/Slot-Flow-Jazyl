@@ -242,8 +242,13 @@ describe("OpenAPI contract: real responses match the documented schemas", () => 
     conforms("Error", await unknown.json());
   });
 
-  it("paginates dashboard conversation messages and rejects invalid cursors (#290)", async () => {
+  it("paginates dashboard conversation messages and rejects invalid cursors (#290, #310)", async () => {
     const { p, conversationId } = await owner();
+    const legacy = await dispatchAdmin(new Request(`http://x/api/admin/conversations/${conversationId}`), p, ["conversations", conversationId]);
+    expect(legacy.status).toBe(200);
+    const legacyBody = await legacy.json();
+    expect(legacyBody.messages).toEqual(expect.any(Array));
+    expect(legacyBody).not.toHaveProperty("messages_next_cursor");
     const first = await dispatchAdmin(
       new Request(`http://x/api/admin/conversations/${conversationId}?message_limit=1`),
       p,
