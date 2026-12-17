@@ -2,7 +2,7 @@
 
 import { LoadingLogo } from "@/components/site/LoadingLogo";
 import { useRef, useState } from "react";
-import { errorText, fmtDate, Panel, useDash, useLoad } from "./shared";
+import { errorText, fmtDate, Panel, useCursorLoad, useDash } from "./shared";
 
 interface Lead {
   id: string;
@@ -18,7 +18,7 @@ const STATUSES = ["new", "in_progress", "won", "lost"] as const;
 
 export function LeadsTab() {
   const { api, t, locale, go, reload } = useDash();
-  const { data, setData, error, reload: reloadLeads } = useLoad<Lead[]>("leads");
+  const { data, setData, error, reload: reloadLeads, nextCursor, loadingMore, moreError, loadMore } = useCursorLoad<Lead>("leads", 500);
   const [view, setView] = useState<"table" | "kanban">("table");
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState({ name: "", phone: "", request: "" });
@@ -101,7 +101,7 @@ export function LeadsTab() {
           {error && <div className="mb-3 flex items-center gap-3 text-sm" role="alert"><span>{errorText(t, error)}</span><button type="button" className="btn-secondary btn-sm" onClick={() => reloadLeads()}>{t.common.retry}</button></div>}
           {view === "table" ? (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table data-testid="leads-table" className="w-full text-left text-sm">
             <thead className="text-xs uppercase text-muted">
               <tr>
                 <th className="py-2 pr-3">{t.dash.leads.date}</th>
@@ -114,7 +114,7 @@ export function LeadsTab() {
             </thead>
             <tbody className="divide-y divide-line">
               {data.map((l) => editId === l.id ? (
-                <tr key={l.id}>
+                <tr key={l.id} data-testid="lead-row">
                   <td className="whitespace-nowrap py-2 pr-3 text-xs text-muted align-top">{fmtDate(locale, l.created_at)}</td>
                   <td className="py-2 pr-3" colSpan={3}>{editFields(l.id)}</td>
                   <td className="py-2 pr-3 align-top">{statusSelect(l)}</td>
@@ -143,7 +143,7 @@ export function LeadsTab() {
               <h3 className="mb-2 text-xs font-bold uppercase text-muted">{t.dash.leads.statuses[s]} · {data.filter((l) => l.status === s).length}</h3>
               <ul className="space-y-2">
                 {data.filter((l) => l.status === s).map((l) => (
-                  <li key={l.id} className="card p-3 text-xs">
+                  <li key={l.id} data-testid="lead-card" className="card p-3 text-xs">
                     {editId === l.id ? editFields(l.id) : (
                       <>
                         <p className="font-semibold">{l.name || "—"}</p>
@@ -159,6 +159,25 @@ export function LeadsTab() {
             </div>
           ))}
         </div>
+          )}
+          {nextCursor && (
+            <div className="mt-4 flex flex-col items-center gap-2">
+              {moreError != null && <p className="text-xs text-danger" role="alert">{errorText(t, moreError)}</p>}
+              <button
+                type="button"
+                data-testid="load-more-leads"
+                aria-label={t.dash.leads.loadMore}
+                aria-busy={loadingMore}
+                disabled={loadingMore}
+                className="btn-secondary btn-sm"
+                onClick={() => loadMore()}
+              >
+                {loadingMore ? t.dash.leads.loadingMore : moreError != null ? t.common.retry : t.dash.leads.loadMore}
+              </button>
+            </div>
+          )}
+          {data && data.length > 0 && !nextCursor && (
+            <p className="mt-4 text-center text-xs text-muted" role="status" aria-live="polite">{t.dash.leads.endOfList}</p>
           )}
         </>
       )}
