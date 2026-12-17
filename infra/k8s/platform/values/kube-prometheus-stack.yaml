@@ -3,6 +3,8 @@ fullnameOverride: kps
 crds: { enabled: false }   # owned by the prometheus-operator-crds release (installed first)
 prometheus:
   prometheusSpec:
+    scrapeInterval: 30s
+    evaluationInterval: 30s
     retention: 7d
     enableRemoteWriteReceiver: true        # the OTel Collector pushes application metrics here
     enableFeatures: [exemplar-storage]     # links metric points to Tempo traces
