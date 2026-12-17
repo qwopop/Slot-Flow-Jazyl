@@ -3,6 +3,7 @@
  * (header X-Admin-Token) and every query is scoped to that project (tenant isolation).
  */
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { adapterFor, getChannel } from "./channels";
 import { connectTelegram, disconnectTelegram, telegramHealth } from "./channels/telegram-service";
@@ -432,24 +433,74 @@ const routes: Record<string, Handler> = {
     return { ok: true };
   },
   "POST conversations/:id/send": async ({ req, p, params }) => {
+    const rawKey = req.headers.get("Idempotency-Key");
+    const idempotencyKey = rawKey?.trim() ?? null;
+    if (rawKey !== null && (!idempotencyKey || idempotencyKey.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey))) {
+      throw new HttpError(400, "invalid_idempotency_key");
+    }
     const { text } = await body(req, z.strictObject({ text: z.string().trim().min(1).max(4000) }));
     const [c] = await sql`SELECT c.*, cu.external_id FROM conversations c JOIN customers cu ON cu.id = c.customer_id WHERE c.id = ${params[0]} AND c.project_id = ${p.id}`;
     if (!c) throw new HttpError(404, "not_found");
+
+    // Claim before calling the provider. A concurrent retry sees the pending row and cannot send twice.
+    let idempotencyRecordId: string | null = null;
+    if (idempotencyKey) {
+      const requestHash = createHash("sha256").update(JSON.stringify({ text })).digest("hex");
+      const claim = await sql.begin(async (tx) => {
+        // Completed results are replayable for seven days. Pending records are deliberately retained:
+        // a provider may have accepted the message even if the application did not persist its response.
+        await tx`DELETE FROM owner_message_idempotency WHERE status = 'completed' AND expires_at <= now()`;
+        const [inserted] = await tx`INSERT INTO owner_message_idempotency
+          (project_id, conversation_id, idempotency_key, request_hash)
+          VALUES (${p.id}, ${c.id}, ${idempotencyKey}, ${requestHash})
+          ON CONFLICT (project_id, conversation_id, idempotency_key) DO NOTHING
+          RETURNING id`;
+        if (inserted) return { kind: "claimed" as const, id: inserted.id as string };
+
+        const [existing] = await tx`SELECT request_hash, status, response_body
+          FROM owner_message_idempotency
+          WHERE project_id = ${p.id} AND conversation_id = ${c.id} AND idempotency_key = ${idempotencyKey}
+          FOR UPDATE`;
+        if (!existing) throw new HttpError(503, "idempotency_claim_unavailable");
+        if (existing.request_hash !== requestHash) throw new HttpError(409, "idempotency_key_reused");
+        if (existing.status === "completed" && existing.response_body) {
+          return { kind: "replay" as const, response: existing.response_body as { ok: true; id: string } };
+        }
+        throw new HttpError(409, "idempotency_in_progress");
+      });
+      if (claim.kind === "replay") return claim.response;
+      idempotencyRecordId = claim.id;
+    }
+
     const ch = c.channel_id ? await getChannel(c.channel_id) : null;
     let externalId: string | undefined;
     if (ch && ch.type !== "test" && ch.type !== "demo" && ch.type !== "web") {
       try {
         externalId = await adapterFor(ch.type).sendText(ch, c.external_id, text);
       } catch (e) {
+        // Keep the key pending on provider/network errors: delivery may have succeeded remotely.
         throw new HttpError(502, "send_failed", (e as Error).message);
       }
     }
-    // Writing as the owner means a human is handling the dialog.
-    await sql`UPDATE conversations SET mode = 'human', needs_human = false, last_message_at = now() WHERE id = ${c.id}`;
+
+    // Persist the message and replayable result atomically after the provider call.
+    const response = await sql.begin(async (tx) => {
+      await tx`UPDATE conversations SET mode = 'human', needs_human = false, last_message_at = now() WHERE id = ${c.id}`;
+      const [m] = await tx`INSERT INTO messages (project_id, conversation_id, direction, sender, type, content, external_id)
+        VALUES (${p.id}, ${c.id}, 'out', 'owner', 'text', ${text}, ${externalId ? `out:${externalId}` : null}) RETURNING id`;
+      const result = { ok: true as const, id: m.id as string };
+      if (idempotencyRecordId) {
+        const updated = await tx`UPDATE owner_message_idempotency
+          SET status = 'completed', response_body = ${tx.json(result)}, message_id = ${m.id},
+              completed_at = now(), expires_at = now() + interval '7 days'
+          WHERE id = ${idempotencyRecordId} AND status = 'pending'
+          RETURNING id`;
+        if (!updated.length) throw new HttpError(409, "idempotency_in_progress");
+      }
+      return result;
+    });
     await cancelFollowups(c.id);
-    const [m] = await sql`INSERT INTO messages (project_id, conversation_id, direction, sender, type, content, external_id)
-      VALUES (${p.id}, ${c.id}, 'out', 'owner', 'text', ${text}, ${externalId ? `out:${externalId}` : null}) RETURNING id, created_at`;
-    return { ok: true, id: m.id };
+    return response;
   },
   "GET messages/:id/trace": async ({ p, params }) => {
     const [m] = await sql`SELECT id, content, trace, created_at, tokens_in, tokens_out, cost_usd FROM messages WHERE id = ${params[0]} AND project_id = ${p.id}`;
