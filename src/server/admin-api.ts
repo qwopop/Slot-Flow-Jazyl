@@ -370,7 +370,7 @@ const routes: Record<string, Handler> = {
   /** The bookings table: stable keyset pagination; the first page remains compatible with existing clients. */
   "GET bookings/log": async ({ p, url }) => {
     const params = z.strictObject({
-      limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(200)).default("100"),
+      limit: z.string().regex(/^\\d+$/).transform(Number).pipe(z.number().int().min(1).max(2000)).default("2000"),
       cursor: z.string().max(512).optional(),
     }).parse({ limit: url.searchParams.get("limit") ?? undefined, cursor: url.searchParams.get("cursor") ?? undefined });
     let before: { startsAt: string; id: string } | null = null;
