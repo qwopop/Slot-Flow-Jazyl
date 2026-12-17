@@ -81,6 +81,9 @@ export async function getProject(id: string): Promise<Project | null> {
 export async function rotateAdminToken(projectId: string) {
   const token = generateAdminToken();
   await sql`UPDATE projects SET admin_token_hash = ${hashToken(token)}, updated_at = now() WHERE id = ${projectId}`;
+  // The owner rotates the token when the old one may have leaked: end every OAuth grant of the MCP connector too (#357).
+  await sql`DELETE FROM oauth_tokens WHERE project_id = ${projectId}`;
+  await sql`DELETE FROM oauth_codes WHERE project_id = ${projectId}`;
   await audit(projectId, "owner", "admin_token.rotated");
   return token;
 }

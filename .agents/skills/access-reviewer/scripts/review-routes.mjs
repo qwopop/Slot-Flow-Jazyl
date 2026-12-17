@@ -22,6 +22,7 @@ if (!existsSync(apiDir) || !existsSync(allowFile)) {
 /** Guards in the order they are reported. Each pattern is the call or header the guard needs in the handler's code. */
 const GUARDS = [
   ["owner token", /requireProject\(/],
+  ["owner token or OAuth access token (MCP only)", /requireMcpProject\(/],
   ["webhook secret header", /x-telegram-bot-api-secret-token/],
   ["webhook signature", /x-viber-content-signature|x-hub-signature-256/],
   ["webhook verify token", /verifyMetaWebhook\(|verifyWebhook\(/],

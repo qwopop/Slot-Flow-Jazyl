@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { seed } from "./helpers";
 
@@ -359,5 +360,48 @@ test.describe("owner dashboard", () => {
     expect((await page.goto("/en/bot/short"))?.status()).toBe(404);
     await page.goto(`/en/bot/${"a".repeat(48)}`);
     await expect(page.getByText("E2E Dental")).toHaveCount(0);
+  });
+});
+
+test.describe("MCP connector OAuth (#357)", () => {
+  test("a connector discovers OAuth, registers, the owner approves a saved bot, and the token lists the MCP tools", async ({ page, request }) => {
+    const unauth = await request.post("/api/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
+    expect(unauth.status()).toBe(401);
+    const challenge = unauth.headers()["www-authenticate"];
+    expect(challenge).toContain("resource_metadata=");
+    const resourceUrl = new URL(challenge.match(/resource_metadata="([^"]+)"/)![1]);
+    const resource = await (await request.get(resourceUrl.pathname)).json();
+    const meta = await (await request.get("/.well-known/oauth-authorization-server")).json();
+    expect(resource.authorization_servers).toEqual([meta.issuer]);
+
+    const redirectUri = "https://connector.example/callback";
+    const client = await (await request.post(new URL(meta.registration_endpoint).pathname, { data: { client_name: "ChatGPT", redirect_uris: [redirectUri] } })).json();
+    const verifier = randomBytes(32).toString("base64url");
+    const challengeB64 = createHash("sha256").update(verifier).digest("base64url");
+
+    // The owner has the bot saved in this browser, as after creating it.
+    await page.goto("/en/my-bots");
+    await page.evaluate((token) => localStorage.setItem("sf_bots", JSON.stringify([{ token, name: "E2E Dental", createdAt: new Date().toISOString() }])), seed.token);
+    let landed = "";
+    await page.route("https://connector.example/**", async (route) => {
+      landed = route.request().url();
+      await route.fulfill({ body: "ok" });
+    });
+    const q = new URLSearchParams({ client_id: client.client_id, redirect_uri: redirectUri, response_type: "code", code_challenge: challengeB64, code_challenge_method: "S256", state: "s1", resource: resource.resource });
+    await page.goto(`${new URL(meta.authorization_endpoint).pathname}?${q}`);
+    await expect(page.getByRole("heading", { name: "Connect ChatGPT to your bot" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Allow" })).toBeDisabled();
+    await page.getByLabel("E2E Dental").check();
+    await page.getByRole("button", { name: "Allow" }).click();
+    await expect.poll(() => landed).toContain("code=");
+    const back = new URL(landed);
+    expect(back.searchParams.get("state")).toBe("s1");
+
+    const tokens = await (await request.post(new URL(meta.token_endpoint).pathname, { form: { grant_type: "authorization_code", code: back.searchParams.get("code")!, code_verifier: verifier, redirect_uri: redirectUri, client_id: client.client_id } })).json();
+    const tools = await request.post("/api/mcp", { headers: { authorization: `Bearer ${tokens.access_token}` }, data: { jsonrpc: "2.0", id: 2, method: "tools/list" } });
+    expect(tools.status()).toBe(200);
+    expect((await tools.json()).result.tools.map((t: { name: string }) => t.name)).toContain("get_settings");
+    // The same token does not open the dashboard API.
+    expect((await request.get("/api/admin/project", { headers: { authorization: `Bearer ${tokens.access_token}` } })).status()).toBe(401);
   });
 });

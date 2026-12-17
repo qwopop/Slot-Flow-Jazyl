@@ -37,6 +37,15 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // OAuth discovery for the MCP connector (#357). Route folders can't start with a dot, so the well-known URLs are rewrites.
+  async rewrites() {
+    return [
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/oauth/protected-resource" },
+      { source: "/.well-known/oauth-protected-resource/api/mcp", destination: "/api/oauth/protected-resource" },
+      { source: "/.well-known/oauth-authorization-server", destination: "/api/oauth/metadata" },
+      { source: "/.well-known/oauth-authorization-server/api/mcp", destination: "/api/oauth/metadata" },
+    ];
+  },
   async headers() {
     return [
       // Everything except the embeddable chat may not be framed by other sites.

@@ -2,9 +2,9 @@
 
 > Generated from the database schema by `npm run docs:data-model` (after `npm run db:migrate`). Do not edit by hand: `tests/data-model.test.ts` fails when this file is out of date. Purposes live in `scripts/lib/data-model.ts`.
 
-PostgreSQL 16 with the `pgvector` and `pgcrypto` extensions. 34 tables.
+PostgreSQL 16 with the `pgvector` and `pgcrypto` extensions. 37 tables.
 
-Schema version: 015 (latest migration `015_agency_plan.sql`).
+Schema version: 016 (latest migration `016_oauth.sql`).
 
 ## Relationships
 
@@ -43,6 +43,10 @@ erDiagram
   projects ||--o{ messages : "project_id"
   projects ||--o{ notification_destinations : "project_id"
   projects ||--o{ notifications : "project_id"
+  oauth_clients ||--o{ oauth_codes : "client_id"
+  projects ||--o{ oauth_codes : "project_id"
+  oauth_clients ||--o{ oauth_tokens : "client_id"
+  projects ||--o{ oauth_tokens : "project_id"
   projects ||--o{ pending_confirmations : "project_id"
   projects ||--o{ price_items : "project_id"
   conversations ||--o{ unanswered_questions : "conversation_id"
@@ -90,6 +94,9 @@ These hold for every row and are enforced by the schema (constraints below) or b
 - [`messages`](#messages)
 - [`notification_destinations`](#notification_destinations)
 - [`notifications`](#notifications)
+- [`oauth_clients`](#oauth_clients)
+- [`oauth_codes`](#oauth_codes)
+- [`oauth_tokens`](#oauth_tokens)
 - [`pending_confirmations`](#pending_confirmations)
 - [`pilot_requests`](#pilot_requests)
 - [`price_items`](#price_items)
@@ -602,6 +609,54 @@ Alerts to the owner (new lead, booking, handoff...) and whether they were delive
 Indexes:
 
 - `INDEX ON notifications USING btree (project_id, created_at DESC)`
+
+### oauth_clients
+
+MCP connector clients (ChatGPT, Claude) that registered themselves through OAuth dynamic registration: a name, redirect URIs and, for confidential clients, the SHA-256 hash of a secret (#357).
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | text | no |  | PK |
+| `name` | text | no | `''::text` |  |
+| `redirect_uris` | text[] | no |  |  |
+| `secret_hash` | text | yes |  |  |
+| `created_at` | timestamptz | no | `now()` |  |
+
+### oauth_codes
+
+One-time OAuth authorization codes (10 minutes, PKCE S256), stored as hashes; issued when an owner approves a connector for one bot.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `code_hash` | text | no |  | PK |
+| `client_id` | text | no |  | FK → oauth_clients(id) ON DELETE CASCADE |
+| `project_id` | uuid | no |  | FK → projects(id) ON DELETE CASCADE |
+| `redirect_uri` | text | no |  |  |
+| `code_challenge` | text | no |  |  |
+| `expires_at` | timestamptz | no |  |  |
+
+Indexes:
+
+- `INDEX ON oauth_codes USING btree (project_id)`
+
+### oauth_tokens
+
+Live OAuth grants of the MCP connector: hashes of the access token (1 hour, opens only /api/mcp) and refresh token (30 days, rotated on use). Deleted when the bot's admin token is rotated.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | uuid | no | `gen_random_uuid()` | PK |
+| `client_id` | text | no |  | FK → oauth_clients(id) ON DELETE CASCADE |
+| `project_id` | uuid | no |  | FK → projects(id) ON DELETE CASCADE |
+| `access_hash` | text | no |  | UNIQUE |
+| `refresh_hash` | text | no |  | UNIQUE |
+| `access_expires_at` | timestamptz | no |  |  |
+| `refresh_expires_at` | timestamptz | no |  |  |
+| `created_at` | timestamptz | no | `now()` |  |
+
+Indexes:
+
+- `INDEX ON oauth_tokens USING btree (project_id)`
 
 ### pending_confirmations
 
