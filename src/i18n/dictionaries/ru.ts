@@ -457,6 +457,8 @@ export const ru: Dict = {
       cancel: "Отмена",
       saveFailed: "Не удалось сохранить",
       openDialog: "Открыть диалог",
+      loadMore: "Загрузить ещё записи",
+      loadingMore: "Загружаем записи…",
       statuses: { new: "Новая", in_progress: "В работе", won: "Успешно", lost: "Отказ" },
       testBadge: "тест",
     },
