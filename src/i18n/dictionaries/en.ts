@@ -460,6 +460,8 @@ export const en = {
       cancel: "Cancel",
       saveFailed: "Could not save",
       openDialog: "Open dialog",
+      loadMore: "Load more bookings",
+      loadingMore: "Loading bookings…",
       statuses: { new: "New", in_progress: "In progress", won: "Won", lost: "Lost" },
       testBadge: "test",
     },
